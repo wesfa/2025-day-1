@@ -2,9 +2,10 @@
 // Drag pieces from the tray onto the grid; full rows and columns clear. Three pieces per round;
 // the game ends when none of the pieces left in the tray fit. Progress is saved in the app data.
 import { S, save } from './store.js';
-import { win, btn, on, msgBox, confirmBox, beep, unlockAudio } from './ui.js';
+import { win, btn, on, msgBox, confirmBox, beep, unlockAudio, rerender } from './ui.js';
 import { icon } from './icons.js';
-import { fmt, buzz } from './util.js';
+import { fmt, buzz, fmtTime } from './util.js';
+import { funGate } from './focus.js';
 
 const N = 8;
 
@@ -127,8 +128,18 @@ function G() {
 }
 
 // ---------- screen ----------
+let gateOk = false;   // "play anyway" lasts until the app is closed
 export function renderGame() {
   const g = G();
+  const gate = !gateOk && funGate();
+  if (gate) {
+    // weekend morning with must-dos left: a nudge, not a lock
+    return win('GRIDLOCK', `
+      <p><b>Must-dos first?</b> ${gate.left} left${gate.breakAt ? `, and your break starts at <b>${fmtTime(gate.breakAt)}</b>` : ''}.</p>
+      <p class="muted small">One focus block now and this game is guilt-free later.</p>
+      <div class="btn-row">${btn('Start a focus block', 'fx-start', { cls: 'primary grow', ico: 'hourglass' })}${btn('Play anyway', 'gl-anyway')}</div>
+    `, { ico: 'blocks', cls: 'game-win' });
+  }
   return win('GRIDLOCK', `
     <div class="gl-head">
       <div class="gl-stat sunken"><span>Score</span><b class="vt" id="gl-score">${fmt(g.score)}</b></div>
@@ -411,6 +422,7 @@ function newGame() {
 }
 
 on({
+  'gl-anyway': () => { gateOk = true; rerender(); },
   'gl-new': async () => {
     const g = G();
     if (g.score > 0 && !g.over && !(await confirmBox('Start a new game? This one will end.', 'New game', 'New game'))) return;

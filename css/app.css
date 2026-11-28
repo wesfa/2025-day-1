@@ -343,6 +343,8 @@ body.in-wizard .taskbar { display: none; }
 .task span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .task.live span::after { content: ' *'; color: var(--bad); }
 .tray { display: flex; align-items: center; padding: 0 8px; background: var(--face); font-family: 'VT323', monospace; font-size: 19px; white-space: nowrap; }
+button.tray { border: 0; margin: 0; color: var(--text); font-family: 'VT323', monospace; font-size: 19px; cursor: default; }
+.tray.focusing { color: var(--good) !important; cursor: pointer; }
 @media (max-width: 400px) {
   .start-btn span { display: none; }
   .start-btn { padding: 4px 6px; min-width: 44px; }
@@ -1345,3 +1347,20 @@ body.bb-on #city .cx-facade { display: block; animation: facadeOn 1.4s steps(4) 
 /* with the numbers on the tower, the floating ones step aside (other color schemes keep them) */
 body.bb-on .gl-box { display: none; }
 @media (prefers-reduced-motion: reduce) { body.bb-on #city .cx-facade { animation: none; } }
+
+/* ---------- Focus & weekends ---------- */
+.fp-tasks { display: flex; flex-direction: column; gap: 2px; margin: 2px 0 6px; }
+.fp-task { min-height: 44px; font-size: 17px; }
+.fp-task.done span { text-decoration: line-through; color: var(--muted); }
+.fp-status { margin: 4px 0; }
+.fp-bank { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 4px 0; }
+.fp-check { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.fp-check > span { flex: 1; }
+.fx-big { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 6px 0 10px; }
+.fx-big .vt { font-size: 72px; line-height: 0.9; color: var(--accent); }
+.fx-len { justify-content: center; margin: 4px 0 10px; }
+.fx-pick { display: flex; flex-direction: column; gap: 6px; margin-bottom: 6px; }
+.fx-pick .btn { justify-content: flex-start; text-align: left; }
+.fq-head { display: flex; align-items: center; gap: 14px; margin: 4px 0 8px; }
+.fq-days { display: flex; align-items: baseline; gap: 6px; }
+.fq-days .vt { font-size: 56px; line-height: 0.9; color: var(--accent); }

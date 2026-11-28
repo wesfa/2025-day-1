@@ -1,0 +1,347 @@
+// Focus & weekends: a plan for the day (1-3 must-dos + when your break starts), a focus timer, a break bank that
+// fills as you work, a Sunday check-in and a private quit streak.
+//
+// The idea: rest you planned feels earned; rest that just happens feels wasted. So the weekend gets a tiny plan,
+// the must-dos go first (before the phone), and the fun is unlocked by doing them - not by willpower.
+import { S, save } from './store.js';
+import { dayKey, addDays, parseDay, fmtTime, toMin, esc, uid, buzz, HAPTIC, DOW, prettyDay } from './util.js';
+import { win, group, btn, field, on, openModal, closeModal, rerender, toast, confirmBox, go, beep } from './ui.js';
+import { icon } from './icons.js';
+
+const EARN_BLOCK = 15;   // minutes of guilt-free break per finished focus block
+const EARN_TASK = 30;    // ...and per must-do checked off
+const LENGTHS = [15, 25, 45];
+const FEEL = ['', 'Rough', 'Meh', 'OK', 'Good', 'Great'];
+const DID = ['None', 'Some', 'Most', 'All'];
+const URGE_MIN = 10;
+
+export const F = () => {
+  if (!S.focus) S.focus = { plans: {}, blocks: {}, active: null, checkins: {}, quit: null, len: 25 };
+  return S.focus;
+};
+const isWeekend = (key) => [0, 6].includes(parseDay(key).getDay());
+export const planFor = (key = dayKey()) => F().plans[key] || null;
+const tasksLeft = (p) => (p ? p.tasks.filter((t) => !t.done).length : 0);
+
+// Which day the plan card is about: Friday evening plans Saturday, Saturday evening plans Sunday, otherwise today
+export function planDay(now = new Date()) {
+  const k = dayKey(now);
+  const dow = now.getDay();
+  if ((dow === 5 || dow === 6) && now.getHours() >= 17) return addDays(k, 1);
+  return k;
+}
+
+// Break bank: minutes of guilt-free break earned today
+export function bank(key = dayKey()) {
+  const blocks = (F().blocks[key] || []).length;
+  const p = planFor(key);
+  const done = p ? p.tasks.filter((t) => t.done).length : 0;
+  const all = !!(p && p.tasks.length && !tasksLeft(p));
+  return { blocks, done, mins: blocks * EARN_BLOCK + done * EARN_TASK, free: all };
+}
+const breakText = (m) => (m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m` : `${m} min`);
+
+// Is it "must-dos first" time? (a weekend morning with something left and the break not started yet)
+export function funGate() {
+  const k = dayKey();
+  const p = planFor(k);
+  if (!p || !tasksLeft(p)) return null;
+  const now = new Date();
+  if (p.breakAt && now.getHours() * 60 + now.getMinutes() >= toMin(p.breakAt)) return null;
+  return { left: tasksLeft(p), breakAt: p.breakAt };
+}
+
+// ---------------- the card on Today (weekends, and Friday evening for Saturday) ----------------
+export function planCard() {
+  const now = new Date();
+  const k = planDay(now);
+  const dow = parseDay(k).getDay();
+  const today = k === dayKey(now);
+  const sunday = now.getDay() === 0;
+  const showCheckin = sunday && now.getHours() >= 17 && !F().checkins[dayKey(now)];
+  if (!isWeekend(k) && !showCheckin) return '';
+  const p = planFor(k);
+  const dayName = today ? 'Today' : DOW[dow] === 'Sat' ? 'Saturday' : 'Sunday';
+  let body;
+  if (!p || !p.tasks.length) {
+    body = `<p>${today ? 'Weekend day with no plan yet.' : `Plan ${dayName.toLowerCase()} before it starts.`} Pick 1-3 must-dos and when your break starts - then the rest is yours, guilt-free.</p>
+      <div class="btn-row">${btn(`Plan ${dayName.toLowerCase()}`, 'fp-edit', { cls: 'primary grow', ico: 'calendar', data: `data-k="${k}"` })}</div>`;
+  } else {
+    const b = bank(k);
+    const left = tasksLeft(p);
+    const mins = now.getHours() * 60 + now.getMinutes();
+    const breakNow = today && (b.free || (p.breakAt && mins >= toMin(p.breakAt)));
+    body = `${taskList(k, p)}
+      <p class="fp-status">${left ? `${left} to go${p.breakAt ? ` · break at <b>${fmtTime(p.breakAt)}</b>` : ''}` : `${icon('check', 14)} Must-dos done - the rest of ${today ? 'today' : dayName.toLowerCase()} is yours.`}</p>
+      ${today ? `<p class="fp-bank">${icon('hourglass', 14)} Break bank: <b>${b.free ? 'free day unlocked' : breakText(b.mins)}</b>${b.free ? '' : ` <span class="muted small">(+${EARN_BLOCK} per focus block, +${EARN_TASK} per must-do)</span>`}</p>` : ''}
+      ${breakNow && left === 0 ? '' : today ? `<div class="btn-row">${btn(F().active ? 'Focus block running' : `Start a ${F().len || 25}-min block`, F().active ? 'nav' : 'fx-start', { cls: 'primary grow', ico: 'hourglass', data: F().active ? 'data-to="#/focus"' : '' })}${btn('Edit', 'fp-edit', { data: `data-k="${k}"` })}</div>`
+        : `<div class="btn-row">${btn('Edit plan', 'fp-edit', { data: `data-k="${k}"` })}</div>`}`;
+  }
+  const checkin = showCheckin ? `<div class="alert soft fp-check">${icon('trophy', 16)}<span>Weekend check-in: 2 quick questions.</span>${btn('Check in', 'fc-open', { cls: 'primary' })}</div>` : '';
+  if (!isWeekend(k)) return win('Weekend', checkin, { ico: 'calendar' });
+  return win(`${dayName}'s plan`, body + checkin, { ico: 'calendar', cls: 'fp-win' });
+}
+
+function taskList(k, p) {
+  return `<div class="fp-tasks">${p.tasks.map((t) => `
+    <label class="check fp-task ${t.done ? 'done' : ''}"><input type="checkbox" data-change="fp-done" data-k="${k}" data-id="${t.id}" ${t.done ? 'checked' : ''}><span>${esc(t.text)}</span></label>`).join('')}</div>`;
+}
+
+// ---------------- plan editor ----------------
+function openPlan(k) {
+  const p = planFor(k) || { tasks: [], breakAt: '14:00' };
+  const vals = [0, 1, 2].map((i) => (p.tasks[i] ? p.tasks[i].text : ''));
+  openModal(() => win(`Plan ${esc(prettyDay(k))}`, `
+    <form id="fp-f" onsubmit="return false">
+      <p class="muted small">1-3 things that make the day a win: homework, a workout, a chore. Small and specific ("finish history reading") beats big and vague ("do homework").</p>
+      ${vals.map((v, i) => field(`Must-do ${i + 1}${i ? ' <span class="muted">(optional)</span>' : ''}`, `<input class="inp" name="t${i}" value="${esc(v)}" maxlength="60" placeholder="${['e.g. Finish history reading', 'e.g. 30-min lift or run', 'e.g. Clean room'][i]}">`)).join('')}
+      ${field('Break starts at', `<input class="inp" type="time" name="breakAt" value="${esc(p.breakAt || '14:00')}">`)}
+      <p class="muted small">Before then: must-dos first, phone and games after. Tip: in iPhone Settings → Screen Time, set App Limits on YouTube and games until this time.</p>
+      <div class="btn-row">${btn('Save plan', 'fp-save', { cls: 'primary grow', type: 'submit', data: `data-k="${k}"` })}${planFor(k) ? btn('Clear', 'fp-clear', { cls: 'danger', data: `data-k="${k}"` }) : ''}${btn('Cancel', 'modal-close')}</div>
+    </form>`, { cls: 'dialog', close: 'modal-close', ico: 'calendar' }));
+}
+
+// ---------------- focus timer ----------------
+export function focusLeft() {
+  const a = F().active;
+  return a ? a.end - Date.now() : null;
+}
+const mmss = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+
+// called every second by the app; returns the tray text while a block runs (or null)
+export function tickFocus() {
+  const a = F().active;
+  if (!a) return null;
+  const left = a.end - Date.now();
+  const big = document.getElementById('fx-time');
+  if (big) big.textContent = mmss(left);
+  const bar = document.getElementById('fx-fill');
+  if (bar) bar.style.width = `${Math.min(100, ((Date.now() - a.start) / (a.end - a.start)) * 100)}%`;
+  if (left <= 0) { finishBlock(); return null; }
+  return mmss(left);
+}
+
+function startBlock(mins, task = '') {
+  const now = Date.now();
+  F().active = { start: now, end: now + mins * 60000, mins, task };
+  save(true); buzz(HAPTIC.press);
+  toast(`${mins}-minute block started. Phone face down.`, 'hourglass');
+}
+
+function finishBlock() {
+  const a = F().active;
+  if (!a) return;
+  const k = dayKey(new Date(a.start));
+  (F().blocks[k] = F().blocks[k] || []).push({ start: a.start, mins: a.mins, task: a.task || '' });
+  F().active = null;
+  save(true);
+  if (S.settings.sound) beep([660, 880, 1100], 0.14);
+  buzz(HAPTIC.success);
+  toast(`Block done! +${EARN_BLOCK} min of break earned`, 'check');
+  const p = planFor(k);
+  const t = a.task && p ? p.tasks.find((x) => x.id === a.task && !x.done) : null;
+  if (t) {
+    openModal(() => win('Block done', `<p>Nice work. Did you finish <b>${esc(t.text)}</b>?</p>
+      <div class="btn-row">${btn('Yes - check it off', 'fx-task-done', { cls: 'primary grow', data: `data-k="${k}" data-id="${t.id}"` })}${btn('Not yet', 'modal-close')}</div>`, { cls: 'dialog', close: 'modal-close', ico: 'check' }));
+  }
+  rerender();
+}
+
+// ---------------- quit streak (private: only shown on this screen) ----------------
+const DAY = 86400000;
+const streakDays = (q) => Math.max(0, Math.floor((Date.now() - q.start) / DAY));
+
+function quitGroup() {
+  const q = F().quit;
+  if (!q) {
+    return group('Quit streak', `<p class="muted small">Trying to stop something? Track your days here. It stays private: the name you give it only shows on this screen - never in notifications or on the opening screen.</p>
+      <div class="btn-row">${btn('Start a streak', 'fq-new', { ico: 'flame' })}</div>`);
+  }
+  const d = streakDays(q);
+  return group('Quit streak', `
+    <div class="fq-head"><span class="fq-days"><b class="vt">${d}</b> day${d === 1 ? '' : 's'}</span>
+      <span class="muted small">${esc(q.label || 'My streak')}<br>best ${Math.max(q.best || 0, d)} days${q.urges ? ` · ${q.urges} urge${q.urges === 1 ? '' : 's'} beaten` : ''}</span></div>
+    <div class="btn-row">${btn('Having an urge', 'fq-urge', { cls: 'primary grow', ico: 'flame' })}${btn('I slipped', 'fq-slip')}${btn('Edit', 'fq-edit')}</div>`);
+}
+
+let urgeEnd = 0; let urgeTimer = null;
+function openUrge() {
+  urgeEnd = Date.now() + URGE_MIN * 60000;
+  clearInterval(urgeTimer);
+  urgeTimer = setInterval(() => {
+    const el = document.getElementById('fq-urge-time');
+    if (!el) { clearInterval(urgeTimer); return; }
+    const left = urgeEnd - Date.now();
+    el.textContent = mmss(left);
+    if (left <= 0) { clearInterval(urgeTimer); el.textContent = '0:00'; const b = document.getElementById('fq-urge-done'); if (b) b.classList.add('primary'); }
+  }, 500);
+  openModal(() => win('Ride it out', `
+    <p>Urges rise, peak and fade - usually within 10-15 minutes. You don't have to fight it, just wait it out somewhere else.</p>
+    <div class="fx-big"><b class="vt" id="fq-urge-time">${mmss(urgeEnd - Date.now())}</b></div>
+    <ul class="tips">
+      <li>Change rooms. Phone stays behind.</li>
+      <li>20 push-ups, or walk outside for 10 minutes.</li>
+      <li>Cold water on your face.</li>
+      <li>Text or call a friend.</li>
+      <li>Start a focus block on one of your must-dos.</li>
+    </ul>
+    <div class="btn-row">${btn('I rode it out', 'fq-urge-done', { cls: 'grow', data: 'id="fq-urge-done"' })}${btn('Close', 'modal-close')}</div>
+  `, { cls: 'dialog', close: 'modal-close', ico: 'flame' }));
+}
+
+function openQuitEdit() {
+  const q = F().quit || { label: '', start: Date.now(), best: 0, urges: 0 };
+  openModal(() => win(F().quit ? 'Edit streak' : 'Start a streak', `
+    <form id="fq-f" onsubmit="return false">
+      ${field('Name it <span class="muted">(only you see this)</span>', `<input class="inp" name="label" value="${esc(q.label)}" maxlength="40" placeholder="e.g. No phone in bed">`)}
+      ${field('Clean since', `<input class="inp" type="date" name="since" value="${dayKey(new Date(q.start))}" max="${dayKey()}">`)}
+      <div class="btn-row">${btn('Save', 'fq-save', { cls: 'primary grow', type: 'submit' })}${F().quit ? btn('Remove', 'fq-del', { cls: 'danger' }) : ''}${btn('Cancel', 'modal-close')}</div>
+    </form>`, { cls: 'dialog', close: 'modal-close', ico: 'flame' }));
+}
+
+// ---------------- Sunday check-in ----------------
+function openCheckin() {
+  const k = dayKey();
+  const c = F().checkins[k] || {};
+  for (const key of Object.keys(fcPick)) delete fcPick[key];
+  Object.assign(fcPick, c.did != null ? { did: c.did } : {}, c.feel ? { feel: c.feel } : {});
+  openModal(() => win('Weekend check-in', `
+    <p><b>Did you get your must-dos done this weekend?</b></p>
+    <div class="chips fc-did">${DID.map((l, i) => `<button class="btn chip ${c.did === i ? 'on' : ''}" data-act="fc-pick" data-q="did" data-v="${i}">${l}</button>`).join('')}</div>
+    <p><b>How do you feel about the weekend?</b></p>
+    <div class="chips fc-feel">${FEEL.slice(1).map((l, i) => `<button class="btn chip ${c.feel === i + 1 ? 'on' : ''}" data-act="fc-pick" data-q="feel" data-v="${i + 1}">${l}</button>`).join('')}</div>
+    <p class="muted small">Shows up in your weekly report so you can see what makes a good weekend.</p>
+    <div class="btn-row">${btn('Save', 'fc-save', { cls: 'primary grow' })}${btn('Cancel', 'modal-close')}</div>
+  `, { cls: 'dialog', close: 'modal-close', ico: 'trophy' }));
+}
+
+// For the weekly report: the most recent check-in and this week's focus blocks
+export function weekFocus(endKey = dayKey()) {
+  let blocks = 0;
+  for (let i = 0; i < 7; i++) blocks += (F().blocks[addDays(endKey, -i)] || []).length;
+  const last = Object.keys(F().checkins).sort().pop();
+  const c = last ? F().checkins[last] : null;
+  return { blocks, checkin: c ? { key: last, did: DID[c.did] ?? '-', feel: FEEL[c.feel] || '-' } : null };
+}
+
+// ---------------- the Focus screen ----------------
+export function renderFocus() {
+  const k = dayKey();
+  const a = F().active;
+  const p = planFor(k);
+  const b = bank(k);
+  const len = F().len || 25;
+  const timer = a
+    ? `<div class="fx-big"><b class="vt" id="fx-time">${mmss(a.end - Date.now())}</b><span class="muted small">${a.task && p && p.tasks.find((t) => t.id === a.task) ? esc(p.tasks.find((t) => t.id === a.task).text) : 'Focus block'}</span></div>
+       <div class="progress thin"><div class="fill" id="fx-fill" style="width:${Math.min(100, ((Date.now() - a.start) / (a.end - a.start)) * 100)}%"></div></div>
+       <p class="muted small">Phone face down or in another room. The time is on the taskbar too.</p>
+       <div class="btn-row">${btn('Stop early', 'fx-stop', { cls: 'danger' })}</div>`
+    : `<div class="chips fx-len">${LENGTHS.map((m) => `<button class="btn chip ${len === m ? 'on' : ''}" data-act="fx-len" data-m="${m}">${m} min</button>`).join('')}</div>
+       ${p && tasksLeft(p) ? `<div class="fx-pick">${p.tasks.filter((t) => !t.done).map((t) => btn(`Work on: ${t.text}`, 'fx-start', { cls: 'wide', data: `data-task="${t.id}"` })).join('')}</div>` : ''}
+       <div class="btn-row">${btn(`Start ${len}-min block`, 'fx-start', { cls: 'primary grow', ico: 'hourglass' })}</div>
+       <p class="muted small">Each finished block adds ${EARN_BLOCK} min to your break bank. Short blocks are easier to start than "do homework".</p>`;
+  const planHtml = p && p.tasks.length
+    ? `${taskList(k, p)}<p class="fp-status">${tasksLeft(p) ? `${tasksLeft(p)} to go${p.breakAt ? ` · break at <b>${fmtTime(p.breakAt)}</b>` : ''}` : `${icon('check', 14)} All done - the rest of today is yours.`}</p>
+       <div class="btn-row">${btn('Edit plan', 'fp-edit', { data: `data-k="${k}"` })}</div>`
+    : `<p class="muted small">No plan for today. Weekends work best with 1-3 must-dos and a set break time.</p><div class="btn-row">${btn('Plan today', 'fp-edit', { cls: 'primary', data: `data-k="${k}"` })}</div>`;
+  const tomorrow = addDays(k, 1);
+  const nextPlan = isWeekend(tomorrow) && new Date().getHours() >= 15
+    ? `<div class="btn-row">${btn(planFor(tomorrow) ? `Edit ${DOW[parseDay(tomorrow).getDay()] === 'Sat' ? 'Saturday' : 'Sunday'}'s plan` : `Plan ${DOW[parseDay(tomorrow).getDay()] === 'Sat' ? 'Saturday' : 'Sunday'}`, 'fp-edit', { ico: 'calendar', data: `data-k="${tomorrow}"` })}</div>` : '';
+  const wf = weekFocus();
+  return win('Focus', `
+    ${group(a ? 'Focus block running' : 'Focus timer', timer)}
+    ${group('Break bank', `<p class="fp-bank">${icon('hourglass', 14)} ${b.free ? '<b>Free day unlocked</b> - must-dos are done.' : `<b>${breakText(b.mins)}</b> of guilt-free break earned today`}</p>
+      <p class="muted small">${b.blocks} block${b.blocks === 1 ? '' : 's'} today · ${wf.blocks} this week. Spend it on YouTube, games, whatever - it's earned.</p>`)}
+    ${group("Today's plan", planHtml + nextPlan)}
+    ${quitGroup()}
+    ${group('Weekend check-in', `${wf.checkin ? `<p>Last one (${esc(prettyDay(wf.checkin.key))}): must-dos <b>${esc(wf.checkin.did)}</b> · felt <b>${esc(wf.checkin.feel)}</b></p>` : '<p class="muted small">Sunday evening: 2 quick questions about the weekend.</p>'}
+      <div class="btn-row">${btn('Check in', 'fc-open')}</div>`)}
+  `, { ico: 'hourglass' });
+}
+
+// ---------------- actions ----------------
+const fcPick = {};
+on({
+  'fp-edit': (el) => openPlan(el.dataset.k || dayKey()),
+  'fp-save': (el) => {
+    const f = document.getElementById('fp-f');
+    const k = el.dataset.k;
+    const old = planFor(k);
+    const tasks = [0, 1, 2].map((i) => f.elements[`t${i}`].value.trim()).filter(Boolean)
+      .map((text, i) => { const prev = old && old.tasks.find((t) => t.text === text); return { id: prev ? prev.id : uid(), text, done: prev ? prev.done : false }; });
+    if (!tasks.length) { toast('Add at least one must-do', 'warn'); return; }
+    F().plans[k] = { tasks, breakAt: f.elements.breakAt.value || '' };
+    save(true); buzz(HAPTIC.success); closeModal();
+    toast(`Plan saved. ${tasks.length} must-do${tasks.length > 1 ? 's' : ''}, then it's yours.`, 'calendar');
+    rerender();
+  },
+  'fp-clear': async (el) => {
+    if (!(await confirmBox('Clear this plan?', 'Clear plan', 'Clear'))) return;
+    delete F().plans[el.dataset.k]; save(); closeModal(); rerender();
+  },
+  'fp-done': (el) => {
+    const p = planFor(el.dataset.k); if (!p) return;
+    const t = p.tasks.find((x) => x.id === el.dataset.id); if (!t) return;
+    t.done = el.checked;
+    save(); buzz(el.checked ? HAPTIC.success : HAPTIC.tap);
+    if (el.checked) toast(tasksLeft(p) ? `+${EARN_TASK} min of break. ${tasksLeft(p)} to go.` : 'All must-dos done - the rest of the day is yours!', 'check');
+    rerender();
+  },
+  'fx-len': (el) => { F().len = Number(el.dataset.m); save(); rerender(); },
+  'fx-start': (el) => {
+    if (F().active) { go('#/focus'); return; }
+    startBlock(F().len || 25, el.dataset.task || '');
+    if (location.hash !== '#/focus') go('#/focus'); else rerender();
+  },
+  'fx-stop': async () => {
+    if (!(await confirmBox('Stop this block? It won\'t count toward your break bank.', 'Stop early', 'Stop'))) return;
+    F().active = null; save(true); rerender();
+  },
+  'fx-task-done': (el) => {
+    const p = planFor(el.dataset.k); const t = p && p.tasks.find((x) => x.id === el.dataset.id);
+    if (t) { t.done = true; save(); toast(tasksLeft(p) ? `+${EARN_TASK} min of break. ${tasksLeft(p)} to go.` : 'All must-dos done - the rest of the day is yours!', 'check'); }
+    closeModal(); rerender();
+  },
+  'fq-new': () => openQuitEdit(),
+  'fq-edit': () => openQuitEdit(),
+  'fq-save': () => {
+    const f = document.getElementById('fq-f');
+    const since = f.elements.since.value ? parseDay(f.elements.since.value).getTime() : Date.now();
+    const q = F().quit || { best: 0, urges: 0, slips: 0 };
+    F().quit = { ...q, label: f.elements.label.value.trim(), start: Math.min(since, Date.now()) };
+    save(true); closeModal(); rerender();
+  },
+  'fq-del': async () => {
+    if (!(await confirmBox('Remove this streak?', 'Remove streak', 'Remove'))) return;
+    F().quit = null; save(); closeModal(); rerender();
+  },
+  'fq-urge': () => openUrge(),
+  'fq-urge-done': () => {
+    const q = F().quit; if (q) { q.urges = (q.urges || 0) + 1; save(); }
+    clearInterval(urgeTimer); closeModal(); buzz(HAPTIC.success);
+    toast('You rode it out. That\'s how streaks are built.', 'flame'); rerender();
+  },
+  'fq-slip': async () => {
+    const q = F().quit; if (!q) return;
+    if (!(await confirmBox('Reset the streak to day 0? Slips happen - what counts is the next day.', 'I slipped', 'Reset'))) return;
+    q.best = Math.max(q.best || 0, streakDays(q));
+    q.slips = (q.slips || 0) + 1;
+    q.start = Date.now();
+    save(true);
+    toast(`Day 0. Your best (${q.best} day${q.best === 1 ? '' : 's'}) still counts - go beat it.`, 'flame');
+    rerender();
+  },
+  'fc-open': () => openCheckin(),
+  'fc-pick': (el) => {
+    fcPick[el.dataset.q] = Number(el.dataset.v);
+    el.parentElement.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c === el));
+  },
+  'fc-save': () => {
+    const k = dayKey();
+    const c = { ...(F().checkins[k] || {}), ...fcPick };
+    if (c.did == null || !c.feel) { toast('Pick an answer for both', 'warn'); return; }
+    F().checkins[k] = { did: c.did, feel: c.feel, at: Date.now() };
+    save(true); closeModal(); buzz(HAPTIC.success);
+    toast('Thanks - see you next weekend.', 'trophy'); rerender();
+  },
+});

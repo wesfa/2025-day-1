@@ -30,7 +30,18 @@ export const DEFAULT_REMINDERS = () => [
   { id: 'night', kind: 'check', label: 'Night check-in', msg: 'How close are you to your macros? Finish protein before bed.', time: '21:00', days: [...ALL_DAYS], on: true, prefer: 'before' },
   { id: 'read', kind: 'read', label: 'Reading time', msg: 'Grab your book - 20-30 minutes of reading before bed. Phone down.', time: '21:45', days: [...ALL_DAYS], on: true, prefer: 'before' },
   ...SLEEP_REMINDERS().slice(1),
+  ...FOCUS_REMINDERS(),
 ];
+
+// Weekend reminders: plan Saturday on Friday night, must-dos first thing, one block after lunch, Sunday check-in
+export function FOCUS_REMINDERS() {
+  return [
+    { id: 'wkplan', kind: 'focus', label: 'Plan your Saturday', msg: 'Pick 1-3 must-dos for tomorrow and when your break starts. Takes a minute.', time: '20:30', days: [5], on: true, prefer: 'before' },
+    { id: 'wkam', kind: 'focus', label: 'Must-dos first', msg: 'Knock out your first must-do before the phone. Then the day is yours.', time: '10:00', days: [0, 6], on: true, prefer: 'after' },
+    { id: 'wkpm', kind: 'focus', label: 'After-lunch block', msg: 'After lunch is when the day slips. One 25-minute block, then your break.', time: '13:30', days: [0, 6], on: true, prefer: 'after' },
+    { id: 'wkcheck', kind: 'focus', label: 'Weekend check-in', msg: 'How did the weekend go? Two quick taps in Macros.', time: '19:30', days: [0], on: true, prefer: 'before' },
+  ];
+}
 
 // Sleep reminders follow your wake-up time and bedtime (rel + off minutes) instead of a fixed clock time
 function SLEEP_REMINDERS() {
@@ -74,8 +85,11 @@ function defaults() {
     measure: {},                             // body measurements by day: { waist, chest, arm, thigh, neck } in inches
     grocery: [],                             // your own extras: { id, name, qty, aisle, done }
     grocerySmart: null,                      // this week's smart list: { built, items: [{ id, qty, why }], focus, got }
+    // focus & weekends: plans by day { tasks: [{ id, text, done }], breakAt }, finished blocks by day, the running
+    // block, Sunday check-ins, and a private quit streak { label, start, best, urges, slips }
+    focus: { plans: {}, blocks: {}, active: null, checkins: {}, quit: null, len: 25 },
     notify: { method: 'none', topic: '', windowH: 48, sent: {}, lastSync: 0, until: 0 },
-    settings: { theme: 'dusk', themeV: 4, readAdded: true, remV: 2, dayTargets: true, liftDays: [...LIFT_DAYS], sound: true, lastBackup: 0, restAuto: true, haptics: true, sky: { weather: true }, loc: null, sleepRem: true, coach: true, trainGoal: 'muscle', groceryStore: 'wegmans' },
+    settings: { theme: 'dusk', themeV: 4, readAdded: true, remV: 2, dayTargets: true, liftDays: [...LIFT_DAYS], sound: true, lastBackup: 0, restAuto: true, haptics: true, sky: { weather: true }, loc: null, sleepRem: true, focusRem: true, coach: true, trainGoal: 'muscle', groceryStore: 'wegmans' },
   };
 }
 
@@ -168,6 +182,11 @@ function migrate(s) {
     for (const r of night) if (!s.reminders.some((x) => x.id === r.id)) s.reminders.push(r);
     s.settings.sleepRem = true;
   }
+  // v1.20: add the weekend reminders once
+  if (s.settings && Array.isArray(s.reminders) && !s.settings.focusRem) {
+    for (const r of FOCUS_REMINDERS()) if (!s.reminders.some((x) => x.id === r.id)) s.reminders.push(r);
+    s.settings.focusRem = true;
+  }
   // Fill in any keys added in newer versions without touching user data
   for (const k of Object.keys(d)) if (s[k] === undefined) s[k] = d[k];
   for (const k of Object.keys(d.profile)) if (s.profile[k] === undefined) s.profile[k] = d.profile[k];
@@ -235,6 +254,14 @@ export function mergeInto(into, from) {
     into.sleep = into.sleep || { goal: 9, log: {}, bedAt: 0 };
     into.sleep.log = into.sleep.log || {};
     for (const [k, v] of Object.entries(from.sleep.log)) if (!into.sleep.log[k]) { into.sleep.log[k] = copy(v); n.other++; }
+  }
+  if (from.focus) {
+    into.focus = into.focus || { plans: {}, blocks: {}, active: null, checkins: {}, quit: null, len: 25 };
+    for (const part of ['plans', 'blocks', 'checkins']) {
+      into.focus[part] = into.focus[part] || {};
+      for (const [k, v] of Object.entries(from.focus[part] || {})) if (!into.focus[part][k]) { into.focus[part][k] = copy(v); n.other++; }
+    }
+    if (!into.focus.quit && from.focus.quit) into.focus.quit = copy(from.focus.quit);
   }
   for (const [k, v] of Object.entries(from.measure || {})) {
     into.measure = into.measure || {};

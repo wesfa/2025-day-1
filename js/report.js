@@ -4,6 +4,7 @@ import { dayKey, addDays, parseDay, DOW1, r0, r1, fmt, esc } from './util.js';
 import { win, group, btn, on, openModal } from './ui.js';
 import { icon } from './icons.js';
 import { paceStatus, goalSuggestion, goalSuggestionBox } from './weight.js';
+import { weekFocus } from './focus.js';
 
 export function weekStats(endKey = dayKey()) {
   const tg = targets();
@@ -85,6 +86,11 @@ export function openWeekly() {
       <div class="stat sunken"><span>Days logged</span><b class="vt">${w.loggedDays}/7</b></div>
       <div class="stat sunken"><span>Weight trend</span><b class="vt">${trend == null ? '-' : `${trend > 0 ? '+' : ''}${r1(trend)}<small> lb/wk</small>`}</b></div>
     </div>
+    ${(() => {
+      const wf = weekFocus(addDays(dayKey(), -1));
+      if (!wf.blocks && !wf.checkin) return '';
+      return group('Focus & weekend', `<p>${wf.blocks} focus block${wf.blocks === 1 ? '' : 's'} this week${wf.checkin ? ` · last weekend: must-dos <b>${esc(wf.checkin.did)}</b>, felt <b>${esc(wf.checkin.feel)}</b>` : ''}.</p>`);
+    })()}
     ${group('Coach', `<ul class="coach">${verdict(w).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>${goalSuggestionBox(goalSuggestion())}`)}
     <div class="btn-row">${btn('Close', 'modal-close', { cls: 'grow' })}</div>
   `, { cls: 'dialog', close: 'modal-close', ico: 'trophy' }));

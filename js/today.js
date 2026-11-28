@@ -6,6 +6,7 @@ import { win, group, bar, btn, on, rerender, toast } from './ui.js';
 import { icon } from './icons.js';
 import { openAddFood, openFoodDetail, mealForNow, microStrip } from './food.js';
 import { logWeight, weightStats, goalSuggestion, goalSuggestionBox } from './weight.js';
+import { planCard, planDay } from './focus.js';
 import { dueNow, dateRule, DATE_KINDS } from './reminders.js';
 import './ai.js';
 import { sleepCard } from './sleep.js';
@@ -86,6 +87,9 @@ export function renderToday() {
 
   const sug = suggestions(left);
   const sleep = sleepCard();
+  // weekend plan: first thing on Saturday/Sunday (that's when the day slips); Friday-night planning goes lower down
+  const plan = planCard();
+  const planTop = plan && planDay() === k && [0, 6].includes(new Date().getDay());
   const DAY = 86400000;
   const showInstall = !isStandalone() && !(S.settings.hideInstallUntil > Date.now());
   const backupDue = Date.now() - (S.settings.lastBackup || S.created || Date.now()) > 14 * DAY && !(S.settings.hideBackupUntil > Date.now());
@@ -101,6 +105,7 @@ export function renderToday() {
     <div class="th-date">${esc(longDate(new Date()))}${st ? ` <span class="th-streak">${icon('flame', 14)} ${st}-day streak</span>` : ''}</div>
   </div>
   ${nudges}
+  ${planTop ? plan : ''}
   ${win(hello, `
     <div class="today-top">
       <span>${esc(longDate(new Date()))}</span>
@@ -144,6 +149,7 @@ export function renderToday() {
   `, { ico: 'burger' })}
 
   ${win('Training', train, { ico: 'dumbbell' })}
+  ${plan && !planTop ? plan : ''}
 
   ${sleep ? win('Sleep', sleep, { ico: 'moon' }) : ''}
 

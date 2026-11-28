@@ -2,10 +2,10 @@
 // Two layers: busy blocks repeat every week (school Mon-Fri 8:35-3:25, work shifts...), and
 // dated exceptions change a specific day (no school, early dismissal, out of town).
 import { S, save, peekDay } from './store.js';
-import { toMin, fromMin, fmtTime, dayKey, parseDay, pad2, uid, isAndroid } from './util.js';
+import { toMin, fromMin, fmtTime, dayKey, addDays, parseDay, pad2, uid, isAndroid } from './util.js';
 
 const BYDAY = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
-const KIND_TAG = { weigh: 'alarm_clock', meal: 'fork_and_knife', check: 'palm_tree', gym: 'muscle', read: 'books', sleep: 'zzz', custom: 'bell' };
+const KIND_TAG = { weigh: 'alarm_clock', meal: 'fork_and_knife', check: 'palm_tree', gym: 'muscle', read: 'books', sleep: 'zzz', focus: 'hourglass_flowing_sand', custom: 'bell' };
 
 // The clock time a reminder is set for. Sleep reminders follow your bedtime or wake-up time (rel + off minutes).
 export function remTime(r) {
@@ -200,6 +200,12 @@ export function dueNow() {
     if (r.id === 'bfast' && !d.food.some((e) => e.meal === 'Breakfast')) out.push(r);
     if (r.id === 'lunch' && !d.food.some((e) => e.meal === 'Lunch')) out.push(r);
     if (r.id === 'dinner' && !d.food.some((e) => e.meal === 'Dinner')) out.push(r);
+    // weekend: only while it still applies (no plan yet / must-dos left / no check-in yet)
+    const fo = S.focus || {};
+    const plan = (fo.plans || {})[key];
+    if (r.id === 'wkplan' && !(fo.plans || {})[addDays(key, 1)]) out.push(r);
+    if ((r.id === 'wkam' || r.id === 'wkpm') && plan && plan.tasks.some((t) => !t.done)) out.push(r);
+    if (r.id === 'wkcheck' && !(fo.checkins || {})[key]) out.push(r);
   }
   return out;
 }

@@ -18,6 +18,7 @@ import { renderGame, mountGame } from './game.js';
 import { renderSleep } from './sleep.js';
 import { renderGrocery } from './grocery.js';
 import { openFastFood } from './fastfood.js';
+import { renderFocus, tickFocus } from './focus.js';
 
 const SCREENS = {
   today: { render: renderToday, title: 'Today' },
@@ -31,6 +32,7 @@ const SCREENS = {
   play: { render: renderGame, title: 'Gridlock', after: mountGame },
   sleep: { render: renderSleep, title: 'Sleep' },
   grocery: { render: renderGrocery, title: 'Grocery List' },
+  focus: { render: renderFocus, title: 'Focus' },
 };
 
 const TASKS = [
@@ -187,7 +189,7 @@ function renderTaskbar(r) {
         return `<button class="btn task ${on ? 'on' : ''} ${k === 'gym' && act ? 'live' : ''}" data-act="nav" data-to="#/${target}">${icon(ic, 20)}<span>${l}</span></button>`;
       }).join('')}
     </div>
-    <div class="tray sunken"><span id="clock">${clockNow()}</span></div>`;
+    <button class="tray sunken" data-act="tray" aria-label="Clock"><span id="clock">${clockNow()}</span></button>`;
 }
 
 // ---------- Start menu ----------
@@ -196,6 +198,7 @@ function renderStart() {
   $start.innerHTML = `
     <div class="sm-side"><span>MACROS<b>98</b></span></div>
     <div class="sm-items">
+      ${item('#/focus', 'Focus & Weekend', 'hourglass')}
       ${item('', 'Weekly Report', 'trophy', 'sm-weekly')}
       ${item('#/sleep', 'Sleep', 'moon')}
       ${item('#/grocery', 'Grocery List', 'cart')}
@@ -228,6 +231,8 @@ on({
   'sm-plates': (el) => { toggleStart(false); actions['plate-calc'](el); },
   'sm-howto': () => { toggleStart(false); openInstallHelp(); },
   'sm-weekly': () => { toggleStart(false); actions.weekly(); },
+  // tapping the clock while a focus block runs opens the timer
+  tray: () => { if (S.focus && S.focus.active) go('#/focus'); },
   'sm-ff': () => { toggleStart(false); openFastFood(); },
   'sm-ai': () => { toggleStart(false); openAI(); },
   'sm-install': async () => {
@@ -318,12 +323,20 @@ window.addEventListener('hashchange', onHistory);
 window.addEventListener('popstate', onHistory);
 
 // ---------- Timers ----------
+// While a focus block runs, the taskbar clock shows its countdown (like a Win98 tray timer)
+function tickTray() {
+  const c = document.getElementById('clock');
+  if (!c) return;
+  const f = tickFocus();
+  c.textContent = f || clockNow();
+  c.parentElement.classList.toggle('focusing', !!f);
+}
 setInterval(() => {
   tickWorkoutClock();
+  tickTray();
 }, 1000);
 setInterval(() => {
-  const c = document.getElementById('clock');
-  if (c) c.textContent = clockNow();
+  tickTray();
   const k = dayKey();
   if (k !== lastDay) { lastDay = k; foodView.date = k; if (!modalOpen()) render(); }
 }, 15000);
