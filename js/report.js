@@ -57,9 +57,10 @@ function verdict(w) {
     tips.push(`You're under your calorie goal (${fmt(w.avgCal)} vs ${fmt(w.tg.cal)}), but the scale is right on pace at ${pace}. No change needed.`);
   }
   if (dir < 0 && w.avgCal > w.tg.cal * 1.1 && w.loggedDays) tips.push('Running over on calories. Swap soda/sweet tea for water and keep protein high.');
-  if (w.lifts < 3) tips.push('Aim for 3-4 lifts a week. Linemen are built in the weight room.');
+  const planLifts = (S.settings.liftDays || []).length || 4;
+  if (w.lifts < planLifts) tips.push(`${w.lifts} of ${planLifts} planned lifts. Linemen are built in the weight room - get them all in.`);
   if (w.weighIns < 5) tips.push('Weigh in daily - the 7-day average is what matters, and it needs data.');
-  if (!tips.length) tips.push(sg ? 'Solid week - logging, protein and lifts are on track. One change to make (below).' : 'Great week. Keep stacking these - consistency wins.');
+  if (!tips.length) tips.push(sg ? `Logged ${w.loggedDays}/7 days, protein ${w.proteinHits}/7, ${w.lifts} lifts. One change to make (below).` : 'Great week. Keep stacking these - consistency wins.');
   return tips;
 }
 
@@ -71,11 +72,12 @@ export function openWeekly() {
   const trend = pc ? pc.rate : change;   // the same trend number the Weight page and the coach tips use
   const sgw = goalSuggestion();
   const newGoal = sgw && sgw.pc.status === 'fast' ? sgw.want : null;   // the pending goal, drawn as a second line
-  const bars = w.days.map((d) => {
+  const bars = w.days.map((d, i) => {
+    const last = i === w.days.length - 1;   // the goal lines get their numbers at the right end
     const h = Math.round((d.cal / max) * 100);
     const pOk = d.p >= targets(d.k).p * 0.9;
     return `<div class="wk-col ${d.k === dayKey() ? 'today' : ''}">
-      <div class="wk-bar">${d.cal > 0 ? `<div class="wk-fill ${d.cal > w.tg.cal * 1.1 ? 'over' : ''}" style="height:${h}%"></div>` : ''}<div class="wk-goal" style="bottom:${(w.tg.cal / max) * 100}%"></div>${newGoal ? `<div class="wk-goal new" style="bottom:${(newGoal / max) * 100}%"></div>` : ''}</div>
+      <div class="wk-bar">${d.cal > 0 ? `<div class="wk-fill ${d.cal > w.tg.cal * 1.1 ? 'over' : ''}" style="height:${h}%"></div>` : ''}<div class="wk-goal" style="bottom:${(w.tg.cal / max) * 100}%"></div>${newGoal ? `<div class="wk-goal new" style="bottom:${(newGoal / max) * 100}%"></div>` : ''}${last ? `<span class="wk-gl" style="bottom:${(w.tg.cal / max) * 100}%">${fmt(w.tg.cal)}</span>${newGoal ? `<span class="wk-gl new" style="bottom:${(newGoal / max) * 100}%">${fmt(newGoal)}</span>` : ''}` : ''}</div>
       <div class="wk-d">${DOW1[d.dow]}</div>
       <div class="wk-p ${pOk ? 'ok' : ''}">${d.logged ? (pOk ? icon('check', 12) : r0(d.p)) : '-'}</div>
     </div>`;

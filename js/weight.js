@@ -110,10 +110,17 @@ export function goalSuggestionBox(s, compact = false) {
   const diff = Math.round(Math.abs(s.ate - s.want) / 10) * 10;
   const lead = `${fast ? 'Gaining' : 'Only gaining'} ${r1(s.pc.rate)} lb/wk on ~${n(s.ate)} a day (last 2 weeks; plan ${r1(s.pc.plan)}).`;
   const text = compact
-    ? `${fast ? 'Gaining' : 'Only gaining'} ${r1(s.pc.rate)} lb/wk on ~${n(s.ate)}/day (plan ${r1(s.pc.plan)}). <b class="nw">Eat ~${n(diff)} ${fast ? 'less' : 'more'}:</b> <span class="nw">${n(s.want)} a day,</span> <span class="nw">today ${n(s.then.cal)}?</span>`
+    ? `${r(s.pc.rate)} lb/wk on ~${n(s.ate)}/day (plan ${r(s.pc.plan)})<br><b class="nw">Eat ~${n(diff)} ${fast ? 'less' : 'more'} &rarr;</b> ${s.then.cal === s.want ? `<span class="nw">${n(s.want)} today?</span>` : `<span class="nw">${n(s.want)}/day ·</span> <span class="nw">today ${n(s.then.cal)}?</span>`}`
     : `${lead}<br><b>Eat ~${n(diff)} ${fast ? 'less' : 'more'}: about ${n(s.want)} on a normal day.</b> Log drinks and sauces too.
        <span class="ga-prev">Today's goal ${n(s.now.cal)} &rarr; <b>${n(s.then.cal)}</b> kcal${s.then.dayType === 'train' ? ` (lift days +${n(s.then.dayDelta)})` : s.then.atFloor ? ' (rest days stay at the minimum)' : ''} · carbs ${s.now.c} &rarr; ${s.then.c}g · fat ${s.now.f} &rarr; ${s.then.f}g · protein stays ${s.then.p}g</span>`;
-  return `<div class="alert soft goal-adj ${compact ? 'compact' : ''}">${icon('scale', 16)}<span>${text}</span>${btn('Use it', 'goal-adjust', { cls: 'primary', data: `data-d="${s.delta}"` })}</div>`;
+  if (compact) {
+    // Today: one small context line, then the action and the button
+    return `<div class="alert soft goal-adj compact">
+      <div class="ga-top">${icon('scale', 14)} ${r(s.pc.rate)} lb/wk on ~${n(s.ate)}/day (plan ${r(s.pc.plan)})</div>
+      <div class="ga-row"><span><b class="nw">Eat ~${n(diff)} ${fast ? 'less' : 'more'} &rarr;</b> ${s.then.cal === s.want ? `<span class="nw">${n(s.want)} today?</span>` : `<span class="nw">${n(s.want)}/day ·</span> <span class="nw">today ${n(s.then.cal)}?</span>`}</span>${btn('Use it', 'goal-adjust', { cls: 'primary', data: `data-d="${s.delta}"` })}</div>
+    </div>`;
+  }
+  return `<div class="alert soft goal-adj">${icon('scale', 16)}<span>${text}</span>${btn('Use it', 'goal-adjust', { cls: 'primary', data: `data-d="${s.delta}"` })}</div>`;
 }
 
 export function renderWeight() {
