@@ -416,6 +416,11 @@ export function targets(key = dayKey()) {
   const delta = type === 'train' ? split.up : -split.down;
   out.cal = base.cal + delta;
   out.c = Math.max(0, base.c + Math.round(delta / 4 / 5) * 5); // the difference is all carbs
+  // after a weight-trend correction, no day (rest days included) drops below 12 kcal per lb while bulking
+  if (adj < 0 && S.profile.goalWeight > S.profile.startWeight) {
+    const floor = Math.round(currentWeight() * 12 / 10) * 10;
+    if (out.cal < floor) { out.c += Math.round((floor - out.cal) / 4); out.cal = floor; }
+  }
   out.dayType = type;
   out.dayDelta = delta;
   return out;

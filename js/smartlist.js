@@ -333,7 +333,13 @@ export function buildList(size = 20) {
     if (grp && picked.filter((y) => groupOf(y.it) === g).length >= grp[3]) continue;
     picked.push(x);
   }
-  const items = picked.filter(Boolean).map(({ it }) => ({ id: it.id, qty: qtyFor(it, N, tg), why: whyFor(it, N) }));
+  const items = picked.filter(Boolean).map(({ it }) => {
+    const qty = qtyFor(it, N, tg);
+    let why = whyFor(it, N);
+    // keep the line short enough for one phone line where possible: drop the second reason if it won't fit
+    if (`${qty} · ${why}`.length > 34 && why.includes(' · ')) why = why.split(' · ')[0];
+    return { id: it.id, qty, why };
+  });
   items.sort((a, b) => SECTIONS.indexOf(CAT_BY_ID[a.id].sec) - SECTIONS.indexOf(CAT_BY_ID[b.id].sec));
   const top = Object.entries(N).filter(([, v]) => v > 0.25).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k]) => k);
   return { built: dayKey(), items, focus: top, got: {} };

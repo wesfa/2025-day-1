@@ -106,8 +106,8 @@ export function goalSuggestionBox(s, compact = false) {
   const n = (v) => Math.round(v).toLocaleString('en-US');
   const fast = s.pc.status === 'fast';
   const text = compact
-    ? `${fast ? 'Gaining' : 'Only gaining'} ${r1(s.pc.rate)} lb/wk on ~${n(s.ate)} a day (plan ${r1(s.pc.plan)}). Today's goal &rarr; <b class="nw">${n(s.then.cal)}</b> <span class="nw">(avg ${n(s.want)})</span>?`
-    : `You eat about ${n(s.ate)} kcal a day and ${fast ? 'still gain' : 'only gain'} ${r(s.pc.rate)} lb/week (plan ${r(s.pc.plan)}), so your goal (avg ${n(s.cur)}) is set too ${fast ? 'high' : 'low'}. New goal: <b class="nw">about ${n(s.want)} a day</b> on average. Check again in 10 days.
+    ? `${fast ? 'Gaining' : 'Only gaining'} ${r1(s.pc.rate)} lb/wk on ~${n(s.ate)} a day (plan ${r1(s.pc.plan)}). Eat ~${n(Math.abs(s.ate - s.want))} ${fast ? 'less' : 'more'}: today's goal &rarr; <b class="nw">${n(s.then.cal)}</b>?`
+    : `You eat about ${n(s.ate)} kcal a day and ${fast ? 'still gain' : 'only gain'} ${r(s.pc.rate)} lb/week (plan ${r(s.pc.plan)}), so your goal is set too ${fast ? 'high' : 'low'}. New goal: <b class="nw">about ${n(s.want)} a day</b> - only ~${n(Math.abs(s.ate - s.want))} ${fast ? 'less' : 'more'} than you really eat now. Log drinks, sauces and seconds too, or this will run ${fast ? 'low' : 'high'}. Check again in 10 days.
        <span class="ga-prev">Today's goal ${n(s.now.cal)} &rarr; <b>${n(s.then.cal)}</b> kcal · carbs ${s.now.c} &rarr; ${s.then.c}g · fat ${s.now.f} &rarr; ${s.then.f}g · protein stays ${s.then.p}g</span>`;
   return `<div class="alert soft goal-adj ${compact ? 'compact' : ''}">${icon('scale', 16)}<span>${text}</span>${btn('Use it', 'goal-adjust', { cls: 'primary', data: `data-d="${s.delta}"` })}</div>`;
 }

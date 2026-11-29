@@ -3,7 +3,7 @@
 // Shows last night, the 7-day average, sleep debt against your goal, how steady your bedtime is, and the bedtime
 // that gets you your goal before your alarm. The reminders (log your sleep, wind down, bedtime) live with the others.
 import { S, save } from './store.js';
-import { dayKey, addDays, prettyDay, esc, toMin, fromMin, fmtTime, pad2, buzz, HAPTIC, parseDay, DOW, DOW1 } from './util.js';
+import { dayKey, addDays, prettyDay, shortDate, esc, toMin, fromMin, fmtTime, pad2, buzz, HAPTIC, parseDay, DOW, DOW1 } from './util.js';
 import { win, group, btn, field, select, on, rerender, toast, confirmBox, openModal, closeModal, formData } from './ui.js';
 import { icon } from './icons.js';
 import { syncPush, remTime, placeReminder } from './reminders.js';
@@ -137,7 +137,7 @@ export function renderSleep() {
   const rows = Object.keys(S.sleep.log).sort().reverse().slice(0, 21).map((k) => {
     const n = S.sleep.log[k];
     return `<div class="row static">
-      <button class="row-main link-row" data-act="sl-edit" data-k="${k}"><span class="row-name">${k === dayKey() ? 'Last night' : `${DOW[parseDay(addDays(k, -1)).getDay()]} night`}</span>
+      <button class="row-main link-row" data-act="sl-edit" data-k="${k}"><span class="row-name">${k === dayKey() ? 'Last night' : `${DOW[parseDay(addDays(k, -1)).getDay()]} night`} <span class="muted small">${shortDate(addDays(k, -1))}</span></span>
         <span class="row-sub">${fmtTime(n.bed)} - ${fmtTime(n.wake)}${n.q ? ` · ${QUALITY[n.q]}` : ''}</span></button>
       <span class="row-num">${hm(nightMins(n))}</span>
     </div>`;
@@ -198,7 +198,7 @@ function chart() {
     const x = i * bw + bw * 0.18;
     if (m) bars += `<rect class="sl-bar ${m >= goal - 10 ? 'ok' : m < goal - 120 ? 'low' : ''}" x="${x.toFixed(1)}" y="${y(m).toFixed(1)}" width="${(bw * 0.64).toFixed(1)}" height="${(base - y(m)).toFixed(1)}"/>`;
     else bars += `<rect class="sl-none" x="${x.toFixed(1)}" y="${base - 2}" width="${(bw * 0.64).toFixed(1)}" height="2"/>`;
-    bars += `<text class="sl-day" x="${(i * bw + bw / 2).toFixed(1)}" y="${base + 13}" text-anchor="middle">${DOW1[parseDay(k).getDay()]}</text>`;
+    bars += `<text class="sl-day" x="${(i * bw + bw / 2).toFixed(1)}" y="${base + 13}" text-anchor="middle">${DOW1[parseDay(addDays(k, -1)).getDay()]}</text>`;   // labelled by the night it started
   }
   const gy = y(goal).toFixed(1);
   const grid = [6, 9, 12].map((hh) => `<line class="sl-grid" x1="0" x2="${W}" y1="${y(hh * 60).toFixed(1)}" y2="${y(hh * 60).toFixed(1)}"/><text class="sl-ax" x="2" y="${Math.max(10, y(hh * 60) - 2).toFixed(1)}">${hh}h</text>`).join('');

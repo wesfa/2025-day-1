@@ -84,8 +84,9 @@ export function renderFood() {
     ${tg.dayType ? `<div class="day-type"><span class="tag dt-${tg.dayType}">${tg.dayType === 'train' ? 'Training day' : 'Rest day'}</span><span class="muted small">goal ${fmt(tg.cal)} kcal</span></div>` : ''}
     <div class="panel sunken summary">
       <div class="sum-row"><span>Eaten <b class="vt">${fmt(t.cal)}</b></span><span>Goal <b class="vt">${fmt(tg.cal)}</b></span><span class="${high ? 'caution' : ''}">${left >= 0 ? 'Left' : 'Over'} <b class="vt ${left < 0 ? 'bad' : ''}">${fmt(Math.abs(left))}</b></span></div>
-      ${high && left >= 0 ? `<p class="small caution-note">Goal looks too high for your weight trend: ${fmt(Math.max(0, high.then.cal - t.cal))} left on the suggested goal (Today or Weight to switch).</p>` : ''}
+
       ${bar(t.cal, tg.cal)}
+      ${high && left >= 0 ? `<div class="caution-note"><span>Your weight trend says this goal is too high: ${fmt(Math.max(0, high.then.cal - t.cal))} left on today's new goal of ${fmt(high.then.cal)}.</span>${btn('Use it', 'goal-adjust', { cls: 'primary', data: `data-d="${high.delta}"` })}</div>` : ''}
       <div class="mac-grid">
         ${['p', 'c', 'f'].map((m) => `<div><span class="mac-l c-${m}">${{ p: 'Protein', c: 'Carbs', f: 'Fat' }[m]}</span>${bar(t[m], tg[m], { cls: 'thin m-' + m })}<span class="mac-v"><b class="c-${m}">${r0(t[m])}</b>/${tg[m]}g</span></div>`).join('')}
       </div>

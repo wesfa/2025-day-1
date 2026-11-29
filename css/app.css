@@ -1373,8 +1373,14 @@ body.bb-on .gl-box { display: none; }
 
 .cal-left .cal-new { display: block; font-size: 12px; color: var(--muted); text-align: right; }
 .sum-row .caution, .sum-row .caution .vt { color: var(--accent); }
-.caution-note { color: var(--accent); margin: 4px 0 0; }
+.caution-note { color: var(--accent); }
 
 .weigh-done { flex-wrap: nowrap; white-space: nowrap; }
 .ff-budget .chip { flex-direction: column; line-height: 1.05; }
 .ff-budget .chip small { display: block; margin-left: 0; font-size: 10px; }
+
+/* no single words stranded on their own line (browsers that support it) */
+p, li, .row-sub, .coach-tip, .alert span, .goal-adj span { text-wrap: pretty; }
+.caution { color: var(--accent); }
+.caution-note { display: flex; align-items: center; gap: 8px; margin: 6px 0 2px; font-size: 13px; }
+.caution-note > span { flex: 1; }
