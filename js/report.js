@@ -48,15 +48,18 @@ function verdict(w) {
   const pc = paceStatus();
   const pace = pc ? `${pc.rate > 0 ? '+' : ''}${r1(pc.rate)} lb/week (plan ${pc.plan > 0 ? '+' : ''}${r1(pc.plan)})` : '';
   const sg = goalSuggestion();
-  if (dir > 0 && pc && pc.status === 'fast' && !sg) tips.push(`You're gaining ${pace}, faster than planned. Don't add food - ease off sweets and drinks.`);
-  else if (dir > 0 && w.avgCal < w.tg.cal * 0.9 && w.loggedDays) {
-    if (pc && pc.status === 'ok') tips.push(`You're under your calorie goal (${fmt(w.avgCal)} vs ${fmt(w.tg.cal)}), but the scale is right on pace at ${pace}. No change needed.`);
-    else tips.push(`You're averaging ${fmt(w.avgCal)} kcal vs your average goal (${fmt(w.tg.cal)}) and the scale is slow. Add a 4th meal: PB&J + whole milk is ~540 kcal.`);
+  // eat-more / eat-less advice comes from the weight trend vs. the plan - never from intake vs. goal alone
+  if (dir > 0 && pc && pc.status === 'fast') {
+    if (!sg) tips.push(`You're gaining ${pace}, faster than planned. Don't add food - ease off sweets and drinks.`);
+  } else if (dir > 0 && pc && pc.status === 'slow') {
+    tips.push(`You're gaining ${pace} - slower than planned. Add a 4th meal: PB&J + whole milk is ~540 kcal.`);
+  } else if (dir > 0 && pc && pc.status === 'ok' && w.avgCal < w.tg.cal * 0.9 && w.loggedDays) {
+    tips.push(`You're under your calorie goal (${fmt(w.avgCal)} vs ${fmt(w.tg.cal)}), but the scale is right on pace at ${pace}. No change needed.`);
   }
   if (dir < 0 && w.avgCal > w.tg.cal * 1.1 && w.loggedDays) tips.push('Running over on calories. Swap soda/sweet tea for water and keep protein high.');
   if (w.lifts < 3) tips.push('Aim for 3-4 lifts a week. Linemen are built in the weight room.');
   if (w.weighIns < 5) tips.push('Weigh in daily - the 7-day average is what matters, and it needs data.');
-  if (!tips.length) tips.push('Great week. Keep stacking these - consistency wins.');
+  if (!tips.length) tips.push(sg ? 'Solid week - logging, protein and lifts are on track. One change to make (below).' : 'Great week. Keep stacking these - consistency wins.');
   return tips;
 }
 
@@ -66,17 +69,19 @@ export function openWeekly() {
   const change = w.wNow != null && w.wPrev != null ? w.wNow - w.wPrev : null;
   const pc = paceStatus();
   const trend = pc ? pc.rate : change;   // the same trend number the Weight page and the coach tips use
+  const sgw = goalSuggestion();
+  const newGoal = sgw && sgw.pc.status === 'fast' ? sgw.want : null;   // the pending goal, drawn as a second line
   const bars = w.days.map((d) => {
     const h = Math.round((d.cal / max) * 100);
     const pOk = d.p >= targets(d.k).p * 0.9;
     return `<div class="wk-col ${d.k === dayKey() ? 'today' : ''}">
-      <div class="wk-bar">${d.cal > 0 ? `<div class="wk-fill ${d.cal > w.tg.cal * 1.1 ? 'over' : ''}" style="height:${h}%"></div>` : ''}<div class="wk-goal" style="bottom:${(w.tg.cal / max) * 100}%"></div></div>
+      <div class="wk-bar">${d.cal > 0 ? `<div class="wk-fill ${d.cal > w.tg.cal * 1.1 ? 'over' : ''}" style="height:${h}%"></div>` : ''}<div class="wk-goal" style="bottom:${(w.tg.cal / max) * 100}%"></div>${newGoal ? `<div class="wk-goal new" style="bottom:${(newGoal / max) * 100}%"></div>` : ''}</div>
       <div class="wk-d">${DOW1[d.dow]}</div>
       <div class="wk-p ${pOk ? 'ok' : ''}">${d.logged ? (pOk ? icon('check', 12) : r0(d.p)) : '-'}</div>
     </div>`;
   }).join('');
   openModal(() => win('Weekly Report', `
-    <p class="muted small">The last 7 full days (through yesterday). Bars = calories, line = your average goal of ${fmt(w.tg.cal)}. Under each day: protein (check = hit it).</p>
+    <p class="muted small">The last 7 full days (through yesterday). Bars = calories, red line = your average goal of ${fmt(w.tg.cal)}${newGoal ? `, green line = the suggested new goal of ~${fmt(newGoal)}` : ''}. Under each day: protein (check = hit it).</p>
     <div class="wk-chart sunken">${bars}</div>
     <div class="stat-grid">
       <div class="stat sunken"><span>Avg calories</span><b class="vt">${fmt(w.avgCal)}</b></div>

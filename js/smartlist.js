@@ -130,7 +130,7 @@ export const CAT_BY_ID = Object.fromEntries(CATALOG.map((x) => [x.id, x]));
 // Trader Joe's (store #2): its own-label names where it has one; where it usually doesn't carry something, it says so.
 // TJ's selection changes by store and season.
 const TJ = {
-  'chicken-breast': "Trader Joe's Boneless Skinless Chicken Breasts (fresh meat case)",
+  'chicken-breast': "Trader Joe's Boneless Skinless Chicken Breasts",
   'chicken-thighs': "Trader Joe's Boneless Skinless Chicken Thighs",
   'beef-93': "Trader Joe's Lean Ground Beef (pick 93/7 or leaner)",
   'turkey-93': "Trader Joe's Lean Ground Turkey, 93/7",
@@ -210,8 +210,8 @@ export function weekReview(end = addDays(dayKey(), -1)) {
     }
   }
   const avg = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, n ? v / n : 0]));
-  const nas = days.map((k) => targets(k).na);
-  return { days: n, naLo: nas.length ? Math.min(...nas) : 0, naHi: nas.length ? Math.max(...nas) : 0, pace: paceStatus(), avg: avg(sum), goal: avg(tgt), junkShare: sum.cal > 0 ? junkCal / sum.cal : 0, produce: n ? produce / n : 0, microGaps: items ? unknown / items : 0 };
+  const naOver = days.filter((k) => totals(k).na > targets(k).na).length;   // days over that day's sodium limit
+  return { days: n, naOver, pace: paceStatus(), avg: avg(sum), goal: avg(tgt), junkShare: sum.cal > 0 ? junkCal / sum.cal : 0, produce: n ? produce / n : 0, microGaps: items ? unknown / items : 0 };
 }
 
 const clamp01 = (x) => Math.max(0, Math.min(1, x));

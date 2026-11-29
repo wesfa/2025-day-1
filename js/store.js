@@ -419,10 +419,10 @@ export function targets(key = dayKey()) {
   // after a weight-trend correction, no day (rest days included) drops below 12 kcal per lb while bulking
   if (adj < 0 && S.profile.goalWeight > S.profile.startWeight) {
     const floor = Math.round(currentWeight() * 12 / 10) * 10;
-    if (out.cal < floor) { out.c += Math.round((floor - out.cal) / 4); out.cal = floor; }
+    if (out.cal < floor) { out.c += Math.round((floor - out.cal) / 4); out.cal = floor; out.atFloor = true; }
   }
   out.dayType = type;
-  out.dayDelta = delta;
+  out.dayDelta = out.cal - base.cal;   // the real difference from a normal day (0 when a rest day sits at the minimum)
   return out;
 }
 

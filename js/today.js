@@ -115,7 +115,7 @@ export function renderToday() {
     ${weigh}
     ${tg.dayType || due.length ? `<div class="day-type">
       ${tg.dayType ? `<span class="tag dt-${tg.dayType}">${tg.dayType === 'train' ? 'Training day' : 'Rest day'}</span>
-      <span class="muted small">${tg.dayDelta > 0 ? '+' : ''}${fmt(tg.dayDelta)} kcal${tg.dayType === 'train' ? ' for lifting' : ''}</span>` : ''}
+      <span class="muted small">${tg.atFloor ? 'at the minimum' : `${tg.dayDelta > 0 ? '+' : ''}${fmt(tg.dayDelta)} kcal${tg.dayType === 'train' ? ' for lifting' : ''}`}</span>` : ''}
       ${due.length ? `<span class="due-now">${icon('bell', 14)} ${due.map((r) => esc(r.label)).join(' · ')}</span>` : ''}
     </div>` : ''}
     ${gsug ? goalSuggestionBox(gsug, true) : ''}
@@ -124,7 +124,7 @@ export function renderToday() {
         <div><span>Eaten</span><b class="vt">${fmt(t.cal)}</b></div>
         <div class="cal-op">/</div>
         <div><span>Goal</span><b class="vt">${fmt(tg.cal)}</b></div>
-        <div class="cal-left ${left.cal < 0 ? 'bad' : gsug && gsug.pc.status === 'fast' ? 'caution' : ''}"><span>${left.cal >= 0 ? (gsug && gsug.pc.status === 'fast' ? 'Left (goal too high)' : 'Left') : 'Over'}</span><b class="vt">${fmt(Math.abs(left.cal))}</b>${gsug && left.cal >= 0 ? `<small class="cal-new">${fmt(Math.max(0, gsug.then.cal - t.cal))} on the new goal</small>` : ''}</div>
+        <div class="cal-left ${left.cal < 0 ? 'bad' : gsug && gsug.pc.status === 'fast' ? 'caution' : ''}"><span>${left.cal >= 0 ? (gsug && gsug.pc.status === 'fast' ? 'Left (goal too high)' : 'Left') : 'Over'}</span><b class="vt">${fmt(Math.abs(left.cal))}</b>${gsug && left.cal >= 0 ? `<small class="cal-new"><b>${fmt(Math.max(0, gsug.then.cal - t.cal))}</b> on new goal</small>` : ''}</div>
       </div>
       ${bar(t.cal, tg.cal, { label: 'Calories' })}
     </div>

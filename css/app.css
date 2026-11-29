@@ -1371,7 +1371,8 @@ body.bb-on .gl-box { display: none; }
 .link.small { min-height: 32px; display: inline-flex; align-items: center; }
 .af-tools { margin: 8px 0; }
 
-.cal-left .cal-new { display: block; font-size: 12px; color: var(--muted); text-align: right; }
+.cal-left .cal-new { display: block; font-size: 13px; color: var(--text); text-align: right; }
+.cal-left .cal-new b { font-family: 'VT323', monospace; font-size: 20px; font-weight: 400; color: var(--good); }
 .sum-row .caution, .sum-row .caution .vt { color: var(--accent); }
 .caution-note { color: var(--accent); }
 
@@ -1384,3 +1385,5 @@ p, li, .row-sub, .coach-tip, .alert span, .goal-adj span { text-wrap: pretty; }
 .caution { color: var(--accent); }
 .caution-note { display: flex; align-items: center; gap: 8px; margin: 6px 0 2px; font-size: 13px; }
 .caution-note > span { flex: 1; }
+
+.wk-goal.new { border-top-color: var(--good) !important; }
