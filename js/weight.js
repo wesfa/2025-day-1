@@ -116,7 +116,7 @@ export function goalSuggestionBox(s, compact = false) {
   if (compact) {
     // Today: one small context line, then the action and the button
     return `<div class="alert soft goal-adj compact">
-      <div class="ga-top">${icon('scale', 14)}<span>${r(s.pc.rate)} lb/wk on ~${n(s.ate)}/day (plan ${r(s.pc.plan)})</span>${btn('Use it', 'goal-adjust', { cls: 'primary', data: `data-d="${s.delta}"` })}</div>
+      <div class="ga-top">${icon('scale', 14)}<span>${r(s.pc.rate)}/wk on ~${n(s.ate)}/day, plan ${r(s.pc.plan)}</span>${btn('Use it', 'goal-adjust', { cls: 'primary', data: `data-d="${s.delta}"` })}</div>
       <div class="ga-act"><b>Eat ~${n(diff)} ${fast ? 'less' : 'more'} &rarr;</b> ${s.then.cal === s.want ? `${n(s.want)} today?` : `${n(s.want)}/day (today ${n(s.then.cal)})?`}</div>
     </div>`;
   }
