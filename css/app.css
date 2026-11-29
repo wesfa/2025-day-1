@@ -670,7 +670,7 @@ details.wg-day[open] { display: flex; }
 .row .tag { flex: none; font-size: 12px; }
 .day-type { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 2px 0 8px; }
 .day-type .due-now { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; color: var(--accent); font-size: 14px; }
-.cal-left.caution b, .cal-left.caution span { color: var(--accent) !important; }
+.cal-left.caution > b, .cal-left.caution > span { color: var(--accent) !important; }
 .day-type .btn.chip { margin-left: auto; min-height: 32px; padding: 2px 10px; font-size: 14px; }
 .tag.dt-train { background: var(--good); color: #fff; }
 .tag.dt-rest { background: var(--muted); color: #fff; }
@@ -1371,8 +1371,8 @@ body.bb-on .gl-box { display: none; }
 .link.small { min-height: 32px; display: inline-flex; align-items: center; }
 .af-tools { margin: 8px 0; }
 
-.cal-left .cal-new { display: block; font-size: 13px; color: var(--text); text-align: right; }
-.cal-left .cal-new b { font-family: 'VT323', monospace; font-size: 22px; font-weight: 400; color: #fff6e6; }
+.cal-left .cal-new { display: block; font-size: 13px; color: var(--muted); text-align: right; }
+.cal-left .cal-new b { font-family: 'VT323', monospace; font-size: 22px; font-weight: 400; color: var(--text); }
 .sum-row .caution, .sum-row .caution .vt { color: var(--accent); }
 .caution-note { color: var(--accent); }
 
@@ -1386,12 +1386,13 @@ p, li, .row-sub, .coach-tip, .alert span, .goal-adj span { text-wrap: pretty; }
 .caution-note { display: flex; align-items: center; gap: 8px; margin: 6px 0 2px; font-size: 13px; }
 .caution-note > span { flex: 1; }
 
-.wk-goal.new { border-top-color: var(--good) !important; }
+.wk-goal.new { border-top: 3px solid var(--good) !important; }
 
 .goal-adj.compact { display: block; }
 .goal-adj.compact .ga-top { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
-.goal-adj.compact .ga-row { display: flex; align-items: center; gap: 8px; }
-.goal-adj.compact .ga-row > span { flex: 1; font-size: 15px; }
+.goal-adj.compact .ga-top > span { flex: 1; }
+.goal-adj.compact .ga-top .btn { min-height: 36px; padding: 2px 12px; }
+.goal-adj.compact .ga-act { font-size: 15px; white-space: nowrap; }
 /* weekly chart: goal lines sit on top of the bars with a dark edge, labelled at the right */
 .wk-goal { z-index: 2; filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.9)) drop-shadow(0 -1px 0 rgba(0, 0, 0, 0.9)); }
 .wk-gl { position: absolute; right: 0; z-index: 3; transform: translateY(-110%); font-size: 11px; line-height: 1; padding: 0 2px; background: rgba(0, 0, 0, 0.55); color: var(--bad); }

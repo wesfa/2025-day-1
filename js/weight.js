@@ -116,8 +116,8 @@ export function goalSuggestionBox(s, compact = false) {
   if (compact) {
     // Today: one small context line, then the action and the button
     return `<div class="alert soft goal-adj compact">
-      <div class="ga-top">${icon('scale', 14)} ${r(s.pc.rate)} lb/wk on ~${n(s.ate)}/day (plan ${r(s.pc.plan)})</div>
-      <div class="ga-row"><span><b class="nw">Eat ~${n(diff)} ${fast ? 'less' : 'more'} &rarr;</b> ${s.then.cal === s.want ? `<span class="nw">${n(s.want)} today?</span>` : `<span class="nw">${n(s.want)}/day ·</span> <span class="nw">today ${n(s.then.cal)}?</span>`}</span>${btn('Use it', 'goal-adjust', { cls: 'primary', data: `data-d="${s.delta}"` })}</div>
+      <div class="ga-top">${icon('scale', 14)}<span>${r(s.pc.rate)} lb/wk on ~${n(s.ate)}/day (plan ${r(s.pc.plan)})</span>${btn('Use it', 'goal-adjust', { cls: 'primary', data: `data-d="${s.delta}"` })}</div>
+      <div class="ga-act"><b>Eat ~${n(diff)} ${fast ? 'less' : 'more'} &rarr;</b> ${s.then.cal === s.want ? `${n(s.want)} today?` : `${n(s.want)}/day (today ${n(s.then.cal)})?`}</div>
     </div>`;
   }
   return `<div class="alert soft goal-adj">${icon('scale', 16)}<span>${text}</span>${btn('Use it', 'goal-adjust', { cls: 'primary', data: `data-d="${s.delta}"` })}</div>`;
