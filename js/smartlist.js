@@ -120,7 +120,7 @@ export const CATALOG = [
   I('jerky', 'Snacks', 'Beef jerky', 'Beef jerky, original (Jack Link\'s or Wegmans) - snack aisle', 'Simms Original Beef Jerky', 'Beef jerky, original',
     '1 oz', [80, 11, 6, 1, 0, 500, 170], { prot: 0.8, lean: 0.8, lowna: -0.6, quick: 1 }, 0.3, 1, 'bag'),
   // ---- Supplements ----
-  I('whey', 'Supplements', 'Whey protein powder', 'Whey protein powder, 2 lb tub (e.g. Optimum Nutrition Gold Standard) - Wegmans nutrition aisle', 'Whey protein powder - Aldi sometimes has a store brand (Elevation); if not, get it at Wegmans', 'Whey protein powder, 2 lb tub (Optimum Nutrition Gold Standard or similar)',
+  I('whey', 'Supplements', 'Whey protein powder', 'Whey protein, 2 lb (ON Gold Standard) - nutrition aisle', 'Whey protein powder - Aldi sometimes has a store brand (Elevation); if not, get it at Wegmans', 'Whey protein powder, 2 lb tub (Optimum Nutrition Gold Standard or similar)',
     '1 scoop', [120, 24, 3, 2, 0, 120, 170], { prot: 1, lean: 1, lowna: 0.8 }, 0, 1, 'tub'),
   I('rtd-shakes', 'Supplements', 'Protein shakes', 'Premier Protein or fairlife Core Power shakes, 4 pack', 'Ready-to-drink protein shakes, 30 g protein (Aldi shake section)', 'Ready-to-drink protein shakes, 30 g protein, 4 pack',
     '1 shake', [160, 30, 5, 3, 1, 370, 400], { prot: 0.9, lean: 0.8 }, 0, 1, 'pack'),
@@ -210,7 +210,8 @@ export function weekReview(end = addDays(dayKey(), -1)) {
     }
   }
   const avg = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, n ? v / n : 0]));
-  return { days: n, pace: paceStatus(), avg: avg(sum), goal: avg(tgt), junkShare: sum.cal > 0 ? junkCal / sum.cal : 0, produce: n ? produce / n : 0, microGaps: items ? unknown / items : 0 };
+  const nas = days.map((k) => targets(k).na);
+  return { days: n, naLo: nas.length ? Math.min(...nas) : 0, naHi: nas.length ? Math.max(...nas) : 0, pace: paceStatus(), avg: avg(sum), goal: avg(tgt), junkShare: sum.cal > 0 ? junkCal / sum.cal : 0, produce: n ? produce / n : 0, microGaps: items ? unknown / items : 0 };
 }
 
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
@@ -236,7 +237,8 @@ export function needsFrom(rv) {
     if (!cut && !(rv.pace && (rv.pace.status === 'fast' || rv.pace.status === 'ok'))) N.calories = clamp01((g.cal * 0.95 - a.cal) / g.cal / 0.2);
     else N.cut = clamp01((a.cal - g.cal * 1.05) / g.cal / 0.2);
   }
-  if (g.c) N.carbs = clamp01((g.c * 0.9 - a.c) / g.c / 0.3);
+  // under the carb goal only matters when the scale agrees (not when the goal itself is set too high)
+  if (g.c && !(rv.pace && rv.pace.status === 'fast')) N.carbs = clamp01((g.c * 0.9 - a.c) / g.c / 0.3);
   if (g.f) N.fat = clamp01((a.f - g.f * 1.1) / g.f / 0.3);
   return N;
 }

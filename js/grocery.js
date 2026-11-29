@@ -3,6 +3,7 @@
 import { S, save, getFood } from './store.js';
 import { dayKey, addDays, daysBetween, prettyDay, esc, uid, r0, r1, fmt, buzz, HAPTIC } from './util.js';
 import { buildList, weekReview, descFor, CAT_BY_ID, SECTIONS, STORES, NEED_LABEL } from './smartlist.js';
+import { goalSuggestion } from './weight.js';
 import { win, group, btn, field, select, on, rerender, toast, confirmBox, openModal, closeModal, formData } from './ui.js';
 import { icon } from './icons.js';
 
@@ -80,14 +81,16 @@ function reviewRows(rv) {
   // calories are judged with the scale: under the goal is fine while the weight is on pace
   let calLvl = lvl(Math.abs(pct(a.cal, g.cal) - 1) <= 0.1, Math.abs(pct(a.cal, g.cal) - 1) <= 0.2);
   let calNote = '';
-  if (rv.pace && a.cal < g.cal * 0.9) {
+  const sg = goalSuggestion();
+  if (sg && sg.pc.status === 'fast') { calLvl = 'ok'; calNote = ''; }
+  else if (rv.pace && a.cal < g.cal * 0.9) {
     if (rv.pace.status === 'ok' || rv.pace.status === 'goal') { calLvl = 'good'; calNote = ' · weight on pace'; }
     else if (rv.pace.status === 'fast') { calLvl = 'ok'; calNote = ' · still gaining fast'; }
   }
   const rows = [
     ['Protein', `${r0(a.p)} / ${r0(g.p)} g a day`, lvl(pct(a.p, g.p) >= 0.9, pct(a.p, g.p) >= 0.75)],
-    ['Calories', `${fmt(a.cal)} / ${fmt(g.cal)} a day${calNote}`, calLvl],
-    ['Sodium', `${fmt(a.na)} mg a day (avg limit ${fmt(g.na)})`, lvl(a.na <= g.na, a.na <= g.na * 1.25)],
+    ['Calories', sg && sg.pc.status === 'fast' ? `${fmt(a.cal)} a day · gaining fast, new goal ~${fmt(sg.want)}` : `${fmt(a.cal)} / ${fmt(g.cal)} a day${calNote}`, calLvl],
+    ['Sodium', `${fmt(a.na)} mg a day (limit ${rv.naLo === rv.naHi ? fmt(rv.naHi) : `${fmt(rv.naLo)}-${fmt(rv.naHi)}`})`, lvl(a.na <= g.na, a.na <= g.na * 1.25)],
     ['Fiber', `${r0(a.fib)} / ${r0(g.fib)} g a day`, lvl(pct(a.fib, g.fib) >= 0.8, pct(a.fib, g.fib) >= 0.6)],
     ['Potassium', `${fmt(a.pot)} / ${fmt(g.pot)} mg a day`, lvl(pct(a.pot, g.pot) >= 0.8, pct(a.pot, g.pot) >= 0.6)],
     ['Fruit & veg', `${r1(rv.produce)} servings a day (aim for 4+)`, lvl(rv.produce >= 4, rv.produce >= 2)],

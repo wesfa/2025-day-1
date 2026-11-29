@@ -48,7 +48,7 @@ function verdict(w) {
   const pc = paceStatus();
   const pace = pc ? `${pc.rate > 0 ? '+' : ''}${r1(pc.rate)} lb/week (plan ${pc.plan > 0 ? '+' : ''}${r1(pc.plan)})` : '';
   const sg = goalSuggestion();
-  if (dir > 0 && pc && pc.status === 'fast') tips.push(sg ? `You're gaining ${pace}, faster than planned, on less than your goal - so the goal is set too high. Don't add food; use the new goal below.` : `You're gaining ${pace}, faster than planned. Don't add food - ease off sweets and drinks.`);
+  if (dir > 0 && pc && pc.status === 'fast' && !sg) tips.push(`You're gaining ${pace}, faster than planned. Don't add food - ease off sweets and drinks.`);
   else if (dir > 0 && w.avgCal < w.tg.cal * 0.9 && w.loggedDays) {
     if (pc && pc.status === 'ok') tips.push(`You're under your calorie goal (${fmt(w.avgCal)} vs ${fmt(w.tg.cal)}), but the scale is right on pace at ${pace}. No change needed.`);
     else tips.push(`You're averaging ${fmt(w.avgCal)} kcal vs your average goal (${fmt(w.tg.cal)}) and the scale is slow. Add a 4th meal: PB&J + whole milk is ~540 kcal.`);

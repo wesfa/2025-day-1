@@ -86,11 +86,13 @@ export function goalSuggestion() {
   const ideal = ate - (pc.rate - pc.plan) * 500;
   const floor = Math.round(weightStats().now * (pc.plan > 0 ? 12 : 10));
   const want = Math.round(Math.max(floor, ate - 500, Math.min(ate + 500, ideal)) / 10) * 10;
-  const delta = want - cur;
+  // the new goal is for a normal day: lift days keep their extra on top, rest days never drop below the floor
+  const delta = want - targets().avgCal;
   // gaining fast on less than the floor (or slow on more than enough) usually means the log is missing food -
   // changing the goal wouldn't help, so say nothing here (the pace line on Weight covers it)
   if ((pc.status === 'fast' && want >= ate - 50) || (pc.status === 'slow' && want <= ate + 50)) return null;
-  if (Math.abs(delta) < 150 || Math.sign(delta) !== (pc.status === 'fast' ? -1 : 1) * Math.sign(pc.plan || 1)) return null;
+  if (Math.abs(want - cur) < 150) return null;
+  if (Math.sign(want - cur) !== (pc.status === 'fast' ? -1 : 1) * Math.sign(pc.plan || 1)) return null;
   // what today's numbers become if he taps "Use it"
   const now = targets(today);
   const keep = S.targets.adj;
@@ -105,9 +107,11 @@ export function goalSuggestionBox(s, compact = false) {
   const r = (v) => `${v > 0 ? '+' : ''}${r1(v)}`;
   const n = (v) => Math.round(v).toLocaleString('en-US');
   const fast = s.pc.status === 'fast';
+  const diff = Math.round(Math.abs(s.ate - s.want) / 10) * 10;
+  const lead = `${fast ? 'Gaining' : 'Only gaining'} ${r1(s.pc.rate)} lb/wk on ~${n(s.ate)} a day (last 2 weeks; plan ${r1(s.pc.plan)}).`;
   const text = compact
-    ? `${fast ? 'Gaining' : 'Only gaining'} ${r1(s.pc.rate)} lb/wk on ~${n(s.ate)} a day (plan ${r1(s.pc.plan)}). Eat ~${n(Math.abs(s.ate - s.want))} ${fast ? 'less' : 'more'}: today's goal &rarr; <b class="nw">${n(s.then.cal)}</b>?`
-    : `You eat about ${n(s.ate)} kcal a day and ${fast ? 'still gain' : 'only gain'} ${r(s.pc.rate)} lb/week (plan ${r(s.pc.plan)}), so your goal is set too ${fast ? 'high' : 'low'}. New goal: <b class="nw">about ${n(s.want)} a day</b> - only ~${n(Math.abs(s.ate - s.want))} ${fast ? 'less' : 'more'} than you really eat now. Log drinks, sauces and seconds too, or this will run ${fast ? 'low' : 'high'}. Check again in 10 days.
+    ? `${lead} <b class="nw">Eat ~${n(diff)} ${fast ? 'less' : 'more'}</b> &rarr; <span class="nw">today ${n(s.then.cal)}?</span>`
+    : `${lead}<br><b>Eat ~${n(diff)} ${fast ? 'less' : 'more'}: about ${n(s.want)} on a normal day.</b> Log drinks and sauces too.
        <span class="ga-prev">Today's goal ${n(s.now.cal)} &rarr; <b>${n(s.then.cal)}</b> kcal · carbs ${s.now.c} &rarr; ${s.then.c}g · fat ${s.now.f} &rarr; ${s.then.f}g · protein stays ${s.then.p}g</span>`;
   return `<div class="alert soft goal-adj ${compact ? 'compact' : ''}">${icon('scale', 16)}<span>${text}</span>${btn('Use it', 'goal-adjust', { cls: 'primary', data: `data-d="${s.delta}"` })}</div>`;
 }

@@ -115,7 +115,7 @@ export function renderToday() {
     ${weigh}
     ${tg.dayType || due.length ? `<div class="day-type">
       ${tg.dayType ? `<span class="tag dt-${tg.dayType}">${tg.dayType === 'train' ? 'Training day' : 'Rest day'}</span>
-      <span class="muted small">${tg.dayDelta > 0 ? '+' : ''}${fmt(tg.dayDelta)} kcal for ${tg.dayType === 'train' ? 'lifting' : 'resting'}</span>` : ''}
+      <span class="muted small">${tg.dayDelta > 0 ? '+' : ''}${fmt(tg.dayDelta)} kcal${tg.dayType === 'train' ? ' for lifting' : ''}</span>` : ''}
       ${due.length ? `<span class="due-now">${icon('bell', 14)} ${due.map((r) => esc(r.label)).join(' · ')}</span>` : ''}
     </div>` : ''}
     ${gsug ? goalSuggestionBox(gsug, true) : ''}

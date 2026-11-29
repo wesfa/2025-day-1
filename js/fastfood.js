@@ -216,21 +216,18 @@ export function bestOrders(chain, budget, left, n = 3, hour = new Date().getHour
 // ================= Screen (a full-height window) =================
 const ff = { chain: null, budget: 0, meal: '' };
 
+// What's left today. While the weight trend says the goal is too high, everything is counted on the new goal.
 function leftToday() {
   const t = totals(dayKey());
-  const tg = targets(dayKey());
-  return { cal: tg.cal - t.cal, p: Math.max(0, tg.p - t.p), c: Math.max(0, tg.c - t.c), f: Math.max(0, tg.f - t.f), tg };
-}
-function budgetOptions(left) {
-  const fit = (leftCal, day) => Math.max(300, Math.min(leftCal > 0 ? leftCal : 600, Math.round((day * 0.4) / 50) * 50));
-  const auto = fit(left.cal, left.tg.cal);
-  // while the weight trend says the goal is too high, the meal size that fits the new goal is the default
   const gs = goalSuggestion();
   const hi = gs && gs.pc.status === 'fast' ? gs : null;
-  const newLeft = hi ? hi.then.cal - (left.tg.cal - left.cal) : null;
-  const autoNew = hi ? Math.round(fit(newLeft, hi.then.cal) / 50) * 50 : null;
+  const tg = hi ? hi.then : targets(dayKey());
+  return { cal: tg.cal - t.cal, p: Math.max(0, tg.p - t.p), c: Math.max(0, tg.c - t.c), f: Math.max(0, tg.f - t.f), tg, newGoal: !!hi };
+}
+function budgetOptions(left) {
+  const auto = Math.max(300, Math.min(left.cal > 0 ? left.cal : 600, Math.round((left.tg.cal * 0.4) / 50) * 50));
   const opts = [...new Set([500, 800, 1100, 1400].filter((v) => v < left.cal + 200))];
-  return { auto, opts, autoNew, newLeft };
+  return { auto, opts };
 }
 
 export function openFastFood(meal) {
@@ -244,8 +241,8 @@ const itemLine = (x) => `${x.qty > 1 ? `${x.qty} x ` : ''}${esc(x.food.short)}${
 
 function renderFF() {
   const left = leftToday();
-  const { auto, opts, autoNew, newLeft } = budgetOptions(left);
-  const budget = ff.budget || autoNew || auto;
+  const { auto, opts } = budgetOptions(left);
+  const budget = ff.budget || auto;
   const { orders } = bestOrders(ff.chain, budget, left);
   const menu = menuOf(ff.chain);
   const cards = orders.map((o, n) => `
@@ -259,12 +256,12 @@ function renderFF() {
     <p class="muted small">Pick where you are. The app builds the order that best fits what you have left today.</p>
     <div class="chips ff-chains">${CHAINS.map((c) => `<button class="btn chip ${c === ff.chain ? 'on' : ''}" data-act="ff-chain" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>
     <div class="panel sunken ff-left">
-      ${left.cal > 0 ? `Left today: <b class="vt">${fmt(left.cal)}</b> kcal${newLeft != null ? ` <span class="caution">(${fmt(Math.max(0, newLeft))} on the new goal)</span>` : ''} · <span class="c-p">${r0(left.p)}g P</span> · <span class="c-c">${r0(left.c)}g C</span> · <span class="c-f">${r0(left.f)}g F</span>`
+      ${left.cal > 0 ? `${left.newGoal ? '<span class="caution">Left on your new goal:</span>' : 'Left today:'} <b class="vt">${fmt(left.cal)}</b> kcal · <span class="c-p">${r0(left.p)}g P</span> · <span class="c-c">${r0(left.c)}g C</span> · <span class="c-f">${r0(left.f)}g F</span>`
         : `You're at your calories for today (${fmt(-left.cal)} over) - these are the lightest high-protein picks.`}
     </div>
     <div class="ff-budget">
       <span class="muted small">This meal:</span>
-      <div class="chips">${[...new Set([auto, ...(autoNew ? [autoNew] : []), ...opts.filter((v) => Math.abs(v - auto) >= 100 && (!autoNew || Math.abs(v - autoNew) >= 100))])].sort((a, b) => a - b).map((v) => `<button class="btn chip ${v === budget ? 'on' : ''}" data-act="ff-budget" data-v="${v}">${fmt(v)}${v === autoNew ? ' <small>new goal</small>' : v === auto ? ' <small>fits today</small>' : ''}</button>`).join('')}</div>
+      <div class="chips">${[auto, ...opts.filter((v) => Math.abs(v - auto) >= 100)].sort((a, b) => a - b).map((v) => `<button class="btn chip ${v === budget ? 'on' : ''}" data-act="ff-budget" data-v="${v}">${fmt(v)}${v === auto ? ' <small>fits today</small>' : ''}</button>`).join('')}</div>
       ${select('meal', MEALS.map((m) => [m, m]), ff.meal, { data: 'data-change="ff-meal"' })}
     </div>
     ${cards || '<p class="empty">Nothing here fits that budget.</p>'}
