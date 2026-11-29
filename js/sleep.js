@@ -3,7 +3,7 @@
 // Shows last night, the 7-day average, sleep debt against your goal, how steady your bedtime is, and the bedtime
 // that gets you your goal before your alarm. The reminders (log your sleep, wind down, bedtime) live with the others.
 import { S, save } from './store.js';
-import { dayKey, addDays, prettyDay, esc, toMin, fromMin, fmtTime, pad2, buzz, HAPTIC, parseDay, DOW1 } from './util.js';
+import { dayKey, addDays, prettyDay, esc, toMin, fromMin, fmtTime, pad2, buzz, HAPTIC, parseDay, DOW, DOW1 } from './util.js';
 import { win, group, btn, field, select, on, rerender, toast, confirmBox, openModal, closeModal, formData } from './ui.js';
 import { icon } from './icons.js';
 import { syncPush, remTime, placeReminder } from './reminders.js';
@@ -137,7 +137,7 @@ export function renderSleep() {
   const rows = Object.keys(S.sleep.log).sort().reverse().slice(0, 21).map((k) => {
     const n = S.sleep.log[k];
     return `<div class="row static">
-      <button class="row-main link-row" data-act="sl-edit" data-k="${k}"><span class="row-name">${esc(prettyDay(k))}</span>
+      <button class="row-main link-row" data-act="sl-edit" data-k="${k}"><span class="row-name">${k === dayKey() ? 'Last night' : `${DOW[parseDay(addDays(k, -1)).getDay()]} night`}</span>
         <span class="row-sub">${fmtTime(n.bed)} - ${fmtTime(n.wake)}${n.q ? ` · ${QUALITY[n.q]}` : ''}</span></button>
       <span class="row-num">${hm(nightMins(n))}</span>
     </div>`;

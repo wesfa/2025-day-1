@@ -65,8 +65,7 @@ export function renderToday() {
 
   // --- weigh-in ---
   const weigh = weighed != null
-    ? `<div class="weigh-done">${icon('check', 16)} <b class="vt">${r1(weighed)}</b> lb today
-        <span class="muted small">trend ${r1(wst.now)} · ${Math.abs(wst.toGo) <= 0.5 ? 'at your goal' : `${r1(Math.abs(wst.toGo))} lb to goal ${r1(wst.goal)}`}</span></div>`
+    ? `<div class="weigh-done">${icon('check', 16)} <b class="vt">${r1(weighed)}</b> lb <span class="muted small">· trend ${r1(wst.now)} · ${Math.abs(wst.toGo) <= 0.5 ? 'at goal' : `${r1(Math.abs(wst.toGo))} to ${r1(wst.goal)}`}</span></div>`
     : `<div class="alert">
         <div class="alert-head">${icon('scale', 20)}<b>Daily weigh-in</b></div>
         <form class="weigh-form" onsubmit="return false">
@@ -89,6 +88,7 @@ export function renderToday() {
   const sleep = sleepCard();
   // weekend plan: first thing on Saturday/Sunday (that's when the day slips); Friday-night planning goes lower down
   const plan = planCard();
+  const gsug = goalSuggestion();
   const planTop = plan && planDay() === k && [0, 6].includes(new Date().getDay());
   const DAY = 86400000;
   const showInstall = !isStandalone() && !(S.settings.hideInstallUntil > Date.now());
@@ -113,18 +113,18 @@ export function renderToday() {
     </div>
     ${rule ? `<div class="day-rule"><span class="tag kind-${rule.kind}">${DATE_KINDS[rule.kind]}</span> ${esc(rule.label)}${rule.kind === 'early' && rule.end ? ` - out at ${fmtTime(rule.end)}` : ''}</div>` : ''}
     ${weigh}
-    ${due.length ? `<div class="alert soft">${icon('bell', 16)} <span>${due.map((r) => esc(r.label)).join(' · ')}</span></div>` : ''}
-    ${tg.dayType ? `<div class="day-type">
-      <span class="tag dt-${tg.dayType}">${tg.dayType === 'train' ? 'Training day' : 'Rest day'}</span>
-      <span class="muted small">${tg.dayDelta > 0 ? '+' : ''}${fmt(tg.dayDelta)} kcal vs avg day</span>
+    ${tg.dayType || due.length ? `<div class="day-type">
+      ${tg.dayType ? `<span class="tag dt-${tg.dayType}">${tg.dayType === 'train' ? 'Training day' : 'Rest day'}</span>
+      <span class="muted small">${tg.dayDelta > 0 ? '+' : ''}${fmt(tg.dayDelta)} kcal vs avg</span>` : ''}
+      ${due.length ? `<span class="due-now">${icon('bell', 14)} ${due.map((r) => esc(r.label)).join(' · ')}</span>` : ''}
     </div>` : ''}
-    ${goalSuggestionBox(goalSuggestion(), true)}
+    ${gsug ? goalSuggestionBox(gsug, true) : ''}
     <div class="cal-box panel sunken">
       <div class="cal-nums">
         <div><span>Eaten</span><b class="vt">${fmt(t.cal)}</b></div>
         <div class="cal-op">/</div>
         <div><span>Goal</span><b class="vt">${fmt(tg.cal)}</b></div>
-        <div class="cal-left ${left.cal < 0 ? 'bad' : ''}"><span>${left.cal >= 0 ? 'Left' : 'Over'}</span><b class="vt">${fmt(Math.abs(left.cal))}</b></div>
+        <div class="cal-left ${left.cal < 0 ? 'bad' : gsug && gsug.pc.status === 'fast' ? 'caution' : ''}"><span>${left.cal >= 0 ? (gsug && gsug.pc.status === 'fast' ? 'Left (goal too high)' : 'Left') : 'Over'}</span><b class="vt">${fmt(Math.abs(left.cal))}</b>${gsug && left.cal >= 0 ? `<small class="cal-new">${fmt(Math.max(0, gsug.then.cal - t.cal))} on the new goal</small>` : ''}</div>
       </div>
       ${bar(t.cal, tg.cal, { label: 'Calories' })}
     </div>

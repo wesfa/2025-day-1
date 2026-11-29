@@ -258,7 +258,7 @@ function renderFF() {
     </div>
     <div class="ff-budget">
       <span class="muted small">This meal:</span>
-      <div class="chips">${[auto, ...opts.filter((v) => Math.abs(v - auto) >= 100)].sort((a, b) => a - b).map((v) => `<button class="btn chip ${v === budget ? 'on' : ''}" data-act="ff-budget" data-v="${v}">${fmt(v)}</button>`).join('')}</div>
+      <div class="chips">${[auto, ...opts.filter((v) => Math.abs(v - auto) >= 100)].sort((a, b) => a - b).map((v) => `<button class="btn chip ${v === budget ? 'on' : ''}" data-act="ff-budget" data-v="${v}">${fmt(v)}${v === auto ? ' <small>fits today</small>' : ''}</button>`).join('')}</div>
       ${select('meal', MEALS.map((m) => [m, m]), ff.meal, { data: 'data-change="ff-meal"' })}
     </div>
     ${cards || '<p class="empty">Nothing here fits that budget.</p>'}

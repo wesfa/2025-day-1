@@ -46,6 +46,7 @@ export function funGate() {
   const k = dayKey();
   const p = planFor(k);
   if (!p || !tasksLeft(p)) return null;
+  if (bank(k).mins > 0) return null;   // break time already earned - it's yours to spend
   const now = new Date();
   if (p.breakAt && now.getHours() * 60 + now.getMinutes() >= toMin(p.breakAt)) return null;
   return { left: tasksLeft(p), breakAt: p.breakAt };
@@ -239,7 +240,7 @@ export function renderFocus() {
     : `<div class="chips fx-len">${LENGTHS.map((m) => `<button class="btn chip ${len === m ? 'on' : ''}" data-act="fx-len" data-m="${m}">${m} min</button>`).join('')}</div>
        ${p && tasksLeft(p) ? `<div class="fx-pick">${p.tasks.filter((t) => !t.done).map((t) => btn(`Work on: ${t.text}`, 'fx-start', { cls: 'wide', data: `data-task="${t.id}"` })).join('')}</div>` : ''}
        <div class="btn-row">${btn(`Start ${len}-min block`, 'fx-start', { cls: 'primary grow', ico: 'hourglass' })}</div>
-       <p class="muted small">Each finished block adds ${EARN_BLOCK} min to your break bank. Short blocks are easier to start than "do homework".</p>`;
+       <p class="muted small">Each finished block adds ${EARN_BLOCK} min to your break bank (+${EARN_TASK} per must-do you check off). Short blocks are easier to start than "do homework".</p>`;
   const planHtml = p && p.tasks.length
     ? `${taskList(k, p)}<p class="fp-status">${tasksLeft(p) ? `${tasksLeft(p)} to go${p.breakAt ? ` · break at <b>${fmtTime(p.breakAt)}</b>` : ''}` : `${icon('check', 14)} All done - the rest of today is yours.`}</p>
        <div class="btn-row">${btn('Edit plan', 'fp-edit', { data: `data-k="${k}"` })}</div>`
@@ -251,10 +252,10 @@ export function renderFocus() {
   return win('Focus', `
     ${group(a ? 'Focus block running' : 'Focus timer', timer)}
     ${group('Break bank', `<p class="fp-bank">${icon('hourglass', 14)} ${b.free ? '<b>Free day unlocked</b> - must-dos are done.' : `<b>${breakText(b.mins)}</b> of guilt-free break earned today`}</p>
-      <p class="muted small">${b.blocks} block${b.blocks === 1 ? '' : 's'} today · ${wf.blocks} this week. Spend it on YouTube, games, whatever - it's earned.</p>`)}
+      <p class="muted small">${b.blocks} block${b.blocks === 1 ? '' : 's'} today · ${wf.blocks} this week, incl. today. Spend it on YouTube, games, whatever - it's earned.</p>`)}
     ${group("Today's plan", planHtml + nextPlan)}
     ${quitGroup()}
-    ${group('Weekend check-in', `${wf.checkin ? `<p>Last one (${esc(prettyDay(wf.checkin.key))}): must-dos <b>${esc(wf.checkin.did)}</b> · felt <b>${esc(wf.checkin.feel)}</b></p>` : '<p class="muted small">Sunday evening: 2 quick questions about the weekend.</p>'}
+    ${group('Weekend check-in', `${wf.checkin ? `<p>Last one (${esc(prettyDay(wf.checkin.key))}): did <b>${esc(wf.checkin.did.toLowerCase())}</b> of the must-dos, felt <b>${esc(wf.checkin.feel.toLowerCase())}</b>.</p>` : '<p class="muted small">Sunday evening: 2 quick questions about the weekend.</p>'}
       <div class="btn-row">${btn('Check in', 'fc-open')}</div>`)}
   `, { ico: 'hourglass' });
 }

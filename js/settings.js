@@ -401,7 +401,7 @@ export function renderReminders() {
     // today is open; tap another day to see its times
     return i === 0
       ? `<div class="wg-day today"><div class="wg-h">${head}</div>${body}</div>`
-      : `<details class="wg-day"><summary class="wg-h">${head}<span class="muted small">· ${rule ? `${esc(DATE_KINDS[rule.kind])} · ` : ''}${plan.length} reminder${plan.length === 1 ? '' : 's'}</span></summary>${body}</details>`;
+      : `<details class="wg-day"><summary class="wg-h">${head}<span class="muted small">· ${rule ? `${esc(DATE_KINDS[rule.kind])} · ` : ''}${plan.reduce((a, it) => a + it.labels.length, 0)} reminders</span></summary>${body}</details>`;
   }).join('')}</div>`;
 
   const push = N.method === 'ntfy' && N.topic

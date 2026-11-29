@@ -259,11 +259,12 @@ function scoreItem(it, N) {
 // Why this item is on the list - the one or two things it fixes this week
 function whyFor(it, N) {
   const [cal, p, c, , fib, na, pot] = it.n;
+  it = { ...it, srv: String(it.srv).replace(/ (cooked|dry|raw|drained)$/, '') };   // "4 oz cooked" -> "4 oz": shorter lines
   const t = it.tags; const v = (k) => t[k] || 0;
   const parts = [
     ['protein', N.protein * v('prot'), `${p}g protein per ${it.srv}`],
     ['sodium', N.sodium * Math.max(0, v('lowna')), `only ${na} mg sodium per ${it.srv}`],
-    ['produce', N.produce * Math.max(v('fruit'), v('veg')), v('fruit') >= v('veg') ? 'a fruit serving' : 'a veggie serving'],
+    ['produce', N.produce * Math.max(v('fruit'), v('veg')), v('fruit') >= v('veg') ? 'fruit' : 'veggies'],
     ['potassium', N.potassium * v('pot'), `${pot} mg potassium (balances salt)`],
     ['fiber', N.fiber * v('fib'), `${fib}g fiber`],
     ['junk', N.junk * Math.max(v('whole') * 0.8, v('quick')), v('quick') >= 0.8 ? 'grab-and-go instead of fast food' : 'real food, quick to cook'],
@@ -273,7 +274,9 @@ function whyFor(it, N) {
   ].filter(([, s]) => s > 0.15).sort((a, b) => b[1] - a[1]);
   // "real food" is the reason of last resort - a specific number says more
   const specific = parts.filter(([k, , txt]) => k !== 'junk' || /grab-and-go/.test(txt));
-  const use = (specific.length ? specific : parts).slice(0, 2);
+  let use = (specific.length ? specific : parts).slice(0, 2);
+  // one reason if two would wrap onto a third line on a phone
+  if (use.length === 2 && (use[0][2].length + use[1][2].length) > 30) use = use.slice(0, 1);
   if (use.length) return use.map((x) => x[2]).join(' · ');
   if (v('prot') >= 0.7) return `${p}g protein per ${it.srv}`;
   if (v('fruit') || v('veg')) return 'fruit & veggies every day';

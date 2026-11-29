@@ -87,7 +87,7 @@ function reviewRows(rv) {
   const rows = [
     ['Protein', `${r0(a.p)} / ${r0(g.p)} g a day`, lvl(pct(a.p, g.p) >= 0.9, pct(a.p, g.p) >= 0.75)],
     ['Calories', `${fmt(a.cal)} / ${fmt(g.cal)} a day${calNote}`, calLvl],
-    ['Sodium', `${fmt(a.na)} mg a day (avg max ${fmt(g.na)})`, lvl(a.na <= g.na, a.na <= g.na * 1.25)],
+    ['Sodium', `${fmt(a.na)} mg a day (7-day avg limit ${fmt(g.na)})`, lvl(a.na <= g.na, a.na <= g.na * 1.25)],
     ['Fiber', `${r0(a.fib)} / ${r0(g.fib)} g a day`, lvl(pct(a.fib, g.fib) >= 0.8, pct(a.fib, g.fib) >= 0.6)],
     ['Potassium', `${fmt(a.pot)} / ${fmt(g.pot)} mg a day`, lvl(pct(a.pot, g.pot) >= 0.8, pct(a.pot, g.pot) >= 0.6)],
     ['Fruit & veg', `${r1(rv.produce)} servings a day (aim for 4+)`, lvl(rv.produce >= 4, rv.produce >= 2)],
@@ -174,7 +174,7 @@ export function renderGrocery() {
       <p class="muted small">Tap an item to check it off. Press and hold one to copy its name.</p>
       <div class="list">${smart}</div>
       <div class="btn-row">${btn('Copy list', 'sg-copy-all', { cls: 'primary grow' })}${btn('Share', 'gr-share')}${btn('Rebuild', 'sg-rebuild')}</div>
-      <p class="muted small">Built ${esc(prettyDay(plan.built))} from your log. Rebuild after a few more days of logging.</p>`)}
+      <p class="muted small">Built ${esc(prettyDay(plan.built).toLowerCase())} from your last 7 days. It rebuilds itself next week, or tap Rebuild after more logging.</p>`)}
     ${group('My extras', `
       <form class="search-row" onsubmit="return false">
         <input id="gr-new" class="inp grow" placeholder="Add anything else" autocomplete="off" enterkeyhint="done">

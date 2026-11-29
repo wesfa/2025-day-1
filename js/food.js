@@ -25,6 +25,7 @@ import { icon } from './icons.js';
 import { openAI } from './ai.js';
 import { addFoodToGrocery } from './grocery.js';
 import { allMenuFoods, menuFood } from './fastfood.js';
+import { goalSuggestion } from './weight.js';
 
 export const view = { date: dayKey() };
 
@@ -32,10 +33,11 @@ export const view = { date: dayKey() };
 // (1 PM with lunch already in -> Dinner). Used everywhere a meal is preselected, so they all agree.
 export function mealForNow() {
   const h = new Date().getHours() + new Date().getMinutes() / 60;
-  const byClock = h < 10.5 ? 'Breakfast' : h < 14 ? 'Lunch' : h >= 17 && h < 21 ? 'Dinner' : 'Snacks';
-  if (byClock === 'Snacks') return byClock;
   const d = peekDay(dayKey());
   const has = (m) => d.food.some((e) => e.meal === m);
+  // late evening: still dinner until it's logged
+  const byClock = h < 10.5 ? 'Breakfast' : h < 14 ? 'Lunch' : h >= 17 && (h < 21 || !has('Dinner')) ? 'Dinner' : 'Snacks';
+  if (byClock === 'Snacks') return byClock;
   if (!has(byClock)) return byClock;
   const order = ['Breakfast', 'Lunch', 'Dinner'];
   return order.slice(order.indexOf(byClock) + 1).find((m) => !has(m)) || 'Snacks';
@@ -71,6 +73,8 @@ export function renderFood() {
   }).join('');
 
   const left = tg.cal - t.cal;
+  const gs = k === dayKey() ? goalSuggestion() : null;
+  const high = gs && gs.pc.status === 'fast' ? gs : null;
   return win(`Food Diary - ${esc(prettyDay(k))}`, `
     <div class="datenav">
       <button class="btn sq" data-act="diary-day" data-d="-1" aria-label="Previous day">${icon('left', 10)}</button>
@@ -79,7 +83,8 @@ export function renderFood() {
     </div>
     ${tg.dayType ? `<div class="day-type"><span class="tag dt-${tg.dayType}">${tg.dayType === 'train' ? 'Training day' : 'Rest day'}</span><span class="muted small">goal ${fmt(tg.cal)} kcal</span></div>` : ''}
     <div class="panel sunken summary">
-      <div class="sum-row"><span>Eaten <b class="vt">${fmt(t.cal)}</b></span><span>Goal <b class="vt">${fmt(tg.cal)}</b></span><span>${left >= 0 ? 'Left' : 'Over'} <b class="vt ${left < 0 ? 'bad' : ''}">${fmt(Math.abs(left))}</b></span></div>
+      <div class="sum-row"><span>Eaten <b class="vt">${fmt(t.cal)}</b></span><span>Goal <b class="vt">${fmt(tg.cal)}</b></span><span class="${high ? 'caution' : ''}">${left >= 0 ? 'Left' : 'Over'} <b class="vt ${left < 0 ? 'bad' : ''}">${fmt(Math.abs(left))}</b></span></div>
+      ${high && left >= 0 ? `<p class="small caution-note">Goal looks too high for your weight trend: ${fmt(Math.max(0, high.then.cal - t.cal))} left on the suggested goal (Today or Weight to switch).</p>` : ''}
       ${bar(t.cal, tg.cal)}
       <div class="mac-grid">
         ${['p', 'c', 'f'].map((m) => `<div><span class="mac-l c-${m}">${{ p: 'Protein', c: 'Carbs', f: 'Fat' }[m]}</span>${bar(t[m], tg[m], { cls: 'thin m-' + m })}<span class="mac-v"><b class="c-${m}">${r0(t[m])}</b>/${tg[m]}g</span></div>`).join('')}
@@ -275,7 +280,7 @@ function renderAddFood() {
     <div class="search-row">
       <input id="af-q" class="inp grow" type="search" placeholder="Search foods..." value="${esc(af.q)}" data-input="af-q" autocomplete="off" enterkeyhint="search">
     </div>
-    <div class="btn-row tight">
+    <div class="btn-grid af-tools">
       ${btn('AI photo', 'af-ai', { ico: 'camera', cls: 'primary' })}
       ${btn('Barcode', 'scan-barcode', { ico: 'phone' })}
       ${btn('Quick add', 'quick-add-af')}

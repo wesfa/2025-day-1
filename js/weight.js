@@ -53,24 +53,43 @@ export function paceStatus() {
 
 // When the scale and the calorie goal disagree, the scale wins: what you actually ate over the last 2 weeks,
 // minus (or plus) the extra gain beyond your plan (1 lb/week = 500 kcal a day). null = nothing to change.
+// average calories logged per day over the last 14 days with any food logged (null if fewer than 7)
+// Days that look fully logged in the last 14 (at least 60% of that day's goal - a half-logged day would drag the
+// average down). null if fewer than 7.
+function fullDays() {
+  const today = dayKey();
+  const days = [];
+  for (let i = 1; i <= 14; i++) {
+    const k = addDays(today, -i);
+    if (S.days[k] && (S.days[k].food || []).length && totals(k).cal >= targets(k).cal * 0.6) days.push(k);
+  }
+  return days.length >= 7 ? days : null;
+}
+function loggedAvg() {
+  const days = fullDays();
+  return days ? days.reduce((a, k) => a + totals(k).cal, 0) / days.length : null;
+}
+
 export function goalSuggestion() {
   const pc = paceStatus();
   if (!pc || (pc.status !== 'fast' && pc.status !== 'slow')) return null;
   if (S.targets.adjAt && Date.now() - S.targets.adjAt < 10 * 86400000) return null;   // give the last change time to show
   const today = dayKey();
-  const days = [];
-  for (let i = 1; i <= 14; i++) { const k = addDays(today, -i); if (S.days[k] && (S.days[k].food || []).length) days.push(k); }
-  if (days.length < 7) return null;
+  const days = fullDays();
+  if (!days) return null;
   const ate = days.reduce((a, k) => a + totals(k).cal, 0) / days.length;
+  // your goal averaged over the same days (training days eat more) - the same number the weekly report shows
+  const cur = Math.round(days.reduce((a, k) => a + targets(k).cal, 0) / days.length);
+  // The goal comes from what you actually eat (the scale shows what that does), moved by the extra gain beyond
+  // plan (1 lb/week = 500 kcal a day). Safe: never more than 500 kcal from what you eat now, and never below a
+  // floor for a growing athlete (12 kcal per lb while bulking, 10 while cutting). Check again in 10 days.
   const ideal = ate - (pc.rate - pc.plan) * 500;
-  const cur = targets().avgCal;
-  // safe steps: at most 500 kcal per change (check again in 10 days), and never below a floor for a growing
-  // athlete (12 kcal per lb while bulking, 10 while cutting) - big drops cost training and growth
-  let delta = Math.max(-500, Math.min(500, ideal - cur));
   const floor = Math.round(weightStats().now * (pc.plan > 0 ? 12 : 10));
-  if (cur + delta < floor) delta = floor - cur;
-  delta = Math.round(delta / 10) * 10;
-  const want = cur + delta;
+  const want = Math.round(Math.max(floor, ate - 500, Math.min(ate + 500, ideal)) / 10) * 10;
+  const delta = want - cur;
+  // gaining fast on less than the floor (or slow on more than enough) usually means the log is missing food -
+  // changing the goal wouldn't help, so say nothing here (the pace line on Weight covers it)
+  if ((pc.status === 'fast' && want >= ate - 50) || (pc.status === 'slow' && want <= ate + 50)) return null;
   if (Math.abs(delta) < 150 || Math.sign(delta) !== (pc.status === 'fast' ? -1 : 1) * Math.sign(pc.plan || 1)) return null;
   // what today's numbers become if he taps "Use it"
   const now = targets(today);
@@ -85,12 +104,10 @@ export function goalSuggestionBox(s, compact = false) {
   if (!s) return '';
   const r = (v) => `${v > 0 ? '+' : ''}${r1(v)}`;
   const n = (v) => Math.round(v).toLocaleString('en-US');
-  const lead = `${s.pc.status === 'fast' ? 'Gaining' : 'Only gaining'} ${r(s.pc.rate)} lb/wk (plan ${r(s.pc.plan)})`;
-  const move = `${s.delta < 0 ? 'lower' : 'raise'} your goal <b class="nw">~${n(Math.abs(s.delta))} kcal</b>`;
-  const today = s.then.cal - s.now.cal;
+  const fast = s.pc.status === 'fast';
   const text = compact
-    ? `${lead} - ${move}`
-    : `${lead}: ${move} a day (today ${today > 0 ? '+' : '-'}${n(Math.abs(today))}). You've averaged ${n(s.ate)} kcal over the last 14 days; small steps, then check again in 10 days.
+    ? `${fast ? 'Gaining' : 'Only gaining'} ${r1(s.pc.rate)} lb/wk on ~${n(s.ate)} a day (plan ${r1(s.pc.plan)}). Today's goal &rarr; <b class="nw">${n(s.then.cal)}</b> <span class="nw">(avg ${n(s.want)})</span>?`
+    : `You eat about ${n(s.ate)} kcal a day and ${fast ? 'still gain' : 'only gain'} ${r(s.pc.rate)} lb/week (plan ${r(s.pc.plan)}), so your goal (avg ${n(s.cur)}) is set too ${fast ? 'high' : 'low'}. New goal: <b class="nw">about ${n(s.want)} a day</b> on average. Check again in 10 days.
        <span class="ga-prev">Today's goal ${n(s.now.cal)} &rarr; <b>${n(s.then.cal)}</b> kcal · carbs ${s.now.c} &rarr; ${s.then.c}g · fat ${s.now.f} &rarr; ${s.then.f}g · protein stays ${s.then.p}g</span>`;
   return `<div class="alert soft goal-adj ${compact ? 'compact' : ''}">${icon('scale', 16)}<span>${text}</span>${btn('Use it', 'goal-adjust', { cls: 'primary', data: `data-d="${s.delta}"` })}</div>`;
 }
@@ -113,6 +130,7 @@ export function renderWeight() {
     paceMsg = `Trend: <b>${r > 0 ? '+' : ''}${r1(r)} lb/week</b> (plan ${plan > 0 ? '+' : ''}${r1(plan)}). `;
     if (Math.abs(st.toGo) <= 1) paceMsg += 'You\'re at your goal - eat at maintenance.';
     else if (tooFast && goalSuggestion()) paceMsg += 'Faster than your plan.';
+    else if (tooFast && loggedAvg() && loggedAvg() < Math.round(st.now * 12)) paceMsg += `Faster than your plan on only ~${Math.round(loggedAvg()).toLocaleString('en-US')} logged kcal a day - some food or drinks are probably not getting logged.`;
     else if (tooFast && S.targets.adjAt && Date.now() - S.targets.adjAt < 10 * 86400000) paceMsg += 'Faster than your plan - your goal was just lowered; give it 10 days to show on the scale.';
     else if (tooFast) paceMsg += st.dir > 0 ? 'Faster than your plan - some of it is fat. Eat a bit less (sweets and drinks first).' : 'Faster than your plan - eat a bit more to hold strength.';
     else if (onPace) paceMsg += 'Right on track. Keep doing what you\'re doing.';
@@ -156,7 +174,7 @@ export function renderWeight() {
     ${group('Recent - tap one to fix it', recent.length ? recent.map(([kk, v], i) => {
       const prev = recent[i + 1];
       const d = prev ? v - prev[1] : 0;
-      return `<button class="row" data-act="w-pick" data-k="${kk}" aria-label="Edit ${esc(prettyDay(kk))}"><span class="row-main"><span class="row-name">${esc(prettyDay(kk))}</span></span><span class="delta ${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${prev ? (d > 0 ? '+' : '') + r1(d) : ''}</span><span class="row-num">${r1(v)}</span></button>`;
+      return `<button class="row" data-act="w-pick" data-k="${kk}" aria-label="Edit ${esc(prettyDay(kk))}"><span class="row-main"><span class="row-name">${esc(prettyDay(kk))}</span></span><span class="delta ${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${prev ? (d > 0 ? '+' : '') + r1(d) : ''}</span><span class="row-num">${r1(v).toFixed(1)}</span></button>`;
     }).join('') : '<p class="empty">No weigh-ins yet.</p>')}
   `, { ico: 'scale' });
 }
