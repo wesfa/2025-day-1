@@ -1,0 +1,145 @@
+// "What should I eat next?" Looks at what's left of today's macros and builds a short plan of foods that fill the
+// macros you're still under while staying away from the ones you've already hit or gone over.
+// Example: carbs way under, fat over -> high-carb, low-fat foods, with some protein if you still need it.
+//
+// Pure: no store or DOM access, so it can be tested in Node. today.js passes in the foods and what's left.
+
+const K = { p: 4, c: 4, f: 9 };                 // kcal per gram
+const NAMES = { p: 'protein', c: 'carbs', f: 'fat' };
+// Still "needed" once this much is left; below it the macro counts as basically done
+export const NEED = { p: 15, c: 25, f: 8 };
+// Fast food has its own mode; oils, sauces, chips and candy aren't what a coach would tell you to eat.
+// Your own favorites, recents and custom foods skip these filters: if you eat it, it can be suggested.
+const SKIP_CATS = new Set(['Fast Food', 'Fats & Sauces', 'Snacks']);
+const OK_DRINK = /sports drink|gatorade|powerade|bodyarmor|chocolate milk|smoothie|latte|coconut water|hot chocolate/i;
+const JUNK = /\b(soda|cola|candy|syrup|sugar|honey|jelly|jam|cream cheese|sour cream|heavy cream|half & half|creamer|whipped|bologna|pepperoni|hot dog|corn dog|cake|pie|donut|cupcake|brownie|milkshake|creatine|toaster|pickle)\b|check (your )?label|^butter$/i;
+const MIN_USEFUL = 40;                          // a pick must put at least this many kcal toward what you need
+const MAX_PICKS = 4;
+const MAX_PER_CAT = 2;
+
+const n = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+const valid = (f) => f && f.id && f.name && n(f.cal) >= 30 && ['p', 'c', 'f'].every((m) => typeof f[m] === 'number');
+
+// Where each macro stands: 'need' (meaningfully under), 'done' (close to target) or 'over'
+export function macroStatus(left) {
+  const st = {};
+  for (const m of ['p', 'c', 'f']) st[m] = left[m] < 0 ? 'over' : left[m] >= NEED[m] ? 'need' : 'done';
+  return st;
+}
+
+// A food that's mostly the macro you're over can't be fixed by eating less of the others, so rule it out
+function allowed(f, st) {
+  if (st.f === 'over' && f.f > Math.max(3, (0.1 * f.cal) / 9)) return false;    // fat over: ~10% of kcal from fat at most
+  if (st.c === 'over' && f.c > Math.max(8, (0.15 * f.cal) / 4)) return false;   // carbs over: keep carbs small
+  return true;
+}
+
+// How well one serving of a food fits what's left: the share of its calories that land on macros you still
+// need, minus overshoot (double for a macro already over) and minus calories past what's left. ~1 is perfect.
+export function fitScore(f, left, st) {
+  let useful = 0, waste = 0;
+  for (const m of ['p', 'c', 'f']) {
+    const room = Math.max(0, left[m]);
+    if (st[m] === 'need') useful += Math.min(f[m], room) * K[m];
+    const extra = Math.max(0, f[m] - room) * K[m];
+    waste += st[m] === 'over' ? extra * 2 : extra;
+  }
+  const calOver = Math.max(0, f.cal - Math.max(0, left.cal)) * (left.cal > 0 ? 1 : 0.3);
+  return { useful, score: (useful - waste - calOver) / Math.max(f.cal, 50) };
+}
+
+function whyText(f, st, overall) {
+  const bits = [];
+  for (const m of ['c', 'p', 'f']) {
+    if (st[m] === 'need' && f[m] >= (m === 'f' ? 5 : 8)) bits.push(`${Math.round(f[m])}g ${NAMES[m]}`);
+  }
+  for (const m of ['f', 'c']) {
+    if (overall[m] === 'over') bits.push(Math.round(f[m]) ? `only ${Math.round(f[m])}g ${NAMES[m]}` : `no ${NAMES[m]}`);
+  }
+  return bits.join(' · ');
+}
+
+// One line for the top of the list, e.g. "Carbs are low (180g to go) and fat is over by 12g."
+export function headline(left, st) {
+  const need = ['p', 'c', 'f'].filter((m) => st[m] === 'need');
+  const over = ['p', 'c', 'f'].filter((m) => st[m] === 'over');
+  const cap = (s) => s[0].toUpperCase() + s.slice(1);
+  const verb = (m) => (m === 'c' ? 'are' : 'is');
+  const parts = [];
+  if (need.length) {
+    const list = need.map((m) => `${NAMES[m]} (${Math.round(left[m])}g to go)`);
+    parts.push(need.length === 1 ? `${list[0]} ${verb(need[0])} low` : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]} are low`);
+  }
+  if (over.length) {
+    const list = over.map((m) => `${NAMES[m]} ${verb(m)} over by ${Math.round(-left[m])}g`);
+    parts.push(list.join(' and '));
+  }
+  if (!parts.length) return left.cal < 150 ? "You've hit your macros for today." : `${Math.round(left.cal)} kcal left and your macros are on track.`;
+  return cap(parts.join(need.length && over.length ? ', and ' : ', ')) + '.';
+}
+
+// What kind of food fits, e.g. "High-carb, low-fat picks with some protein"
+export function pickKind(left, st) {
+  const hi = ['c', 'p', 'f'].filter((m) => st[m] === 'need').sort((a, b) => left[b] * K[b] - left[a] * K[a]);
+  const lo = ['f', 'c', 'p'].filter((m) => st[m] === 'over');
+  if (!hi.length) return '';
+  const label = { p: 'protein', c: 'carb', f: 'fat' };
+  let s = `High-${label[hi[0]]}`;
+  if (lo.length) s += `, low-${lo.map((m) => label[m]).join(', low-')}`;
+  s += ' picks';
+  if (hi.length > 1) s += ` with some ${hi.slice(1).map((m) => NAMES[m]).join(' and ')}`;
+  return s;
+}
+
+// left: { cal, p, c, f } still to eat today (negative = over)
+// foods: built-in foods; mine: favorites / recents / custom foods (listed first, small preference)
+// Returns { status, headline, kind, items: [{ food, why }], total: { cal, p, c, f } }
+export function suggestFoods(left, foods, mine = []) {
+  left = { cal: n(left.cal), p: n(left.p), c: n(left.c), f: n(left.f) };
+  const status = macroStatus(left);
+  const out = { status, headline: headline(left, status), kind: pickKind(left, status), items: [], total: { cal: 0, p: 0, c: 0, f: 0 } };
+  if (!Object.values(status).includes('need')) return out;
+
+  const seen = new Set();
+  const mineIds = new Set();
+  const pool = [];
+  for (const [list, isMine] of [[mine, true], [foods, false]]) {
+    for (const f of list) {
+      if (!valid(f)) continue;
+      if (!isMine && (SKIP_CATS.has(f.cat) || JUNK.test(f.name) || (f.cat === 'Drinks' && !OK_DRINK.test(f.name)))) continue;
+      const key = f.name.toLowerCase();
+      if (seen.has(f.id) || seen.has(key)) continue;   // one serving size per food
+      seen.add(f.id); seen.add(key);
+      if (isMine) mineIds.add(f.id);
+      pool.push(f);
+    }
+  }
+
+  const rest = { ...left };
+  // a good pick covers a real chunk of the gap, not just a few grams
+  const gapKcal = ['p', 'c', 'f'].reduce((a, m) => a + (status[m] === 'need' ? left[m] * K[m] : 0), 0);
+  const chunk = Math.max(120, Math.min(350, gapKcal / 3));
+  const perCat = {};
+  for (let i = 0; i < MAX_PICKS; i++) {
+    const st = macroStatus(rest);
+    if (!Object.values(st).includes('need')) break;
+    let best = null;
+    for (const f of pool) {
+      if (out.items.some((it) => it.food.id === f.id)) continue;
+      if ((perCat[f.cat] || 0) >= MAX_PER_CAT || !allowed(f, status)) continue;
+      const { useful, score } = fitScore(f, rest, st);
+      if (useful < MIN_USEFUL || score <= 0.2) continue;
+      // efficient (most calories land where you need them), big enough to matter, and your own foods a little
+      // protein comes first for an athlete: while it's still needed, foods that carry some get a nudge
+      const pBonus = st.p === 'need' && rest.p >= 20 ? 0.25 * Math.min(1, f.p / 25) : 0;
+      const rank = score * (0.35 + 0.65 * Math.min(1, useful / chunk)) + pBonus + (mineIds.has(f.id) ? 0.05 : 0);
+      if (!best || rank > best.rank) best = { f, rank };
+    }
+    if (!best) break;
+    const f = best.f;
+    out.items.push({ food: f, why: whyText(f, st, status), mine: mineIds.has(f.id) });
+    perCat[f.cat] = (perCat[f.cat] || 0) + 1;
+    for (const m of ['cal', 'p', 'c', 'f']) { rest[m] -= f[m]; out.total[m] += f[m]; }
+  }
+  return out;
+}

@@ -1,6 +1,7 @@
 // Today dashboard.
 import { S, save, day, peekDay, totals, targets, activeWorkout, nextTemplate, workoutOn, streak, getEx, getFood, MEALS } from './store.js';
-import { FOOD_BY_ID } from './foods.js';
+import { FOODS } from './foods.js';
+import { suggestFoods } from './suggest.js';
 import { dayKey, esc, r0, r1, fmt, longDate, buzz, isStandalone, fmtTime } from './util.js';
 import { win, group, bar, btn, on, rerender, toast } from './ui.js';
 import { icon } from './icons.js';
@@ -11,40 +12,15 @@ import { dueNow, dateRule, DATE_KINDS } from './reminders.js';
 import './ai.js';
 import { sleepCard } from './sleep.js';
 
-// High-protein / calorie-dense staples the coach can suggest
-const PROTEIN_PICKS = [
-  'b:chicken-breast-grilled-4-oz-cooked', 'b:greek-yogurt-plain-nonfat-6-oz', 'b:protein-shake-ready-to-drink-11-oz-bottle',
-  'b:whey-protein-powder-1-scoop', 'b:tuna-canned-in-water-1-can-drained', 'b:cottage-cheese-2-1-2-cup',
-  'b:ultra-filtered-milk-2-1-cup', 'b:beef-jerky-1-oz', 'b:egg-large-1-egg', 'b:ground-beef-93-7-cooked-4-oz',
-  'b:string-cheese-1-stick', 'b:turkey-deli-sliced-2-oz',
-];
-const CARB_PICKS = [
-  'b:white-rice-1-cup-cooked', 'b:bagel-plain-1-medium', 'b:pb-j-sandwich-1-sandwich', 'b:chocolate-milk-lowfat-1-cup',
-  'b:banana-1-medium', 'b:oats-rolled-dry-1-2-cup', 'b:pasta-1-cup-cooked', 'b:granola-1-2-cup', 'b:milk-whole-1-cup',
-];
-
+// "Coach says": foods for the rest of the day that fill what you're under without adding to what you're over.
+// Favorites and your own custom foods come first; recents next; then the built-in list.
 function suggestions(left) {
-  const out = [];
-  const pool = (ids) => {
-    // recents/favorites first so suggestions feel personal
-    const mine = [...S.favs, ...S.recent].map(getFood).filter(Boolean);
-    const base = ids.map((id) => FOOD_BY_ID[id]).filter(Boolean);
-    const seen = new Set();
-    return [...mine, ...base].filter((f) => (seen.has(f.id) ? false : seen.add(f.id)));
-  };
-  if (left.p > 20) {
-    const picks = pool(PROTEIN_PICKS)
-      .filter((f) => f.p >= 8 && f.cal <= Math.max(200, left.cal + 100))
-      .sort((a, b) => b.p / Math.max(b.cal, 1) - a.p / Math.max(a.cal, 1));
-    out.push(...picks.slice(0, 3));
-  }
-  if (left.cal > 400 && left.c > 40) {
-    const picks = pool(CARB_PICKS).filter((f) => f.c >= 20 && f.cal <= left.cal + 100 && !out.includes(f))
-      .sort((a, b) => b.cal - a.cal);
-    out.push(...picks.slice(0, 2));
-  }
-  return out.slice(0, 2);
+  const mine = [...S.favs.map(getFood), ...S.customFoods].filter(Boolean);
+  const recent = S.recent.map(getFood).filter(Boolean);
+  return suggestFoods(left, [...recent, ...FOODS], mine);
 }
+
+const macroChips = (x) => `<span class="c-p">${r0(x.p)}g P</span> <span class="c-c">${r0(x.c)}g C</span> <span class="c-f">${r0(x.f)}g F</span>`;
 
 export function renderToday() {
   const k = dayKey();
@@ -142,8 +118,10 @@ export function renderToday() {
   ${win('Log Food', `
     ${btn('Snap a photo - AI logs it', 'ai-open', { cls: 'primary wide ai-cta', ico: 'camera', data: `data-meal="${mealForNow()}"` })}
     <div class="meal-btns">${MEALS.map((m) => `<button class="btn meal-btn ${m === mealForNow() ? 'now' : ''}" data-act="open-add" data-meal="${m}"><span>${m}${m === mealForNow() ? '<em class="mb-next">next</em>' : ''}</span><small>${fmt(d.food.filter((e) => e.meal === m).reduce((a, e) => a + e.cal * e.qty, 0))} kcal</small></button>`).join('')}</div>
-    ${sug.length ? `<div class="sub-head">Coach says: ${left.p > 20 ? `you need <b class="c-p">${r0(left.p)}g protein</b>` : `<b>${fmt(left.cal)} kcal</b> left`}. Try:</div>
-      <div class="sug-list">${sug.map((f) => `<button class="sug" data-act="sug-add" data-fid="${esc(f.id)}"><span>${esc(f.name)}</span><small>${esc(f.serving)} · ${fmt(f.cal)} kcal · <span class="c-p">${r0(f.p)}g P</span></small><b>+</b></button>`).join('')}</div>` : ''}
+    ${sug.items.length ? `<div class="sub-head">Coach says: <span class="sug-why">${esc(sug.headline)}</span></div>
+      ${sug.kind ? `<p class="muted small sug-kind">${esc(sug.kind)}:</p>` : ''}
+      <div class="sug-list">${sug.items.map(({ food: f, why }) => `<button class="sug" data-act="sug-add" data-fid="${esc(f.id)}" title="${esc(why)}"><span>${esc(f.name)}</span><small>${esc(f.serving)} · ${fmt(f.cal)} kcal · ${macroChips(f)}</small><b>+</b></button>`).join('')}</div>
+      ${sug.items.length > 1 ? `<p class="muted small sug-total">All ${sug.items.length}: +${fmt(sug.total.cal)} kcal · ${macroChips(sug.total)}</p>` : ''}` : ''}
     ${left.cal < -300 && tg.dir < 0 ? '<p class="muted small">Over today. No stress - one day doesn\'t matter, the weekly average does.</p>' : ''}
     <div class="btn-row">${btn('Eating out? Fast food mode', 'ff-open', { ico: 'burger', cls: 'wide', data: `data-meal="${mealForNow()}"` })}</div>
   `, { ico: 'burger' })}

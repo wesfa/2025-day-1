@@ -455,6 +455,9 @@ body.resting { padding-bottom: calc(var(--tb-h) + env(safe-area-inset-bottom) + 
 .meal-btn.now { border-color: var(--accent); }
 .mb-next { font-style: normal; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--accent); margin-left: 5px; vertical-align: 2px; }
 .sug-list { display: flex; flex-direction: column; gap: 4px; }
+.sug-why { font-weight: 400; }
+.sug-kind { margin: 0 0 4px; }
+.sug-total { margin: 4px 0 0; }
 .sug {
   display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; gap: 0 8px; align-items: center;
   background: var(--field); border: 0; font: inherit; color: inherit; text-align: left; padding: 8px 10px; cursor: pointer;
