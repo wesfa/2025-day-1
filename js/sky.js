@@ -20,8 +20,11 @@ const LAYERS = [['sky', 'sky'], ['pyramid', 'pyramid'], ['far', 'far'], ['haze2'
   ['side-wa', 'side-wa'], ['side-wb', 'side-wb'], ['side-nx', 'side-nx'], ['side-kx', 'side-kx'],
   // boats out on the water (each drifts across inside its own wrapper)
   ['boat1', 'boat-skiff'], ['boat2', 'boat-barge'], ['boat3', 'boat-ferry'],
-  // seasons (tools/city_season.py): waterfront trees (their art also depends on the season) and snow on the roofs
-  ['trees', 'trees'], ['far-sn', 'far-sn'], ['mid-sn', 'mid-sn'], ['near-sn', 'near-sn'], ['side-sn', 'side-sn']];
+  // seasons (tools/city_season.py): roof gardens and the dock tree (their art also depends on the season's look),
+  // and snow on the roofs
+  ['near-gd', 'near-gd'], ['mid-gd', 'mid-gd'], ['tree', 'tree'],
+  ['far-sn', 'far-sn'], ['mid-sn', 'mid-sn'], ['near-sn', 'near-sn'], ['side-sn', 'side-sn']];
+const BY_LOOK = new Set(['near-gd', 'mid-gd', 'tree']);
 const WX_KEY = 'macros:weather';
 const PREVIEW_KEY = 'macros:sky-preview';
 const MIN = 60000;
@@ -255,6 +258,8 @@ function build() {
   const pair = (l) => `<i class="cl cl-${l} pa"></i><i class="cl cl-${l} pb"></i>`;
   // snow lying on a layer: same size and place as the layer, shown when it's cold enough
   const snow = (base) => `<i class="cl cl-${base} sn cl-${base}-sn pa"></i><i class="cl cl-${base} sn cl-${base}-sn pb"></i>`;
+  // roof gardens: small trees on a layer's roofs and decks (same size and place as the layer)
+  const gd = (base) => `<i class="cl cl-${base} cl-${base}-gd pa"></i><i class="cl cl-${base} cl-${base}-gd pb"></i>`;
   // an overlay sits exactly on its layer (same size and position), so it gets that layer's class too
   const over = (base, ...names) => names.map((n) => `<i class="cl cl-${base} ov cl-${base}-${n} pa"></i><i class="cl cl-${base} ov cl-${base}-${n} pb"></i>`).join('');
   const html = `
@@ -267,15 +272,15 @@ function build() {
       <i class="cx cx-line l1"></i><i class="cx cx-line l2"></i><i class="cx cx-line l3"></i><i class="cx cx-line l4"></i><i class="cx cx-pod"></i>
       <i class="cx cx-beam b1"></i><i class="cx cx-beam b2"></i><i class="cx cx-beam b3"></i><i class="cx cx-beam b4"></i>
       <i class="cx cx-node n1"></i><i class="cx cx-node n2"></i><i class="cx cx-node n3"></i><i class="cx cx-node n4"></i>
-      ${pair('pyramid')}${pair('far')}${snow('far')}${pair('haze2')}<i class="cx cx-cloud k4"></i>${pair('mid')}${over('mid', 'wa', 'wb')}${snow('mid')}<i class="cx cx-flyer f1"></i><i class="cx cx-flyer f2"></i><i class="cx cx-flyer f3"></i>${pair('haze')}
+      ${pair('pyramid')}${pair('far')}${snow('far')}${pair('haze2')}<i class="cx cx-cloud k4"></i>${pair('mid')}${over('mid', 'wa', 'wb')}${gd('mid')}${snow('mid')}<i class="cx cx-flyer f1"></i><i class="cx cx-flyer f2"></i><i class="cx cx-flyer f3"></i>${pair('haze')}
       <i class="cx cx-holo"></i><i class="cx cx-cloud k5"></i><i class="cx cx-cloud k6"></i>
-      ${pair('near')}${over('near', 'wa', 'wb', 'wc', 'nx', 'kx')}${snow('near')}${pair('trees')}<i class="cx cx-flies a"></i><i class="cx cx-flies b"></i>
+      ${pair('near')}${over('near', 'wa', 'wb', 'wc', 'nx', 'kx')}${gd('near')}${snow('near')}
       ${pair('side')}${over('side', 'wa', 'wb', 'nx', 'kx')}${snow('side')}<canvas class="cx-facade" id="city-facade" width="40" height="74"></canvas><i class="cx cx-fog"></i>
       ${pair('water')}${pair('ref-a')}${pair('ref-b')}${pair('ref-c')}${pair('ref-d')}
       <i class="cx cx-boat bt1">${pair('boat1')}</i><i class="cx cx-boat bt2">${pair('boat2')}</i><i class="cx cx-boat bt3">${pair('boat3')}</i>
       <i class="cx cx-birds"><b class="f0"></b><b class="f1"></b><b class="f2"></b><b class="f3"></b></i>
-      <i class="cx cx-fall leaves far"></i><i class="cx cx-fall leaves near"></i><i class="cx cx-fall petals far"></i><i class="cx cx-fall petals near"></i>
-      ${pair('dock')}
+      ${pair('dock')}${pair('tree')}
+      <i class="cx cx-drop"><b></b><b></b><b></b><b></b><b></b></i><i class="cx cx-flies a"></i><i class="cx cx-flies b"></i>
       <i class="cx cx-gloom"></i>
       <i class="cx cx-rain far"></i><i class="cx cx-rain near"></i><i class="cx cx-snow far"></i><i class="cx cx-snow near"></i>
       <i class="cx cx-flash"></i>
@@ -301,9 +306,9 @@ export function applySky() {
   // cold winter (or whenever it's freezing or snowing), fireflies come out on warm summer evenings
   const temp = st.temp;
   const snowy = st.kind === 'snow' || (temp !== null && temp <= 30) || (st.season === 'winter' && (temp === null || temp <= 36 || getPreview().season === 'winter'));
-  const treeArt = `trees-${st.season === 'winter' ? (snowy ? 'snow' : 'winter') : st.season}`;
+  const look = st.season === 'winter' ? (snowy ? 'snow' : 'winter') : st.season;
   for (const [l, img] of LAYERS) {
-    const name = l === 'trees' ? treeArt : img;
+    const name = BY_LOOK.has(l) ? `${img}-${look}` : img;
     const ea = city.querySelector(`.cl-${l}.pa`);
     const eb = city.querySelector(`.cl-${l}.pb`);
     for (const [el, p] of [[ea, a], [eb, b]]) {
@@ -365,8 +370,9 @@ export function applySky() {
   const wetNow = ['rain', 'drizzle', 'storm'].includes(st.kind);
   const daylight = W.day + W.golden + W.dawn * 0.8 + W.dusk * 0.7 + W.night * 0.45;  // falling things dim after dark
   s.setProperty('--snowcap', snowy ? 1 : 0);
-  s.setProperty('--leaves', st.season === 'autumn' ? (daylight * (wetNow ? 0.5 : 1)).toFixed(3) : 0);
-  s.setProperty('--petals', st.season === 'spring' && !wetNow ? daylight.toFixed(3) : 0);
+  // a few leaves (autumn) or blossom petals (spring) come down from the dock tree - nowhere else
+  s.setProperty('--drop', look === 'autumn' || (look === 'spring' && !wetNow) ? daylight.toFixed(3) : 0);
+  city.dataset.look = look;
   s.setProperty('--flies', st.season === 'summer' && !wetNow && (temp === null || temp >= 65) ? (W.dusk * 0.7 + W.night).toFixed(3) : 0);
   city.dataset.season = st.season;
   city.dataset.kind = st.kind;

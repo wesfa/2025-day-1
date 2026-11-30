@@ -2,12 +2,12 @@
     python3 tools/city_season.py
 
 Like city_anim.py, nothing here changes the scene itself; it adds pieces drawn from the same role maps and seeds:
-  trees-<look>-<phase>   a row of trees along the waterfront: spring (green, pink blossom), summer (deep green),
-                         autumn (gold / orange / red), winter (bare branches) and snow (bare branches under snow)
+  <layer>-gd-<look>-<phase>  roof gardens: small trees on some of the flat roofs and decks of the near and mid
+                         layers, in five looks - spring (green, pink blossom), summer (deep green), autumn (gold /
+                         orange / red), winter (bare) and snow (bare, snow along the twigs)
+  tree-<look>-<phase>    the tree in a planter on the dock (its leaves / blossom fall in the app, nowhere else)
   <layer>-sn-<phase>     snow lying on every roof, deck and ledge of the far / mid / near / side layers
-  leaves, leaves-far     falling autumn leaves (two depths)
-  petals, petals-far     drifting spring blossom
-  fireflies-a, -b        summer fireflies over the shore (two blink groups)
+  fireflies-a, -b        summer fireflies around the dock tree (two blink groups)
 The app (js/sky.js) picks the season from the date and hemisphere and uses the temperature for snow and fireflies.
 """
 import math
@@ -46,67 +46,141 @@ def snow_col(phase, haze=0.0):
     return sk.mix(c, sk.BASE[phase]['hz'], haze) if haze else c
 
 
-# ---------------------------------------------------------------- shoreline trees
-def tree_roles(W=200, H=24, seed=12):
-    """Round canopies of different sizes along an embankment, the odd lamp post between them. Roles: c1/c2/c3
-    canopy light/mid/shade (lit from the upper left), ca accent spots, t trunk, g ground, p post, l lamp."""
+# ---------------------------------------------------------------- trees
+# Small canopies drawn from fixed shapes (so they stay crisp), lit from the upper left
+SMALL = {
+    2: ['.###.', '#####', '#####', '.###.'],
+    3: ['..###..', '.#####.', '#######', '#######', '.#####.'],
+}
+BARE = {
+    2: ['#.#.#', '.###.', '..#..', '.....'],
+    3: ['#..#..#', '.#.#.#.', '..###..', '...#...', '.......'],
+}
+LOOKS = ('spring', 'summer', 'autumn', 'winter', 'snow')
+
+
+def leaf_col(look, tone, x, y, phase, haze=0.0):
+    """Colour of one canopy pixel: tone 0 light / 1 mid / 2 shade; a few accent pixels (blossom, gold)."""
+    pal = TREE[look]
+    k = tone
+    if look in ('spring', 'autumn') and sk.hsh(x // 2, y, 41) > 0.8 and tone < 2:
+        k = 3
+    c = lit(pal[k], phase)
+    return sk.mix(c, sk.BASE[phase]['hz'], haze) if haze else c
+
+
+def put_tree(px, cx, ground, r, look, phase, haze=0.0, trunk=1):
+    """One small tree standing on a roof at (cx, ground): trunk, then a canopy (or bare branches in winter)."""
+    shape = (BARE if look in ('winter', 'snow') else SMALL)[r]
+    h, w = len(shape), len(shape[0])
+    x0, y0 = cx - w // 2, ground - trunk - h
+    tc = HEX(sk.mix(lit(TRUNK, phase), sk.BASE[phase]['hz'], haze)) + (255,)
+    for i in range(trunk):
+        px[cx, ground - 1 - i] = tc
+    for ry, row in enumerate(shape):
+        for rx, ch in enumerate(row):
+            if ch != '#':
+                continue
+            x, y = x0 + rx, y0 + ry
+            if look in ('winter', 'snow'):
+                top = ry == 0 or shape[ry - 1][rx] != '#'
+                c = snow_col(phase, haze) if look == 'snow' and top else sk.mix(lit(TWIG, phase), sk.BASE[phase]['hz'], haze)
+            else:
+                v = -(rx - w / 2 + 0.5) / w * 1.2 - (ry - h / 2 + 0.5) / h * 1.4
+                c = leaf_col(look, 0 if v > 0.3 else 2 if v < -0.35 else 1, x, y, phase, haze)
+            px[x, y] = HEX(c) + (255,)
+
+
+def garden_spots(R, seed, min_run, share, sizes, most):
+    """Flat roofs and decks wide enough for a tree; some of them get one or two (seeded, so it never changes)."""
     rnd = random.Random(seed)
-    R = sk.Roles(W, H)
-    R.rect(0, H - 2, W, 2, 'g')
-    x = 2
-    while x < W - 4:
-        if rnd.random() < 0.12:  # a lamp post on the promenade
-            R.rect(x, H - 11, 1, 9, 'p'); R.put(x, H - 12, ('l', 0.0)); R.put(x + 1, H - 12, 'p')
-            x += 4
-            continue
-        r = rnd.randint(4, 8)
-        cx, cy = x + r, H - 3 - r + rnd.randint(0, 2)
-        R.rect(cx, cy, 1, H - 2 - cy, 't')
-        ry = r * 0.85
-        for yy in range(int(cy - ry) - 1, int(cy + ry) + 2):
-            for xx in range(cx - r - 1, cx + r + 2):
-                dx, dy = (xx - cx) / r, (yy - cy) / ry
-                d = math.hypot(dx, dy) + (sk.hsh(xx, yy, 21) - 0.5) * 0.25  # lumpy edge
-                if d > 1 or yy >= H - 2:
-                    continue
-                light = -dx * 0.55 - dy * 0.75 + (sk.hsh(xx, yy, 22) - 0.5) * 0.5
-                role = 'c1' if light > 0.45 else 'c2' if light > -0.2 else 'c3'
-                if sk.hsh(xx, yy, 23) > 0.9:
-                    role = 'ca'
-                R.put(xx, yy, role)
-        x += int(r * rnd.uniform(1.2, 1.9))
-    return R
+    solid = lambda x, y: R.get(x, y) in ('b', 'e', 's')
+    spots = []
+    for y in range(8, R.H - 6):
+        x = 0
+        while x < R.W:
+            if not (solid(x, y) and R.get(x, y - 1) is None):
+                x += 1
+                continue
+            x1 = x
+            while x1 < R.W and solid(x1, y) and R.get(x1, y - 1) is None:
+                x1 += 1
+            if x1 - x >= min_run and rnd.random() < share:
+                n = 1 if x1 - x < min_run * 2 else rnd.randint(1, 2)
+                for i in range(n):
+                    r = rnd.choice(sizes)
+                    cx = x + r + 1 + int((x1 - x - 2 * r - 2) * (i + 0.5) / n)
+                    spots.append((cx, y, r))
+            x = x1
+    rnd.shuffle(spots)
+    return spots[:most]
 
 
-def trees(R, look, phase):
-    """Paint the tree row for one season look and time of day."""
+def garden(R, spots, look, phase, depth):
     img = Image.new('RGBA', (R.W, R.H), (0, 0, 0, 0))
     px = img.load()
-    bare = look in ('winter', 'snow')
-    pal = TREE.get(look)
-    for y in range(R.H):
-        for x in range(R.W):
-            r = R.get(x, y)
-            if r is None:
+    haze = sk.DEPTH[depth][0] * 0.9
+    for (cx, y, r) in spots:
+        # the canopy must stay in front of open sky or its own building, never inside a sign
+        put_tree(px, cx, y, r, look, phase, haze, trunk=1 if r == 2 else 2)
+    return img
+
+
+def dock_tree(look, phase, W=44, H=62):
+    """The tree on the dock: a planter, a leaning trunk that forks, and a canopy of a few big rounded masses
+    (or the bare branches in winter, with snow along their tops when it's snowy)."""
+    img = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    px = img.load()
+    put = lambda x, y, c: px.__setitem__((x, y), HEX(c) + (255,)) if 0 <= x < W and 0 <= y < H else None
+    bark, bark2 = lit(TRUNK, phase), lit('#36291f', phase)
+    # planter box on the deck
+    for x in range(14, 32):
+        for y in range(H - 6, H):
+            put(x, y, lit('#2e2a26', phase) if y > H - 6 else lit('#4a4440', phase))
+    # trunk (leaning a little left) and branches, as lines of bark
+    def line(x0, y0, x1, y1, w=1):
+        n = max(abs(x1 - x0), abs(y1 - y0), 1)
+        for i in range(n + 1):
+            x, y = round(x0 + (x1 - x0) * i / n), round(y0 + (y1 - y0) * i / n)
+            for k in range(w):
+                put(x + k, y, bark if k == 0 else bark2)
+    line(23, H - 6, 21, 34, 3)
+    branches = [(21, 34, 12, 20, 2), (22, 34, 30, 16, 2), (21, 30, 20, 12, 1), (13, 22, 6, 16, 1), (29, 18, 37, 12, 1),
+                (20, 14, 16, 8, 1), (12, 20, 10, 12, 1), (30, 17, 34, 22, 1)]
+    for b in branches:
+        line(*b)
+    if look in ('winter', 'snow'):
+        for (x0, y0, x1, y1, w) in branches:  # twigs off every branch end
+            for dx, dy in ((-2, -2), (2, -2), (0, -3)):
+                line(x1, y1, x1 + dx, y1 + dy)
+        if look == 'snow':
+            for y in range(1, H - 6):
+                for x in range(W):
+                    if px[x, y][3] and not px[x, y - 1][3] and sk.hsh(x, y, 43) < 0.85:
+                        put(x, y - 1, snow_col(phase))
+        return img
+    # canopy: overlapping round masses, each lit from the upper left; crisp 3-tone banding
+    masses = [(14, 19, 10), (26, 13, 11), (36, 21, 9), (22, 26, 8), (8, 27, 6)]
+    pal = TREE[look]
+    for y in range(H - 8):
+        for x in range(W):
+            best = None
+            for (mx, my, r) in masses:
+                d = math.hypot(x - mx, (y - my) * 1.1)
+                if d <= r - (1 if sk.hsh(x, y, 44) > 0.8 and d > r - 1.5 else 0):
+                    q = (d / r, mx, my, r)
+                    best = q if best is None or q[0] < best[0] else best
+            if not best:
                 continue
-            c = None
-            if r == 'g':
-                c = lit(GROUND, phase)
-            elif r in ('t', 'p'):
-                c = lit(TRUNK, phase)
-            elif isinstance(r, tuple):
-                c = sk.BASE[phase]['lit2'] if phase in ('dawn', 'dusk', 'night') else lit('#cfd6dc', phase)
-            elif bare:
-                above = R.get(x, y - 1)
-                top = above is None or above in ('t',)
-                if look == 'snow' and top and sk.hsh(x, y, 24) < 0.8:
-                    c = snow_col(phase)
-                elif sk.hsh(x, y, 25) < 0.26 or (r == 'c3' and sk.hsh(x, y, 26) < 0.35):
-                    c = lit(TWIG, phase)  # bare twigs: a sparse tangle where the canopy was
-            else:
-                c = lit(pal[{'c1': 0, 'c2': 1, 'c3': 2, 'ca': 3}[r]], phase)
-            if c:
-                px[x, y] = HEX(c) + (255,)
+            _, mx, my, r = best
+            v = -(x - mx) / r * 0.7 - (y - my) / r * 0.9
+            tone = 0 if v > 0.45 else 1 if v > -0.25 else 2
+            if look in ('spring', 'autumn') and tone < 2 and sk.hsh(x // 2, y // 2, 45) > 0.78:
+                tone = 3
+            put(x, y, lit(pal[tone], phase))
+    # a few gaps where branches show through
+    for (x, y) in ((17, 24), (18, 24), (29, 19), (24, 30)):
+        put(x, y, bark2)
     return img
 
 
@@ -132,19 +206,7 @@ def snow_overlay(R, phase, depth):
     return img
 
 
-# ---------------------------------------------------------------- falling things
-def fall_tile(seed, W, H, n, cols, shapes):
-    rnd = random.Random(seed)
-    img = Image.new('RGBA', (W, H), (0, 0, 0, 0))
-    px = img.load()
-    for _ in range(n):
-        x, y = rnd.randrange(W), rnd.randrange(H)
-        c = cols[rnd.randrange(len(cols))]
-        for dx, dy in shapes[rnd.randrange(len(shapes))]:
-            px[(x + dx) % W, (y + dy) % H] = c
-    return img
-
-
+# ---------------------------------------------------------------- fireflies
 def fireflies(seed, W=128, H=70, n=9):
     rnd = random.Random(seed)
     img = Image.new('RGBA', (W, H), (0, 0, 0, 0))
@@ -159,21 +221,17 @@ def fireflies(seed, W=128, H=70, n=9):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    T = tree_roles()
     layers = {'far': sk.layer(224, 170, seed=5, kind='far'), 'mid': sk.layer(256, 150, seed=21, kind='mid'),
               'near': sk.layer(320, 150, seed=42, kind='near'), 'side': sk.side_structure()}
+    spots = {'near': garden_spots(layers['near'], 61, 7, 0.5, (2, 3, 3), 16),
+             'mid': garden_spots(layers['mid'], 62, 6, 0.4, (2,), 14)}
     for p in ca.PHASES:
-        for look in ('spring', 'summer', 'autumn', 'winter', 'snow'):
-            trees(T, look, p).save(os.path.join(OUT, f'trees-{look}-{p}.png'))
+        for look in LOOKS:
+            for name in ('near', 'mid'):
+                garden(layers[name], spots[name], look, p, name).save(os.path.join(OUT, f'{name}-gd-{look}-{p}.png'))
+            dock_tree(look, p).save(os.path.join(OUT, f'tree-{look}-{p}.png'))
         for name, R in layers.items():
             snow_overlay(R, p, name).save(os.path.join(OUT, f'{name}-sn-{p}.png'))
-    leaf = [[(0, 0), (1, 0)], [(0, 0), (1, 1)], [(0, 0), (0, 1), (1, 0)], [(0, 0), (1, 0), (1, 1)]]
-    autumn = [HEX(c) + (255,) for c in ('#f4b63c', '#e0702c', '#c84a2a', '#ffd860', '#a63e2a')]
-    fall_tile(51, 128, 128, 11, autumn, leaf).save(os.path.join(OUT, 'leaves.png'))
-    fall_tile(52, 96, 96, 9, autumn, [[(0, 0)], [(0, 0), (1, 0)]]).save(os.path.join(OUT, 'leaves-far.png'))
-    blossom = [HEX(c) + (255,) for c in ('#f6b8cc', '#ffd6e2', '#ffffff', '#e898b4')]
-    fall_tile(53, 128, 128, 10, blossom, [[(0, 0), (1, 0)], [(0, 0)], [(0, 0), (0, 1)]]).save(os.path.join(OUT, 'petals.png'))
-    fall_tile(54, 96, 96, 8, blossom, [[(0, 0)]]).save(os.path.join(OUT, 'petals-far.png'))
     fireflies(55).save(os.path.join(OUT, 'fireflies-a.png'))
     fireflies(56).save(os.path.join(OUT, 'fireflies-b.png'))
 
