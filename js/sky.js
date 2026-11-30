@@ -19,12 +19,11 @@ const LAYERS = [['sky', 'sky'], ['pyramid', 'pyramid'], ['far', 'far'], ['haze2'
   ['near-wa', 'near-wa'], ['near-wb', 'near-wb'], ['near-wc', 'near-wc'], ['near-nx', 'near-nx'], ['near-kx', 'near-kx'],
   ['side-wa', 'side-wa'], ['side-wb', 'side-wb'], ['side-nx', 'side-nx'], ['side-kx', 'side-kx'],
   // boats out on the water (each drifts across inside its own wrapper)
-  ['boat1', 'boat-skiff'], ['boat2', 'boat-barge'], ['boat3', 'boat-ferry'],
-  // seasons (tools/city_season.py): roof gardens and the dock tree (their art also depends on the season's look),
-  // and snow on the roofs
-  ['near-gd', 'near-gd'], ['mid-gd', 'mid-gd'], ['tree', 'tree'],
+  ['boat1', 'boat-row'], ['boat2', 'boat-sampan'], ['boat3', 'boat-dinghy'],
+  // seasons (tools/city_season.py): roof gardens (their art also depends on the season's look) and snow on the roofs
+  ['near-gd', 'near-gd'], ['mid-gd', 'mid-gd'],
   ['far-sn', 'far-sn'], ['mid-sn', 'mid-sn'], ['near-sn', 'near-sn'], ['side-sn', 'side-sn']];
-const BY_LOOK = new Set(['near-gd', 'mid-gd', 'tree']);
+const BY_LOOK = new Set(['near-gd', 'mid-gd']);
 const WX_KEY = 'macros:weather';
 const PREVIEW_KEY = 'macros:sky-preview';
 const MIN = 60000;
@@ -279,8 +278,7 @@ function build() {
       ${pair('water')}${pair('ref-a')}${pair('ref-b')}${pair('ref-c')}${pair('ref-d')}
       <i class="cx cx-boat bt1">${pair('boat1')}</i><i class="cx cx-boat bt2">${pair('boat2')}</i><i class="cx cx-boat bt3">${pair('boat3')}</i>
       <i class="cx cx-birds"><b class="f0"></b><b class="f1"></b><b class="f2"></b><b class="f3"></b></i>
-      ${pair('dock')}${pair('tree')}
-      <i class="cx cx-drop"><b></b><b></b><b></b><b></b><b></b></i><i class="cx cx-flies a"></i><i class="cx cx-flies b"></i>
+      ${pair('dock')}
       <i class="cx cx-gloom"></i>
       <i class="cx cx-rain far"></i><i class="cx cx-rain near"></i><i class="cx cx-snow far"></i><i class="cx cx-snow near"></i>
       <i class="cx cx-flash"></i>
@@ -294,7 +292,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const CLOUD_TINT = { dawn: [0.55, -32, 1.7, 0.92], day: [0, 0, 1, 1], golden: [0.6, -12, 1.6, 1.0], dusk: [0.9, 0, 1.45, 0.72], night: [0.15, 190, 0.7, 0.3] };
 const DIM = { dawn: [90, 70, 95], day: [150, 160, 175], golden: [150, 120, 110], dusk: [70, 45, 32], night: [14, 16, 24] };
 const TOP = { dawn: '#1f1c3a', day: '#3a73c4', golden: '#36558f', dusk: '#1c1410', night: '#07080f' };
-const DEEP = { dawn: '#21162c', day: '#2b598c', golden: '#4c445c', dusk: '#0e0805', night: '#06070d' };
+const DEEP = { dawn: '#1c1f3b', day: '#275177', golden: '#3b4863', dusk: '#0c1118', night: '#05080e' };
 const FILL = { sky: TOP, water: DEEP };
 
 export function applySky() {
@@ -367,13 +365,8 @@ export function applySky() {
   s.setProperty('--rain', st.kind === 'rain' || st.kind === 'storm' ? 1 : st.kind === 'drizzle' ? 0.5 : 0);
   s.setProperty('--snow', st.kind === 'snow' ? 1 : 0);
   city.classList.toggle('storm', st.kind === 'storm');
-  const wetNow = ['rain', 'drizzle', 'storm'].includes(st.kind);
-  const daylight = W.day + W.golden + W.dawn * 0.8 + W.dusk * 0.7 + W.night * 0.45;  // falling things dim after dark
   s.setProperty('--snowcap', snowy ? 1 : 0);
-  // a few leaves (autumn) or blossom petals (spring) come down from the dock tree - nowhere else
-  s.setProperty('--drop', look === 'autumn' || (look === 'spring' && !wetNow) ? daylight.toFixed(3) : 0);
   city.dataset.look = look;
-  s.setProperty('--flies', st.season === 'summer' && !wetNow && (temp === null || temp >= 65) ? (W.dusk * 0.7 + W.night).toFixed(3) : 0);
   city.dataset.season = st.season;
   city.dataset.kind = st.kind;
   // let the rest of the UI know (panel tint, status-bar colour)

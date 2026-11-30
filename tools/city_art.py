@@ -58,19 +58,20 @@ SIGN = {
     'night': ('#ffb040', '#ffe6a0', '#c07028', '#e0a050'),
 }
 HAZE = {'dawn': ('#e08a6a', 150), 'day': ('#d4e2ef', 170), 'golden': ('#f0b070', 170), 'dusk': ('#7a4220', 150), 'night': ('#2e2640', 140)}
+# cold water in every light: steel blue by day, slate at golden hour and dusk, deep cold navy at night
 WATER = {
-    'dawn': ('#5a3a5e', '#4a3052', '#3a2645', '#2c1d38', '#21162c'),
-    'day': ('#5f93c6', '#4f84ba', '#4275ab', '#36679c', '#2b598c'),
-    'golden': ('#b89a8a', '#9c8284', '#7e6a78', '#64566a', '#4c445c'),
-    'dusk': ('#24160d', '#1d120b', '#170e09', '#120b07', '#0e0805'),
-    'night': ('#121624', '#0e111d', '#0b0d17', '#080a12', '#06070d'),
+    'dawn': ('#4a4c6e', '#3d4062', '#313456', '#262949', '#1c1f3b'),
+    'day': ('#5b90b4', '#4b80a5', '#3e7096', '#326086', '#275177'),
+    'golden': ('#7e8a9e', '#6b7891', '#5a6783', '#4a5773', '#3b4863'),
+    'dusk': ('#1f2731', '#19212b', '#141b24', '#10161e', '#0c1118'),
+    'night': ('#0f1723', '#0c131d', '#091018', '#070c13', '#05080e'),
 }
 REF = {
-    'dawn': ('#7a4a5e', '#b0605a', '#e08a60', '#ffc080'),
-    'day': ('#7fb0dc', '#a8cdee', '#d6e9f8', '#ffffff'),
-    'golden': ('#c08a6a', '#e8a870', '#ffd090', '#fff0c0'),
-    'dusk': ('#5a3014', '#8c4a1a', '#c8742a', '#f0a03c'),
-    'night': ('#3a2a20', '#8a5a24', '#d08a34', '#ffb848'),
+    'dawn': ('#5c5070', '#b0605a', '#e08a60', '#ffc080'),
+    'day': ('#7fb0d4', '#a8cde6', '#d6e9f4', '#ffffff'),
+    'golden': ('#8c8ea0', '#e8a870', '#ffd090', '#fff0c0'),
+    'dusk': ('#3c3c42', '#8c4a1a', '#c8742a', '#f0a03c'),
+    'night': ('#2a2e38', '#8a5a24', '#d08a34', '#ffb848'),
 }
 # body, top edge, plank seams, lamp, lamp halo (None = lamp off)
 DOCK = {
@@ -624,59 +625,92 @@ def wisp_sprite(seed, W=120, H=8):
     return img
 
 
-BOATS = {
-    # name: (width, height) in art px; drawn from roles so every time of day uses the near-city palette
-    'skiff': (16, 13), 'barge': (36, 14), 'ferry': (26, 14),
-}
+# Small wooden fishing boats, planked in warm browns; lit for the time of day but always brown
+WOOD = {'g': '#c08850', 'p': '#9a6438', 's': '#6e4426', 'k': '#55331c', 'c': '#8a6a46', 'f': '#2e2a30',
+        'h': '#6a5a3e', 'o': '#4a3626', 'L': '#8a6a40'}
+BOAT_LIGHT = {'day': (None, 0), 'golden': ('#ff9a50', 0.15), 'dawn': ('#2a1830', 0.35), 'dusk': ('#120a06', 0.42), 'night': ('#07080d', 0.55)}
+FISHING = {'row': (18, 15), 'sampan': (24, 16), 'dinghy': (12, 11)}
 
 
-def boat_roles(name):
-    import skyline as sk
-    W, H = BOATS[name]
-    R = sk.Roles(W, H, wrap=False)
-    wl = H - 3                        # waterline row; two rows of reflection below it
-    if name == 'skiff':               # a low skiff: someone sitting at the back, a lantern on a pole up front
-        R.rect(2, wl - 2, 12, 1, 'e'); R.rect(3, wl - 1, 10, 1, 'b'); R.rect(4, wl, 8, 1, 'b')
-        R.rect(4, wl - 5, 2, 2, 'b'); R.rect(3, wl - 3, 4, 1, 'b')            # the rower
-        R.rect(12, wl - 7, 1, 5, 'b'); R.put(12, wl - 8, ('l', 0.0))           # lantern pole
-        R.put(11, wl - 8, ('w', 0.05)); R.put(13, wl - 8, ('w', 0.05))
-    elif name == 'barge':             # a long cargo barge with stacked containers and a wheelhouse at the stern
-        R.rect(0, wl - 2, 36, 1, 'e'); R.rect(1, wl - 1, 34, 1, 'b'); R.rect(3, wl, 30, 1, 'b')
-        for i, (x0, w, h) in enumerate([(5, 6, 3), (11, 6, 4), (17, 6, 3), (23, 5, 2)]):
-            R.rect(x0, wl - 2 - h, w, h, 'b'); R.rect(x0, wl - 2 - h, w, 1, 'e')
-            if i % 2:
-                R.rect(x0 + 1, wl - 1 - h, w - 2, 1, 'd')
-        R.rect(30, wl - 7, 5, 5, 'b'); R.rect(30, wl - 7, 5, 1, 'e')
-        R.put(31, wl - 5, ('w', 0.1)); R.put(33, wl - 5, ('w', 0.3))
-        R.rect(32, wl - 10, 1, 3, 'b'); R.put(32, wl - 11, 'k')
-        R.put(1, wl - 3, ('l', 0.0))
-    else:                             # a small ferry: lit cabin windows, a light strip along the roof
-        R.rect(0, wl - 2, 26, 1, 'e'); R.rect(1, wl - 1, 24, 1, 'b'); R.rect(3, wl, 20, 1, 'b')
-        R.rect(5, wl - 7, 16, 5, 'b'); R.rect(5, wl - 7, 16, 1, 'e')
-        for x in range(7, 20, 2):
-            R.put(x, wl - 5, ('w', 0.02 + (x % 5) * 0.08))
-        R.rect(6, wl - 8, 14, 1, 'd')
-        R.rect(16, wl - 10, 1, 2, 'b'); R.put(16, wl - 11, 'k')
-        R.put(24, wl - 3, ('l', 0.0))
-    return R, wl
-
-
-def boat_sprite(name, phase, flip=False):
-    """One boat for one time of day, with a short broken reflection under the hull and the lights streaking down."""
-    import skyline as sk
-    R, wl = boat_roles(name)
-    img = R.paint(sk.painter(phase, 'near'))
+def fishing_boat(kind, phase, flip=False):
+    """A wooden fishing boat: brown planked hull (gunwale, planks, a dark seam, keel), a fisherman, a rod and line
+    or a pole, a lantern that glows after dark, and a short broken reflection under the hull."""
+    W, H = FISHING[kind]
+    wl = H - 3
+    roles = {}
+    def put(x, y, r):
+        if 0 <= x < W and 0 <= y < H:
+            roles[(x, y)] = r
+    def line(x0, y0, x1, y1, r, every=1):
+        n = max(abs(x1 - x0), abs(y1 - y0), 1)
+        for i in range(0, n + 1, every):
+            put(round(x0 + (x1 - x0) * i / n), round(y0 + (y1 - y0) * i / n), r)
+    def hull(x0, x1):
+        for x in range(x0, x1 + 1):
+            put(x, wl - 3, 'g'); put(x, wl - 2, 'p')
+        for x in range(x0 + 1, x1):
+            put(x, wl - 1, 's')
+        for x in range(x0 + 3, x1 - 2):
+            put(x, wl, 'k')
+        put(x1 + 1, wl - 4, 'g'); put(x0 - 1, wl - 4, 'g')  # upturned bow and stern
+    if kind == 'row':
+        hull(2, 14)
+        for x in range(5, 9):
+            put(x, wl - 9, 'h')                                # wide hat
+        put(6, wl - 8, 'f'); put(7, wl - 8, 'f')
+        for y in range(wl - 7, wl - 3):
+            for x in range(5, 9):
+                put(x, y, 'f')
+        line(8, wl - 6, 16, wl - 12, 'o')                      # rod
+        line(16, wl - 11, 17, wl + 1, 'n', every=2)            # line down into the water
+        line(13, wl - 6, 13, wl - 4, 'o'); put(13, wl - 7, 'L')  # lantern on a short pole
+    elif kind == 'sampan':
+        hull(2, 20)
+        for y, (a, b) in enumerate([(9, 14), (8, 15), (8, 15), (8, 15)]):   # arched woven canopy
+            for x in range(a, b + 1):
+                put(x, wl - 7 + y, 'c' if (x + y) % 3 else 'h')
+        put(3, wl - 10, 'f'); put(4, wl - 10, 'f')             # fisher standing at the stern with a long pole
+        for y in range(wl - 9, wl - 3):
+            put(3, y, 'f'); put(4, y, 'f')
+        line(5, wl - 9, 0, wl + 1, 'o')
+        put(16, wl - 5, 'L')
+    else:
+        hull(1, 9)
+        put(4, wl - 7, 'f'); put(5, wl - 7, 'f')
+        for y in range(wl - 6, wl - 3):
+            put(4, y, 'f'); put(5, y, 'f'); put(6, y, 'f')
+        line(6, wl - 5, 11, wl - 9, 'o')
+        line(11, wl - 8, 11, wl + 1, 'n', every=2)
+    to, k = BOAT_LIGHT[phase]
+    lit = lambda c: c if not to else sk_mix(c, to, k)
+    night = phase in ('dawn', 'dusk', 'night')
+    img = Image.new('RGBA', (W, H), (0, 0, 0, 0))
     px = img.load()
-    W, H = img.size
-    ref = HEX(REF[phase][1])
-    dark = HEX(sk.mix(WATER[phase][0], sk.BASE[phase]['dark'], 0.5))
-    for x in range(W):
-        if R.get(x, wl) is not None and (x % 3):
-            px[x, wl + 1] = dark + (200,)
-        for y in range(H - 3):
-            if sk.is_lit(R.get(x, y), phase, 'near') and (wl - y) < 9:
-                px[x, min(H - 1, wl + 2)] = ref + (220,)
+    for (x, y), r in roles.items():
+        if r == 'n':
+            px[x, y] = HEX(lit('#c8ccd2')) + (150,)
+        elif r == 'L':
+            px[x, y] = HEX('#ffd27a' if night else lit(WOOD['L'])) + (255,)
+        else:
+            px[x, y] = HEX(lit(WOOD[r])) + (255,)
+    ref = HEX(sk_mix(lit(WOOD['p']), WATER[phase][1], 0.55))
+    for x in range(W):  # the hull's reflection, broken by ripples; the lantern streaks down at night
+        if (x, wl) in roles or (x, wl - 1) in roles:
+            if x % 3:
+                px[x, wl + 1] = ref + (190,)
+            if x % 2 and wl + 2 < H:
+                px[x, wl + 2] = ref + (110,)
+    if night:
+        for (x, y), r in roles.items():
+            if r == 'L':
+                for yy in range(wl + 1, H):
+                    px[x, yy] = HEX('#d08a34') + (200 if yy == wl + 1 else 120,)
     return img.transpose(Image.FLIP_LEFT_RIGHT) if flip else img
+
+
+def sk_mix(a, b, t):
+    import skyline as sk
+    return sk.mix(a, b, t)
 
 
 def flyer_sprite(flip=False):
@@ -768,9 +802,9 @@ def save_city(root):
     cloud_sprite(3, 90, 14, 6).save(os.path.join(out, 'cloud-3.png'))
     wisp_sprite(4).save(os.path.join(out, 'cloud-wisp.png'))
     for p in PHASES:
-        boat_sprite('skiff', p).save(os.path.join(out, f'boat-skiff-{p}.png'))
-        boat_sprite('barge', p, flip=True).save(os.path.join(out, f'boat-barge-{p}.png'))   # sails right to left
-        boat_sprite('ferry', p).save(os.path.join(out, f'boat-ferry-{p}.png'))
+        fishing_boat('row', p).save(os.path.join(out, f'boat-row-{p}.png'))
+        fishing_boat('sampan', p, flip=True).save(os.path.join(out, f'boat-sampan-{p}.png'))   # drifts right to left
+        fishing_boat('dinghy', p).save(os.path.join(out, f'boat-dinghy-{p}.png'))
     flyer_sprite().save(os.path.join(out, 'flyer.png'))
     flyer_sprite(flip=True).save(os.path.join(out, 'flyer-l.png'))
     deck_tile().save(os.path.join(out, 'cloud-deck.png'))

@@ -963,31 +963,9 @@ html[data-theme="dusk"][data-sky="night"] { background: #07080f; }
 /* weather: grey veil + cloud deck when overcast, six cloud puffs, fog over the city, rain/snow, lightning */
 #city .cx-dim { left: 0; right: 0; top: 0; bottom: var(--wl); background: var(--dim, transparent); }
 #city .cx-deck { left: 0; right: 0; top: 0; height: 34%; background: #c9d0db url('../art/city/cloud-deck.png') left bottom / 256px 96px repeat-x; filter: var(--cloud-filter); opacity: var(--deck, 0); }
-/* seasons: roof gardens and a tree on the dock (art per season), snow on roofs and ledges when it's cold, a few
-   leaves (autumn) or petals (spring) falling from the dock tree, fireflies around it on warm summer nights */
+/* seasons: roof gardens (art per season) and snow on roofs and ledges when it's cold */
 #city .sn.pa { opacity: var(--snowcap, 0); }
 #city .sn.pb { opacity: calc(var(--mix, 0) * var(--snowcap, 0)); }
-/* the tree in a planter on the dock (right edge), and the few leaves / petals that come down from it */
-#city .cl-tree { right: -14px; width: 88px; height: 124px; bottom: calc(var(--tb-h) + env(safe-area-inset-bottom) + 8px); background-size: 100% 100%; background-repeat: no-repeat; }
-#city .cx-drop { right: 0; width: 100px; height: 150px; bottom: calc(var(--tb-h) + env(safe-area-inset-bottom) + 4px); opacity: var(--drop, 0); }
-#city .cx-drop b { position: absolute; width: 4px; height: 2px; visibility: hidden; background: #e0702c; animation: leafdrop 10s steps(50) infinite, tumble 0.9s steps(1) infinite; }
-#city .cx-drop b:nth-child(1) { left: 22px; top: 30px; animation-delay: -1s, 0s; }
-#city .cx-drop b:nth-child(2) { left: 48px; top: 18px; animation-duration: 13s, 1.1s; animation-delay: -6s, -0.3s; background: #f4b63c; }
-#city .cx-drop b:nth-child(3) { left: 66px; top: 34px; animation-duration: 11s, 0.8s; animation-delay: -3.5s, -0.5s; background: #a63e2a; }
-#city .cx-drop b:nth-child(4) { left: 34px; top: 44px; animation-duration: 15s, 1s; animation-delay: -10s, -0.2s; }
-#city .cx-drop b:nth-child(5) { left: 58px; top: 26px; animation-duration: 12s, 0.95s; animation-delay: -8.4s, -0.6s; background: #ffd860; }
-#city[data-look="spring"] .cx-drop b { background: #f6b8cc; }
-#city[data-look="spring"] .cx-drop b:nth-child(2n) { background: #ffffff; }
-/* falls about 100px to the dock, swaying, then waits (so only one or two are ever in the air) */
-@keyframes leafdrop {
-  0% { transform: translate(0, 0); visibility: visible; } 12% { transform: translate(-8px, 16px); } 24% { transform: translate(2px, 36px); }
-  36% { transform: translate(-10px, 58px); } 48% { transform: translate(-3px, 82px); } 56% { transform: translate(-12px, 100px); visibility: visible; }
-  57%, 100% { transform: translate(-12px, 100px); visibility: hidden; }
-}
-@keyframes tumble { 0% { width: 4px; height: 2px; } 50% { width: 2px; height: 4px; } }
-#city .cx-flies { right: 0; width: 150px; bottom: calc(var(--tb-h) + env(safe-area-inset-bottom) + 12px); height: 140px; background: url('../art/city/fireflies-a.png') 0 0 / 256px 140px repeat-x; opacity: var(--flies, 0); animation: blink 2.8s steps(1) infinite; }
-#city .cx-flies.b { background-image: url('../art/city/fireflies-b.png'); background-position: 90px 0; animation-duration: 3.7s; animation-delay: -1.2s; }
-
 /* clouds drift right across the sky, each at its own speed (2 CSS px a step, so they move in pixel steps) */
 #city .cx-cloud, #city .cx-wisp { left: 0; background-position: center; background-size: 100% 100%; background-repeat: no-repeat; filter: var(--cloud-filter); opacity: 0; transition: opacity 3s; animation: cfly 280s linear infinite; }
 #city .cx-cloud.k1 { width: 128px; height: 44px; top: calc(env(safe-area-inset-top) + 9%); background-image: url('../art/city/cloud-1.png'); animation-delay: -60s; }
@@ -1005,12 +983,12 @@ html[data-theme="dusk"][data-sky="night"] { background: #07080f; }
 #city .cx-flyer.f3 { bottom: calc(var(--wl) + 196px); animation-duration: 66s; animation-delay: -44s; }
 @keyframes fly { 0% { transform: translateX(-20px); } 55%, 100% { transform: translateX(calc(100vw + 20px)); } }
 @keyframes flyL { 0% { transform: translateX(calc(100vw + 20px)); } 55%, 100% { transform: translateX(-20px); } }
-/* boats crossing the water at three distances, bobbing a pixel; the barge heads the other way */
+/* small wooden fishing boats drifting slowly across the water at three distances, bobbing a pixel */
 #city .cx-boat { left: 0; }
 #city .cx-boat .cl { inset: 0; background-size: 100% 100%; background-repeat: no-repeat; animation: boatbob 3.2s steps(1) infinite; }
-#city .cx-boat.bt1 { width: 32px; height: 26px; top: calc(100% - var(--wl) + 4px); animation: sail 170s linear infinite -40s; }
-#city .cx-boat.bt2 { width: 72px; height: 28px; top: calc(100% - var(--wl) + 34px); animation: sailL 260s linear infinite -100s; }
-#city .cx-boat.bt3 { width: 52px; height: 28px; top: calc(100% - var(--wl) + 80px); animation: sail 210s linear infinite -160s; }
+#city .cx-boat.bt1 { width: 36px; height: 30px; top: calc(100% - var(--wl) + 30px); animation: sail 380s linear infinite -60s; }
+#city .cx-boat.bt2 { width: 48px; height: 32px; top: calc(100% - var(--wl) + 74px); animation: sailL 460s linear infinite -250s; }
+#city .cx-boat.bt3 { width: 24px; height: 22px; top: calc(100% - var(--wl) + 4px); animation: sail 300s linear infinite -170s; }
 #city .cx-boat.bt2 .cl { animation-delay: -1.1s; } #city .cx-boat.bt3 .cl { animation-delay: -2.2s; }
 @keyframes sail { from { transform: translateX(-80px); } to { transform: translateX(calc(100vw + 10px)); } }
 @keyframes sailL { from { transform: translateX(calc(100vw + 10px)); } to { transform: translateX(-80px); } }
@@ -1069,7 +1047,7 @@ html[data-theme="dusk"][data-sky="night"] { background: #07080f; }
 @keyframes flash { 0%, 91%, 100% { opacity: 0; } 92% { opacity: 0.2; } 93% { opacity: 0.04; } 94% { opacity: 0.14; } 95.5% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   #city *, #city .cx-birds b { animation: none !important; }
-  #city .cl-ref-b, #city .cl-ref-c, #city .cl-ref-d, #city .cx-stars.b, #city .cx-stars.c, #city .cx-birds b.f1, #city .cx-birds b.f2, #city .cx-birds b.f3, #city .ov, #city .cx-pod, #city .cx-flyer, #city .cx-flies.b, #city .cx-drop { display: none; }
+  #city .cl-ref-b, #city .cl-ref-c, #city .cl-ref-d, #city .cx-stars.b, #city .cx-stars.c, #city .cx-birds b.f1, #city .cx-birds b.f2, #city .cx-birds b.f3, #city .ov, #city .cx-pod, #city .cx-flyer { display: none; }
   #city .cx-boat.bt1 { left: 24%; } #city .cx-boat.bt2 { left: 58%; } #city .cx-boat.bt3 { left: 8%; }
   #city .cx-cloud.k1, #city .cx-cloud.k5 { left: 6%; } #city .cx-cloud.k2, #city .cx-cloud.k4 { left: 56%; } #city .cx-cloud.k3, #city .cx-cloud.k6, #city .cx-wisp { left: 30%; }
 }

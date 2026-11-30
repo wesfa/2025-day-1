@@ -8,6 +8,7 @@ What makes it read as a dense city rather than a row of boxes:
   - lights come in strips and clusters (lit floors), with beacons on tips and neon signs (vertical and boxed);
   - every layer is tinted toward the horizon haze by its distance, so far is pale and near is nearly black.
 """
+import math
 import random
 from PIL import Image
 
@@ -341,21 +342,22 @@ def pod(R, rnd, x, w, H):
 
 def wedge(R, rnd, x, w, H):
     """A big monolith with one sloping side."""
-    w = max(w, 16)
+    w = max(w, 18)
     h = rnd.randint(int(H * 0.55), int(H * 0.92))
+    tw = rnd.randint(6, 10)  # a flat top, not a spike
     flip = rnd.random() < 0.5
     top = H - h
     for y in range(top, H):
         t = (y - top) / h
-        span = 4 + int((w - 4) * t)
+        span = tw + int((w - tw) * t)
         x0 = x + (w - span if flip else 0)
         R.rect(x0, y, span, 1, 'b')
         R.put(x0 if flip else x0 + span - 1, y, 'e')
-    R.rect(x + (w - 4 if flip else 0), top, 4, 1, 'e')
+    R.rect(x + (w - tw if flip else 0), top, tw, 1, 'e')
     occ = rnd.random()
     for yy in range(top + 6, H - 2, rnd.choice([4, 5, 6])):
         t = (yy - top) / h
-        span = 4 + int((w - 4) * t)
+        span = tw + int((w - tw) * t)
         x0 = x + (w - span if flip else 0)
         score = rnd.random() * 0.8 + (1 - occ) * 0.4
         a, b = (x0 + 2, x0 + min(span - 2, rnd.randint(3, 10))) if not flip else (x0 + span - min(span - 2, rnd.randint(3, 10)), x0 + span - 2)
@@ -483,6 +485,164 @@ def chains(R, rnd, gap=(26, 90), sag=(5, 14), lamp=5, skip=0.25):
                 R.put(a + j, y, 'd', keep_lights=True)
 
 
+# ---------------------------------------------------------------- distinct silhouettes (after the reference)
+def chunk(R, cx, cy, w, h, step=2, lumpy=0.0, seed=0):
+    """A chunky rounded mass: a squarish ellipse whose edges step 2 px at a time (blocky curves), the odd lump."""
+    top = cy - h // 2
+    for i in range(h):
+        t = abs((i + 0.5) / h * 2 - 1)
+        half = int((w / 2) * (1 - t ** 3) ** (1 / 3)) // step * step
+        if lumpy and hsh(cx, (top + i) // 3, seed) < lumpy:
+            half += step
+        if half > 0:
+            R.rect(cx - half, top + i, 2 * half, 1, 'b')
+
+
+def rim(R, x0, x1, y0, y1):
+    """Light the top and left-hand edges of the body pixels in a box (the haze catches them)."""
+    for y in range(max(0, y0), min(R.H, y1)):
+        for x in range(x0, x1):
+            if R.get(x, y) == 'b' and (R.get(x, y - 1) is None or R.get(x - 1, y) is None):
+                R.put(x, y, 'e')
+
+
+def floors(R, rnd, x0, x1, y0, y1, gap=(3, 4), skip=0.35):
+    """Lit floors across whatever body is in the box: broken dashes, some floors dark."""
+    occ = rnd.random()
+    for y in range(y0, y1, rnd.choice(gap)):
+        if rnd.random() < skip:
+            continue
+        score = rnd.random() * 0.8 + (1 - occ) * 0.3
+        for x in range(x0, x1):
+            if R.get(x, y) == 'b' and hsh(x // 2, y, 6) > 0.3:
+                R.put(x, y, ('l', score))
+
+
+def treetower(R, rnd, x, w, H):
+    """A giant tree made of buildings: a thick trunk with roots, rising into a big lumpy canopy of overlapping
+    rounded blocks, lit floors banded across it and lamps hanging underneath."""
+    cw, ch = max(24, w + rnd.randint(6, 18)), rnd.randint(18, 30)
+    tw, trunk_h = rnd.randint(5, 8), rnd.randint(int(H * 0.22), int(H * 0.42))
+    cx, base = x + w // 2, H - trunk_h
+    R.rect(cx - tw // 2, base - 6, tw, trunk_h + 6, 'b')
+    for i in range(7):  # roots
+        R.put(cx - tw // 2 - 1 - i // 2, H - 7 + i, 'b'); R.put(cx + tw - tw // 2 + i // 2, H - 7 + i, 'b')
+    cy = base - ch // 2
+    chunk(R, cx, cy, cw, ch, lumpy=0.3, seed=x)
+    for _ in range(rnd.randint(2, 4)):  # lumps on the crown and sides
+        mw, mh = rnd.randint(cw // 4, cw // 2), rnd.randint(ch // 3, ch // 2 + 2)
+        chunk(R, cx + rnd.randint(-cw // 3, cw // 3), cy - ch // 2 + rnd.randint(0, ch // 3), mw, mh)
+    rim(R, cx - cw, cx + cw, base - ch * 2, base + 1)
+    floors(R, rnd, cx - cw // 2 + 2, cx + cw // 2 - 2, base - ch - 4, base - 1)
+    for xx in range(cx - cw // 2 + 3, cx + cw // 2 - 3, 4):  # lamps hanging under the canopy
+        if rnd.random() < 0.6:
+            R.put_empty(xx, base + 1 + rnd.randint(0, 3), ('l', rnd.random() * 0.6))
+    score = rnd.random() * 0.7  # a light strip up the trunk
+    for yy in range(base + 2, H - 3, 2):
+        R.put(cx, yy, ('l', score))
+
+
+def crown(R, rnd, x, w, H):
+    """A shaft carrying a crown of slabs of different widths stacked off-centre, like boxes balanced on a pole."""
+    sw, sh = rnd.randint(5, 9), rnd.randint(int(H * 0.28), int(H * 0.5))
+    cx, y = x + w // 2, H - sh
+    R.rect(cx - sw // 2, y, sw, sh, 'b')
+    score = rnd.random() * 0.7
+    for yy in range(y + 3, H - 3, 3):
+        if hsh(cx, yy, 8) > 0.45:
+            R.put(cx, yy, ('l', score))
+    lo, hi = cx - sw, cx + sw
+    n = rnd.randint(3, 5)
+    for i in range(n):
+        sw2 = rnd.randint(sw + 6, sw + 26) if i < n - 1 else rnd.randint(sw, sw + 10)
+        h2 = rnd.randint(3, 8)
+        y -= h2
+        x0 = cx - sw2 // 2 + rnd.randint(-7, 7)
+        R.rect(x0, y, sw2, h2, 'b'); R.rect(x0, y + h2 - 1, sw2, 1, 's')
+        lights(R, rnd, x0 + 1, y + 1, sw2 - 2, h2 - 1, style='dashes')
+        lo, hi = min(lo, x0), max(hi, x0 + sw2)
+    rim(R, lo - 1, hi + 1, y - 1, H)
+    if rnd.random() < 0.35:
+        antenna(R, rnd, cx + rnd.randint(-3, 3), y, H)
+
+
+def legged(R, rnd, x, w, H):
+    """A tall block raised high on long thin legs with cross-beams; the city shows through underneath."""
+    w = max(w, 18)
+    lift, bh = rnd.randint(int(H * 0.28), int(H * 0.48)), rnd.randint(14, 28)
+    top = H - lift - bh
+    R.rect(x, top, w, bh, 'b')
+    if rnd.random() < 0.7:  # a smaller block set back on the roof
+        rw = rnd.randint(w // 3, w * 2 // 3)
+        R.rect(x + rnd.randint(0, w - rw), top - rnd.randint(4, 9), rw, 9, 'b')
+    R.rect(x, top + bh - 1, w, 1, 's')
+    lights(R, rnd, x + 1, top + 2, w - 2, bh - 3, style=rnd.choice(['dashes', 'strips']))
+    legs = sorted({x + 1, x + w - 2, *[x + rnd.randint(3, w - 4) for _ in range(rnd.randint(0, 2))]})
+    for lx in legs:
+        R.rect(lx, H - lift, 1, lift, 'b')
+    for yy in (H - lift + lift // 3, H - lift + 2 * lift // 3):  # cross-beams
+        for xx in range(legs[0], legs[-1] + 1):
+            R.put(xx, yy, 'd', keep_lights=True)
+    for xx in range(x + 2, x + w - 2, 3):
+        R.put(xx, top + bh, ('w', rnd.random() * 0.6))
+    rim(R, x - 1, x + w + 1, top - 10, top + bh)
+
+
+def archhall(R, rnd, x, w, H):
+    """A low hall with a rounded roof and a big arched opening at its foot, lit inside."""
+    w = max(w, 18)
+    h, cx = rnd.randint(14, 26), x + w // 2
+    top, r = H - h, max(4, w // 4)
+    for yy in range(top, H):
+        t = (yy - top) / max(1.0, h * 0.35)
+        half = w // 2 if t >= 1 else int((w // 2) * (1 - (1 - t) ** 2) ** 0.5) // 2 * 2
+        for xx in range(cx - half, cx + half):
+            if math.hypot(xx + 0.5 - cx, H - yy) <= r:
+                continue  # the opening
+            R.put(xx, yy, 'b')
+    for xx in range(cx - r + 2, cx + r - 2):
+        R.put(xx, H - 1, ('l', rnd.random() * 0.4))
+    rim(R, x - 1, x + w + 1, top - 1, H)
+    lights(R, rnd, x + 2, top + 3, w - 4, max(3, h - r - 5), style='dashes')
+
+
+def slant(R, rnd, x, w, H):
+    """One long sloping roof with diagonal struts across the face and a mast at the high end."""
+    w = max(w, 22)
+    lo, hi = rnd.randint(14, 26), rnd.randint(int(H * 0.32), int(H * 0.55))
+    flip = rnd.random() < 0.5
+    height = lambda i: int(lo + (hi - lo) * ((1 - i / (w - 1)) if flip else i / (w - 1)))
+    for i in range(w):
+        R.rect(x + i, H - height(i), 1, height(i), 'b'); R.put(x + i, H - height(i), 'e')
+    for k in (7, 14, 21):  # struts parallel to the roof
+        for i in range(w):
+            if height(i) - k > 3 and (i + k) % 2 == 0:
+                R.put(x + i, H - height(i) + k, 'd')
+    floors(R, rnd, x + 1, x + w - 1, H - lo + 2, H - 2, gap=(4, 5))
+    mx = x if flip else x + w - 1
+    R.rect(mx, H - hi - 8, 1, 8, 'b'); R.put(mx, H - hi - 9, 'k')
+
+
+def dome(R, rnd, x, w, H):
+    """A round-topped building on a short base, ribbed, with a band of light round its foot."""
+    w = max(w, 12)
+    r, base_h = w // 2, rnd.randint(4, int(H * 0.3))
+    cx = x + r
+    R.rect(x, H - base_h, w, base_h, 'b')
+    for yy in range(r):
+        half = int((r * r - yy * yy) ** 0.5) // 2 * 2
+        R.rect(cx - half, H - base_h - yy - 1, 2 * half, 1, 'b')
+    for k in (-r // 2, 0, r // 2):  # ribs
+        for yy in range(r - 2):
+            R.put(cx + int(k * (1 - yy / r)), H - base_h - yy - 1, 'd')
+    score = rnd.random() * 0.6
+    for xx in range(x + 1, x + w - 1):
+        R.put(xx, H - base_h + 1, ('l', score))
+    rim(R, x - 1, x + w + 1, H - base_h - r - 1, H)
+    if rnd.random() < 0.5:
+        antenna(R, rnd, cx, H - base_h - r, H)
+
+
 def spire(R, rnd, x, H, h):
     top = H - h
     R.rect(x, top, 2, h, 'b'); R.rect(x, top, 1, h, 'e')
@@ -573,9 +733,9 @@ def layer(W, H, seed, kind):
     rnd = random.Random(seed)
     R = Roles(W, H)
     cfg = {
-        'far': dict(hmin=int(H * 0.4), hmax=int(H * 0.92), wmin=6, wmax=15, types=['block'] + ['mono'] * 2 + ['spire'] * 3 + ['stem'] * 2 + ['stack'] * 3 + ['wedge'] + ['cant'], gap=(-4, 0)),
-        'mid': dict(hmin=int(H * 0.35), hmax=int(H * 0.88), wmin=8, wmax=20, types=['hab'] * 3 + ['stack'] * 3 + ['mono'] + ['stem'] + ['pod'] * 2 + ['wedge'] * 3 + ['cant'] * 2 + ['stilts'] + ['block'] + ['works'] + ['crane'], gap=(-6, 0)),
-        'near': dict(hmin=int(H * 0.3), hmax=int(H * 0.82), wmin=12, wmax=30, types=['hab'] * 3 + ['stack'] * 3 + ['pod'] * 2 + ['cant'] * 2 + ['stilts'] * 2 + ['mono'] * 2 + ['wedge'] + ['works'] + ['crane'] + ['block'], gap=(-7, 1)),
+        'far': dict(hmin=int(H * 0.4), hmax=int(H * 0.92), wmin=6, wmax=15, types=['wedge'] + ['dome'] * 3 + ['crown'] * 4 + ['tree'] * 2 + ['slant'] + ['legged'] + ['spire'], gap=(-4, 0)),
+        'mid': dict(hmin=int(H * 0.35), hmax=int(H * 0.88), wmin=10, wmax=24, types=['crown'] * 3 + ['tree'] * 2 + ['wedge'] + ['slant'] + ['legged'] * 2 + ['hab'] * 2 + ['dome'] * 2 + ['arch'], gap=(-6, 0)),
+        'near': dict(hmin=int(H * 0.3), hmax=int(H * 0.82), wmin=16, wmax=34, types=['tree'] * 3 + ['crown'] * 3 + ['legged'] * 2 + ['slant'] * 2 + ['arch'] * 2 + ['wedge'] + ['hab'] * 2, gap=(-6, 2)),
     }[kind]
     x = 0
     tall_next = 0
@@ -594,6 +754,18 @@ def layer(W, H, seed, kind):
             hab(R, rnd, x, w, H)
         elif t == 'mono':
             mono(R, rnd, x, w, H)
+        elif t == 'tree':
+            treetower(R, rnd, x, w, H)
+        elif t == 'crown':
+            crown(R, rnd, x, w, H)
+        elif t == 'legged':
+            legged(R, rnd, x, w, H)
+        elif t == 'arch':
+            archhall(R, rnd, x, w, H)
+        elif t == 'slant':
+            slant(R, rnd, x, w, H)
+        elif t == 'dome':
+            dome(R, rnd, x, w, H)
         elif t == 'stem':
             stem_platform(R, rnd, x, w, H)
         elif t == 'stilts':
@@ -815,6 +987,8 @@ def reflections(R, phase, seed, water_top, ref_cols, H=128):
                 if ys + i < H:
                     L[ys + i, xx] = max(L[ys + i, xx], 0.78 * w0 * (1 - i / n) ** 1.2)
     # 3) soften: a little sideways, more downward (the washed look)
+    if phase in ('day', 'golden'):
+        L *= 0.55  # by day the lights are faint, so their reflections are too
     L = 0.15 * np.roll(L, 1, 1) + 0.7 * L + 0.15 * np.roll(L, -1, 1)
     for _ in range(2):
         L = 0.25 * np.vstack([L[:1], L[:-1]]) + 0.5 * L + 0.25 * np.vstack([L[1:], L[-1:]])
