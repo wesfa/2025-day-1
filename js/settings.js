@@ -7,12 +7,13 @@ import { dayKey, addDays, parseDay, prettyDay, shortDate, esc, r0, r1, num, uid,
 import { win, group, btn, field, numInput, select, dayPicker, on, openModal, closeModal, closeAllModals, rerender, drawModals, toast, confirmBox, msgBox, promptBox, formData } from './ui.js';
 import { icon } from './icons.js';
 import { resetProgram } from './gym.js';
+import { openLiftPlan } from './lift.js';
 import { aiSettingsGroup } from './ai.js';
 import { setSkyActive, skyState, skyLabel, skySettings, refreshWeather, useMyLocation, searchPlaces, setLocation, forgetLocation, getPreview, setPreview, TIME_PREVIEWS, WEATHER_PREVIEWS, SEASON_PREVIEWS, WEATHER_LABEL } from './sky.js';
 
 const fmtN = (n) => Math.round(n || 0).toLocaleString('en-US');
 
-export const APP_VERSION = '1.25.1';
+export const APP_VERSION = '1.26.0';
 
 export const THEMES = {
   dusk: 'City (live sky)',
@@ -136,7 +137,7 @@ export function renderSettings() {
           <div class="stat sunken"><span>Training day (${sp.days}/wk)</span><b class="vt">${tg.avgCal + sp.up}</b><small>+${sp.up} kcal · ${tg.avgC + Math.round(sp.up / 4 / 5) * 5}g carbs</small></div>
           <div class="stat sunken"><span>Rest day (${7 - sp.days}/wk)</span><b class="vt">${tg.avgCal - sp.down}</b><small>-${sp.down} kcal · ${Math.max(0, tg.avgC - Math.round(sp.down / 4 / 5) * 5)}g carbs</small></div>
         </div>
-        <p class="muted small">Same weekly total as eating the average every day - just moved toward the days you train. The extra is carbs to fuel the session; protein and fat stay the same. Finishing a workout makes that day a training day automatically, and you can switch any day on Today. The Lift day reminder goes off on these days.</p>`
+        <p class="muted small">Same weekly total as eating the average every day - just moved toward the days you train. The extra is carbs to fuel the session; protein and fat stay the same. Finishing a workout makes that day a training day automatically. Lift times and one-off changes (a Saturday lift, a skipped day) are in Gym → Lift plan, and you can switch today on Today.</p>`
       : `<p class="muted small">${S.settings.dayTargets ? 'Pick at least one (and not all seven) training days to split targets.' : 'Off: every day uses the average target.'}</p>`}`;
     })()))}
 
@@ -214,6 +215,11 @@ on({
   'set-daytargets': (el) => { S.settings.dayTargets = el.checked; save(); rerender(); },
   'set-liftdays': () => {
     S.settings.liftDays = [...document.querySelectorAll('input[name="liftDays"]:checked')].map((x) => Number(x.value)).sort();
+    // the lift plan's usual week follows (new days get your usual lift time; times are set in Gym > Lift plan)
+    const wk = S.lift.week;
+    const t0 = Object.values(wk).find(Boolean) || '15:45';
+    for (const d of Object.keys(wk)) if (!S.settings.liftDays.includes(Number(d))) delete wk[d];
+    for (const d of S.settings.liftDays) if (!wk[d]) wk[d] = t0;
     // the Lift day reminder follows these days
     const gym = S.reminders.find((r) => r.id === 'gym');
     if (gym && S.settings.liftDays.length) { gym.days = [...S.settings.liftDays]; schedChanged(); }
@@ -384,7 +390,7 @@ export function renderReminders() {
   const remRows = S.reminders.map((r) => `
     <div class="row static ${r.on ? '' : 'off'}">
       <label class="check inline"><input type="checkbox" data-change="rem-toggle" data-id="${r.id}" ${r.on ? 'checked' : ''}><span class="sr">On</span></label>
-      <button class="row-main link-row" data-act="rem-edit" data-id="${r.id}"><span class="row-name">${esc(r.label)}</span><span class="row-sub">${fmtTime(remTime(r))}${relText(r)} · ${r.days.length === 7 ? 'every day' : r.days.map((d) => DOW[d]).join(' ')}</span></button>
+      <button class="row-main link-row" data-act="rem-edit" data-id="${r.id}"><span class="row-name">${esc(r.id === 'gym' ? 'Lift reminders' : r.label)}</span><span class="row-sub">${r.id === 'gym' ? 'Pre-lift fuel + time to lift, from your lift plan' : `${fmtTime(remTime(r))}${relText(r)} · ${r.days.length === 7 ? 'every day' : r.days.map((d) => DOW[d]).join(' ')}`}</span></button>
     </div>`).join('');
 
   // the next 7 real days, with holidays / early dismissal / trips applied
@@ -567,7 +573,7 @@ on({
   'sch-wake': (el) => { S.schedule.wake = el.value || '06:00'; schedChanged(); },
   'sch-sleep': (el) => { S.schedule.sleep = el.value || '22:30'; schedChanged(); },
   'rem-toggle': (el) => { const r = S.reminders.find((x) => x.id === el.dataset.id); if (r) r.on = el.checked; schedChanged(); },
-  'rem-edit': (el) => openRem(S.reminders.find((x) => x.id === el.dataset.id)),
+  'rem-edit': (el) => (el.dataset.id === 'gym' ? openLiftPlan() : openRem(S.reminders.find((x) => x.id === el.dataset.id))),
   'rem-add': () => openRem(null),
   'rem-save': (el) => {
     const v = formData(document.getElementById('rem'));

@@ -3,7 +3,8 @@
 //
 // The idea: rest you planned feels earned; rest that just happens feels wasted. So the weekend gets a tiny plan,
 // the must-dos go first (before the phone), and the fun is unlocked by doing them - not by willpower.
-import { S, save } from './store.js';
+import { S, save, plannedLift } from './store.js';
+import { setLiftDay } from './lift.js';
 import { dayKey, addDays, parseDay, fmtTime, toMin, esc, uid, buzz, HAPTIC, DOW, prettyDay } from './util.js';
 import { win, group, btn, field, on, openModal, closeModal, rerender, toast, confirmBox, go, beep } from './ui.js';
 import { icon } from './icons.js';
@@ -97,6 +98,7 @@ function openPlan(k) {
       <p class="muted small">1-3 things that make the day a win: homework, a workout, a chore. Small and specific ("finish history reading") beats big and vague ("do homework").</p>
       ${vals.map((v, i) => field(`Must-do ${i + 1}${i ? ' <span class="muted">(optional)</span>' : ''}`, `<input class="inp" name="t${i}" value="${esc(v)}" maxlength="60" placeholder="${['e.g. Finish history reading', 'e.g. 30-min lift or run', 'e.g. Clean room'][i]}">`)).join('')}
       ${field('Break starts at', `<input class="inp" type="time" name="breakAt" value="${esc(p.breakAt || '14:00')}">`)}
+      ${field('Lifting? <span class="muted">(leave empty for a rest day)</span>', `<input class="inp" type="time" name="lift" value="${esc(plannedLift(k) || '')}">`)}
       <p class="muted small">Before then: must-dos first, phone and games after. Tip: in iPhone Settings → Screen Time, set App Limits on YouTube and games until this time.</p>
       <div class="btn-row">${btn('Save plan', 'fp-save', { cls: 'primary grow', type: 'submit', data: `data-k="${k}"` })}${planFor(k) ? btn('Clear', 'fp-clear', { cls: 'danger', data: `data-k="${k}"` }) : ''}${btn('Cancel', 'modal-close')}</div>
     </form>`, { cls: 'dialog', close: 'modal-close', ico: 'calendar' }));
@@ -272,6 +274,8 @@ on({
       .map((text, i) => { const prev = old && old.tasks.find((t) => t.text === text); return { id: prev ? prev.id : uid(), text, done: prev ? prev.done : false }; });
     if (!tasks.length) { toast('Add at least one must-do', 'warn'); return; }
     F().plans[k] = { tasks, breakAt: f.elements.breakAt.value || '' };
+    const lift = f.elements.lift.value || null;
+    if (lift !== (plannedLift(k) || null)) setLiftDay(k, lift);   // the lift plan (and its reminders) follow
     save(true); buzz(HAPTIC.success); closeModal();
     toast(`Plan saved. ${tasks.length} must-do${tasks.length > 1 ? 's' : ''}, then it's yours.`, 'calendar');
     rerender();

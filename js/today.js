@@ -9,6 +9,7 @@ import { openAddFood, openFoodDetail, mealForNow, microStrip } from './food.js';
 import { logWeight, weightStats, goalSuggestion, goalSuggestionBox } from './weight.js';
 import { planCard, planDay } from './focus.js';
 import { dueNow, dateRule, DATE_KINDS } from './reminders.js';
+import { liftToday, liftLine } from './lift.js';
 import './ai.js';
 import { sleepCard } from './sleep.js';
 
@@ -56,6 +57,7 @@ export function renderToday() {
   if (act) train = `<p><b>${esc(act.name)}</b> is in progress.</p>${btn('Resume workout', 'go-workout', { cls: 'primary wide', ico: 'dumbbell' })}`;
   else if (doneToday.length) train = `<p class="ok-line">${icon('check', 16)} Done: ${esc(doneToday.map((w) => w.name).join(', '))}</p><p class="muted small">Recovery = protein + carbs + sleep. Get 8+ hours.</p>`;
   else if (next) train = `<p class="next-name">${esc(next.name)}</p><p class="muted small">${next.items.slice(0, 4).map((i) => esc(getEx(i.ex).name)).join(' · ')}${next.items.length > 4 ? ' ...' : ''}</p>
+      ${liftLine(k) ? `<p class="lift-line">${icon('dumbbell', 14)} <b>${liftLine(k)}</b> <button class="link-btn" data-act="lp-day" data-k="${k}">change</button></p>` : ''}
       <div class="btn-row">${btn('Start', 'start-tpl', { cls: 'primary grow', data: `data-id="${next.id}"`, ico: 'dumbbell' })}${tg.dayType ? btn(tg.dayType === 'train' ? 'Rest day' : 'Train today', 'day-set', { data: `data-type="${tg.dayType === 'train' ? 'rest' : 'train'}"` }) : ''}</div>
       ${tg.dayType === 'rest' ? '<p class="muted small">Rest day - recover, stretch, and still hit your protein.</p>' : ''}`;
   else train = btn('Open gym', 'nav', { data: 'data-to="#/gym"' });
@@ -94,7 +96,7 @@ export function renderToday() {
     ${weigh}
     ${tg.dayType || due.length ? `<div class="day-type">
       ${tg.dayType ? `<span class="tag dt-${tg.dayType}">${tg.dayType === 'train' ? 'Training day' : 'Rest day'}</span>
-      <span class="muted small">${tg.atFloor ? 'at the minimum' : `${tg.dayDelta > 0 ? '+' : ''}${fmt(tg.dayDelta)} kcal${tg.dayType === 'train' ? ' for lifting' : ''}`}</span>` : ''}
+      <span class="muted small">${tg.dayType === 'train' && liftLine(k) ? `${liftLine(k).replace('Lift', 'lift')} · ` : ''}${tg.atFloor ? 'at the minimum' : `${tg.dayDelta > 0 ? '+' : ''}${fmt(tg.dayDelta)} kcal${tg.dayType === 'train' ? ' for lifting' : ''}`}</span>` : ''}
       ${due.length ? `<span class="due-now">${icon('bell', 14)} ${due.map((r) => esc(r.label)).join(' · ')}</span>` : ''}
     </div>` : ''}
     ${gsug ? goalSuggestionBox(gsug, true) : ''}
@@ -147,9 +149,8 @@ on({
   'hide-sky': () => { S.settings.hideSkyUntil = Date.now() + 30 * 86400000; save(); rerender(); },
   'hide-backup': () => { S.settings.hideBackupUntil = Date.now() + 7 * 86400000; save(); rerender(); },
   'day-set': (el) => {
-    const d = day(dayKey());
-    d.dayType = el.dataset.type;
-    save(); buzz(10);
+    liftToday(el.dataset.type === 'train');  // goes into the lift plan, so notifications follow too
+    buzz(10);
     const t = targets(dayKey());
     toast(`${t.dayType === 'train' ? 'Training' : 'Rest'} day: ${fmt(t.cal)} kcal, ${t.c}g carbs`, t.dayType === 'train' ? 'dumbbell' : 'check');
     rerender();

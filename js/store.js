@@ -12,6 +12,7 @@ const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
 export const MEALS = ['Breakfast', 'Lunch', 'Dinner', 'Snacks'];
 
 const LIFT_DAYS = [1, 2, 4, 5];
+const LIFT_TIME = '15:45';  // right after school
 const REM_TEXT = {
   fuel: 'Snack time: carbs + protein (sandwich, shake, fruit). Lifting today? This is your fuel. Log it.',
   gym: 'Gym right after school, or plan for 6-7 PM. Open today\'s workout.',
@@ -88,6 +89,9 @@ function defaults() {
     // focus & weekends: plans by day { tasks: [{ id, text, done }], breakAt }, finished blocks by day, the running
     // block, Sunday check-ins, and a private quit streak { label, start, best, urges, slips }
     focus: { plans: {}, blocks: {}, active: null, checkins: {}, quit: null, len: 25 },
+    // lift plan: start time per weekday of a usual week (no entry = rest), changes for specific dates
+    // (time, or null = rest that day), and how long before a lift the pre-lift fuel reminder goes off
+    lift: { week: Object.fromEntries(LIFT_DAYS.map((d) => [d, LIFT_TIME])), dates: {}, pre: 75 },
     notify: { method: 'none', topic: '', windowH: 48, sent: {}, lastSync: 0, until: 0 },
     settings: { theme: 'dusk', themeV: 4, readAdded: true, remV: 2, dayTargets: true, liftDays: [...LIFT_DAYS], sound: true, lastBackup: 0, restAuto: true, haptics: true, sky: { weather: true }, loc: null, sleepRem: true, focusRem: true, coach: true, trainGoal: 'muscle', groceryStore: 'wegmans' },
   };
@@ -187,8 +191,12 @@ function migrate(s) {
     for (const r of FOCUS_REMINDERS()) if (!s.reminders.some((x) => x.id === r.id)) s.reminders.push(r);
     s.settings.focusRem = true;
   }
+  // v1.26: the lift plan starts from the lift days picked in Control Panel
+  if (!s.lift && s.settings) s.lift = { week: Object.fromEntries((s.settings.liftDays || LIFT_DAYS).map((x) => [x, LIFT_TIME])), dates: {}, pre: 75 };
   // Fill in any keys added in newer versions without touching user data
   for (const k of Object.keys(d)) if (s[k] === undefined) s[k] = d[k];
+  if (!s.lift.week) s.lift.week = {};
+  if (!s.lift.dates) s.lift.dates = {};
   for (const k of Object.keys(d.profile)) if (s.profile[k] === undefined) s.profile[k] = d.profile[k];
   for (const k of Object.keys(d.settings)) if (s.settings[k] === undefined) s.settings[k] = d.settings[k];
   for (const k of Object.keys(d.notify)) if (s.notify[k] === undefined) s.notify[k] = d.notify[k];
@@ -262,6 +270,11 @@ export function mergeInto(into, from) {
       for (const [k, v] of Object.entries(from.focus[part] || {})) if (!into.focus[part][k]) { into.focus[part][k] = copy(v); n.other++; }
     }
     if (!into.focus.quit && from.focus.quit) into.focus.quit = copy(from.focus.quit);
+  }
+  if (from.lift && from.lift.dates) {
+    into.lift = into.lift || { week: {}, dates: {}, pre: 75 };
+    into.lift.dates = into.lift.dates || {};
+    for (const [k, v] of Object.entries(from.lift.dates)) if (!(k in into.lift.dates)) { into.lift.dates[k] = v; n.other++; }
   }
   for (const [k, v] of Object.entries(from.measure || {})) {
     into.measure = into.measure || {};
@@ -371,13 +384,21 @@ export function currentWeight() {
 }
 
 // ---------- Targets ----------
-// Training day or rest day? A finished (or in-progress) workout always makes it a training day;
-// otherwise a choice made on Today wins, otherwise the planned lift days decide.
+// When you lift on a day, from the lift plan: a change made for that date wins (null = rest that day), otherwise the
+// usual week. Returns 'HH:MM' or null.
+export function plannedLift(key = dayKey()) {
+  const L = S.lift || {};
+  if (L.dates && Object.prototype.hasOwnProperty.call(L.dates, key)) return L.dates[key] || null;
+  return (L.week || {})[parseDay(key).getDay()] || null;
+}
+
+// Training day or rest day? A finished (or in-progress) workout always makes it a training day; otherwise a choice
+// saved on a day by an older version wins, otherwise the lift plan decides.
 export function dayType(key = dayKey()) {
   if (S.workouts.some((w) => w.date === key)) return 'train';
   const d = S.days[key];
   if (d && (d.dayType === 'train' || d.dayType === 'rest')) return d.dayType;
-  return (S.settings.liftDays || []).includes(parseDay(key).getDay()) ? 'train' : 'rest';
+  return plannedLift(key) ? 'train' : 'rest';
 }
 
 // Calorie/macro targets for a day. The weekly total is the same as eating the average every day;

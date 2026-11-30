@@ -1,12 +1,12 @@
 // Reminder scheduling around school / work, calendar export, and phone push via ntfy.
 // Two layers: busy blocks repeat every week (school Mon-Fri 8:35-3:25, work shifts...), and
 // dated exceptions change a specific day (no school, early dismissal, out of town).
-import { S, save, peekDay } from './store.js';
+import { S, save, peekDay, plannedLift, nextTemplate } from './store.js';
 import { toMin, fromMin, fmtTime, dayKey, addDays, parseDay, pad2, uid, isAndroid } from './util.js';
 import { sleepNudge, sleepReady, DEBT_REMS } from './sleep.js';
 
 const BYDAY = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
-const KIND_TAG = { weigh: 'alarm_clock', meal: 'fork_and_knife', check: 'palm_tree', gym: 'muscle', read: 'books', sleep: 'zzz', focus: 'hourglass_flowing_sand', custom: 'bell' };
+const KIND_TAG = { weigh: 'alarm_clock', meal: 'fork_and_knife', check: 'palm_tree', gym: 'muscle', lift: 'muscle', read: 'books', sleep: 'zzz', focus: 'hourglass_flowing_sand', custom: 'bell' };
 
 // The clock time a reminder is set for. Sleep reminders follow your bedtime or wake-up time (rel + off minutes).
 export function remTime(r) {
@@ -122,16 +122,46 @@ function mergePlan(items) {
   }
   return merged;
 }
-function planWith(placer) {
+// Lift notifications come from the lift plan (Gym > Lift plan), not a fixed time: pre-lift fuel a while before and
+// "time to lift" at the start. The Lift day reminder's switch turns them on and off. A lift planned for a specific
+// date ('lift' kind) still notifies while you're away; the usual weekly ones ('gym' kind) pause then.
+export function liftRems(t, dow, explicit = false) {
+  const gym = S.reminders.find((r) => r.id === 'gym');
+  if (!t || (gym && !gym.on)) return [];
+  const kind = explicit ? 'lift' : 'gym';
+  const next = nextTemplate();
+  const pre = Number((S.lift || {}).pre) || 0;
+  const out = [{ id: 'lift', kind, label: 'Time to lift', msg: `${next ? next.name : 'Your workout'} at ${fmtTime(t)}. Open Macros to start it - the coach has your weights ready.`, time: t, days: [dow], on: true, prefer: 'after' }];
+  if (pre) out.unshift({ id: 'prelift', kind, label: 'Pre-lift fuel', msg: `Lifting at ${fmtTime(t)}. Eat now: carbs + some protein (bagel + PB, or a banana + a shake) and drink water.`, time: fromMin(Math.max(0, toMin(t) - pre)), days: [dow], on: true, prefer: 'after' });
+  return out;
+}
+
+function planWith(placer, lift = []) {
   const items = [];
+  const add = (r, p) => items.push({ ids: [r.id], kinds: [r.kind], labels: [r.label], msgs: [r.msg], time: p.time, moved: p.moved });
   for (const r of S.reminders) {
+    if (r.id === 'gym') continue;  // its notifications come from the lift plan (below)
     const p = placer(r);
-    if (p) items.push({ ids: [r.id], kinds: [r.kind], labels: [r.label], msgs: [r.msg], time: p.time, moved: p.moved });
+    if (p) add(r, p);
   }
+  const placed = lift.map((r) => [r, placer(r)]).filter(([, p]) => p);
+  const at = placed.find(([r]) => r.id === 'lift');
+  for (const [r, p] of placed) {
+    // pre-lift fuel pushed out of class to right before the lift isn't worth its own ping (after-school fuel covers it)
+    if (r.id === 'prelift' && at && toMin(p.time) > toMin(at[1].time) - 20) continue;
+    add(r, p);
+  }
+  // pre-lift fuel says it better than the generic after-school fuel when they'd go out together
+  const pre = items.find((i) => i.ids[0] === 'prelift');
+  const fuel = items.findIndex((i) => i.ids[0] === 'fuel');
+  if (pre && fuel >= 0 && Math.abs(toMin(items[fuel].time) - toMin(pre.time)) <= 15) items.splice(fuel, 1);
   return mergePlan(items);
 }
-export function dayPlan(dow) { return planWith((r) => placeReminder(r, dow)); }
-export function planFor(key) { return planWith((r) => placeOn(r, key)); }
+export function dayPlan(dow) { return planWith((r) => placeReminder(r, dow), liftRems(((S.lift || {}).week || {})[dow], dow)); }
+export function planFor(key) {
+  const explicit = !!(S.lift && S.lift.dates && Object.prototype.hasOwnProperty.call(S.lift.dates, key));
+  return planWith((r) => placeOn(r, key), liftRems(plannedLift(key), parseDay(key).getDay(), explicit));
+}
 
 // ---------- Importing a schedule file ----------
 // { type: 'macros-schedule', busy?: [...blocks], dates?: [...ranges], reminders?: [...changes], wake?, sleep? }
@@ -238,7 +268,8 @@ export function buildICS() {
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Macros//Reminders//EN', 'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH', 'X-WR-CALNAME:Macros Reminders',
   ];
-  for (const r of S.reminders) {
+  const weekLifts = [0, 1, 2, 3, 4, 5, 6].flatMap((dow) => liftRems(((S.lift || {}).week || {})[dow], dow));
+  for (const r of [...S.reminders.filter((x) => x.id !== 'gym'), ...weekLifts]) {
     if (!r.on) continue;
     // group weekdays that share the same final time
     const byTime = {};
@@ -324,6 +355,8 @@ export async function syncPush({ force = false } = {}) {
       let msg = it.msgs.join('\n');
       // Wind down / Bedtime carry the sleep debt. A queued push can't be changed later, so these go out for the
       // coming night only, once this morning's sleep is logged (or from mid-afternoon); a later sync does the next.
+      // lift pushes follow a plan you may still change, so they're queued for the next day only as well
+      if (it.ids.some((id) => id === 'lift' || id === 'prelift') && ts - now > 20 * 3600 * 1000) continue;
       if (it.ids.some((id) => DEBT_REMS.has(id))) {
         if (ts - now > 20 * 3600 * 1000 || !sleepReady()) continue;
         const nudges = it.ids.map((id) => sleepNudge(id, dayKey(day)));

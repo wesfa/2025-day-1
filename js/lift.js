@@ -1,0 +1,132 @@
+// Lift plan: when you lift on each day of a usual week, plus changes for specific dates ("lift Saturday at 10",
+// "skip Wednesday"). It decides lift day vs rest day (training-day calories and carbs follow) and drives the lift
+// notifications (pre-lift fuel, then time to lift - see liftRems in reminders.js).
+import { S, save, plannedLift, targets } from './store.js';
+import { dayKey, addDays, parseDay, prettyDay, fmtTime, DOW, esc, buzz, HAPTIC } from './util.js';
+import { win, group, btn, field, select, on, openModal, closeModal, drawModals, rerender, toast } from './ui.js';
+import { syncPush } from './reminders.js';
+
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const L = () => S.lift;
+export const usualLift = (dow) => (L().week || {})[dow] || null;
+const anyTime = () => Object.values(L().week || {}).find(Boolean) || '15:45';
+const isChanged = (key) => Object.prototype.hasOwnProperty.call(L().dates, key);
+const dayLabel = (key) => (key === dayKey() ? 'Today' : key === addDays(dayKey(), 1) ? 'Tomorrow' : prettyDay(key));
+
+function changed() {
+  // old one-off changes aren't needed any more; Control Panel's lift days follow the usual week
+  const cut = addDays(dayKey(), -2);
+  for (const k of Object.keys(L().dates)) if (k < cut) delete L().dates[k];
+  S.settings.liftDays = Object.keys(L().week).map(Number).sort();
+  const gym = S.reminders.find((r) => r.id === 'gym');
+  if (gym && S.settings.liftDays.length) gym.days = [...S.settings.liftDays];
+  save(true);
+  if (S.notify.method === 'ntfy') { S.notify.lastSync = 0; syncPush({ force: true }).catch(() => {}); }
+}
+
+// Lift (t = 'HH:MM') or rest (t = null) on one date. Matching the usual week just drops the change.
+export function setLiftDay(key, t) {
+  t = t || null;
+  if (t === usualLift(parseDay(key).getDay())) delete L().dates[key]; else L().dates[key] = t;
+  const d = S.days[key];
+  if (d && d.dayType) delete d.dayType;  // the plan decides now (older versions saved a choice on the day)
+  changed();
+}
+// Today's Lift / Rest switch: lifting today uses the usual time for this weekday (or your usual lift time)
+export function liftToday(lift) {
+  const k = dayKey();
+  setLiftDay(k, lift ? usualLift(parseDay(k).getDay()) || anyTime() : null);
+}
+function setWeek(dow, t) {
+  if (t) L().week[dow] = t; else delete L().week[dow];
+  changed();
+}
+
+// The next 7 days at a glance (Gym screen)
+export function liftPlanGroup() {
+  const k0 = dayKey();
+  const days = [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(k0, i));
+  const chips = days.map((k) => {
+    const t = plannedLift(k);
+    return `<button class="lp-chip ${t ? 'on' : ''} ${isChanged(k) ? 'chg' : ''}" data-act="lp-day" data-k="${k}">
+      <span>${k === k0 ? 'Today' : DOW[parseDay(k).getDay()]}</span><b>${t ? fmtTime(t).replace(/:00 /, ' ').replace(' ', '') : 'rest'}</b></button>`;
+  }).join('');
+  return group('Lift plan', `<div class="lp-strip">${chips}</div>
+    <p class="muted small">Tap a day to change it. Lift days get the training-day calories; you get a pre-lift fuel reminder and a "time to lift" push.</p>
+    <div class="btn-row">${btn('Plan my lifts', 'lp-open', { ico: 'calendar', cls: 'grow' })}</div>`);
+}
+
+// One line for Today
+export function liftLine(key = dayKey()) {
+  const t = plannedLift(key);
+  return t ? `Lift at ${fmtTime(t)}` : '';
+}
+
+export function openLiftPlan() {
+  openModal(() => {
+    const k0 = dayKey();
+    const rows = Array.from({ length: 14 }, (_, i) => addDays(k0, i)).map((k) => {
+      const t = plannedLift(k);
+      const usual = usualLift(parseDay(k).getDay());
+      return `<button class="row lp-row" data-act="lp-day" data-k="${k}">
+        <span class="row-main"><span class="row-name">${esc(dayLabel(k))}</span>
+        <span class="row-sub">${isChanged(k) ? `changed${usual ? ` (usually ${fmtTime(usual)})` : ' (usually rest)'}` : 'usual'}</span></span>
+        <span class="tag ${t ? 'dt-train' : 'dt-rest'}">${t ? `Lift ${fmtTime(t)}` : 'Rest'}</span>
+      </button>`;
+    }).join('');
+    const week = [1, 2, 3, 4, 5, 6, 0].map((dow) => {
+      const t = usualLift(dow);
+      return `<div class="lp-week-row">
+        <label class="check"><input type="checkbox" data-change="lp-week-on" data-dow="${dow}" ${t ? 'checked' : ''}><span>${DAY_NAMES[dow]}</span></label>
+        <input class="inp lp-time" type="time" value="${t || ''}" data-change="lp-week-time" data-dow="${dow}" ${t ? '' : 'disabled'} aria-label="${DAY_NAMES[dow]} lift time">
+      </div>`;
+    }).join('');
+    const pre = Number(L().pre) || 0;
+    return win('Lift Plan', `
+      ${group('Next two weeks', `<div class="list">${rows}</div>`)}
+      ${group('Usual week', `${week}<p class="muted small">Days you normally lift and when. Changes for one date (a Saturday lift, a skipped day) go above.</p>`)}
+      ${group('Notifications', `${field('Pre-lift fuel', select('lpPre', [[0, 'Off'], [45, '45 min before'], [60, '1 hour before'], [75, '75 min before'], [90, '1.5 hours before'], [120, '2 hours before']], pre, { data: 'data-change="lp-pre"' }))}
+        <p class="muted small">Then "Time to lift" when you start. If the fuel reminder lands in class it waits for the bell (and is skipped if that's right before you lift). Lift notifications are turned on and off with the Lift day reminder.</p>`)}
+      <div class="btn-row">${btn('Done', 'modal-close', { cls: 'primary grow' })}</div>
+    `, { cls: 'full-win', close: 'modal-close', ico: 'dumbbell' });
+  }, { full: true });
+}
+
+function openLiftDay(key) {
+  const dow = parseDay(key).getDay();
+  const t = plannedLift(key);
+  openModal(() => win(esc(prettyDay(key)), `
+    <form id="lp-f" onsubmit="return false">
+      ${field('This day', select('mode', [['lift', 'Lift'], ['rest', 'Rest day']], t ? 'lift' : 'rest'))}
+      ${field('Start time', `<input class="inp" type="time" name="time" value="${t || usualLift(dow) || anyTime()}">`)}
+      <label class="check"><input type="checkbox" name="every"><span>Every ${DAY_NAMES[dow]} (change my usual week)</span></label>
+      <div class="btn-row">${btn('Save', 'lp-save', { cls: 'primary grow', type: 'submit', data: `data-k="${key}"` })}${isChanged(key) ? btn('Back to usual', 'lp-usual', { data: `data-k="${key}"` }) : ''}${btn('Cancel', 'modal-close')}</div>
+    </form>`, { cls: 'dialog', close: 'modal-close', ico: 'dumbbell' }));
+}
+
+on({
+  'lp-open': () => openLiftPlan(),
+  'lp-day': (el) => openLiftDay(el.dataset.k),
+  'lp-save': (el) => {
+    const f = document.getElementById('lp-f');
+    const k = el.dataset.k;
+    const lift = f.elements.mode.value === 'lift';
+    const t = lift ? f.elements.time.value || anyTime() : null;
+    if (f.elements.every.checked) {
+      delete L().dates[k];
+      setWeek(parseDay(k).getDay(), t);
+    } else setLiftDay(k, t);
+    buzz(HAPTIC.success); closeModal();
+    const tg = targets(k);
+    toast(`${dayLabel(k)}: ${lift ? `lift at ${fmtTime(t)}` : 'rest day'} · ${tg.cal} kcal`, lift ? 'dumbbell' : 'check');
+    rerender(); drawModals();
+  },
+  'lp-usual': (el) => { delete L().dates[el.dataset.k]; changed(); closeModal(); rerender(); drawModals(); },
+  'lp-week-on': (el) => {
+    const dow = Number(el.dataset.dow);
+    setWeek(dow, el.checked ? usualLift(dow) || anyTime() : null);
+    rerender(); drawModals();
+  },
+  'lp-week-time': (el) => { if (el.value) { setWeek(Number(el.dataset.dow), el.value); rerender(); drawModals(); } },
+  'lp-pre': (el) => { L().pre = Number(el.value) || 0; changed(); },
+});

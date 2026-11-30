@@ -9,6 +9,7 @@ import { MUSCLES, EQUIPMENT, EX_META } from './exlib.js';
 import { exerciseRanks, isRanked } from './strength.js';
 import { badge, openRankDetail } from './ranks.js';
 import { coach, RPE_LEFT, rangeText, fmtSet } from './coach.js';
+import { liftPlanGroup } from './lift.js';
 
 // After a set is checked off, a one-tap "how hard was that?" row opens under it
 let rpeAsk = null;   // { i, j }
@@ -61,6 +62,7 @@ export function renderGym() {
 
   return win('Gym - D-Line Program', `
     ${top}
+    ${liftPlanGroup()}
     ${group('My program (DE / DT)', prog + `<div class="btn-row">${btn('+ New day', 'new-tpl')}${btn('Empty workout', 'start-empty', { disabled: !!act })}</div>`)}
     ${group('Tools', `<div class="btn-grid">
       ${btn('Exercises', 'ex-library', { ico: 'book' })}
