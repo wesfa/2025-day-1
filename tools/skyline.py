@@ -23,8 +23,8 @@ def mix(a, b, t):
 # Per time of day: darkest silhouette colour, horizon colour (haze), lights, glass (day only), neon on/off
 BASE = {
     'dawn': dict(dark='#170f1c', hz='#e48a5a', lit='#d0784a', lit2='#f0a060', hot='#ffd7a0', glass=None, neon=('#f0a034', '#ffd27a'), beacon='#ffb070'),
-    'day': dict(dark='#2a3748', hz='#bcd7ee', lit='#a9c0d6', lit2='#dbe8f3', hot='#ffffff', glass=0.14, neon=('#6d675c', '#8b8270'), beacon=None),
-    'golden': dict(dark='#2a1f28', hz='#f5c060', lit='#e0a070', lit2='#ffc890', hot='#fff0c0', glass=0.1, neon=('#9a7a58', '#b89468'), beacon=None),
+    'day': dict(dark='#2a3748', hz='#bcd7ee', lit='#a9c0d6', lit2='#dbe8f3', hot='#ffffff', glass=None, neon=('#6d675c', '#8b8270'), beacon=None),
+    'golden': dict(dark='#2a1f28', hz='#f5c060', lit='#e0a070', lit2='#ffc890', hot='#fff0c0', glass=None, neon=('#9a7a58', '#b89468'), beacon=None),
     'dusk': dict(dark='#120a06', hz='#985420', lit='#c8742a', lit2='#f09a3a', hot='#ffd48a', glass=None, neon=('#f0a034', '#ffd27a'), beacon='#ffcf7a'),
     'night': dict(dark='#07080d', hz='#332f48', lit='#e0943a', lit2='#ffb54a', hot='#ffe2a0', glass=None, neon=('#ffb040', '#ffe6a0'), beacon='#ff9a50'),
 }
@@ -36,7 +36,7 @@ PYR = {
     'dusk': ('#3d2718', '#332011', '#4d321e', '#d07a2e'),
     'night': ('#13172b', '#0f1222', '#1c2138', '#c8842e'),
 }
-WIN_LIT = {'dawn': 0.8, 'day': 0.22, 'golden': 0.42, 'dusk': 1.0, 'night': 1.6}
+WIN_LIT = {'dawn': 0.8, 'day': 0.22, 'golden': 0.42, 'dusk': 0.95, 'night': 1.4}
 # distance -> how far toward the haze colour (0 = black silhouette), light dimming, base share of lit windows
 DEPTH = {'side': (0.0, 0.0, 0.4), 'near': (0.04, 0.0, 0.4), 'mid': (0.24, 0.16, 0.36), 'far': (0.42, 0.34, 0.3), 'tower': (0.58, 0.5, 0.18)}
 
@@ -60,6 +60,11 @@ class Roles:
             if keep_lights and isinstance(self.g[y][x], tuple):
                 return
             self.g[y][x] = role
+
+    def put_empty(self, x, y, role):
+        """Draw only on open sky (for chains and things hanging in front of nothing)."""
+        if self.get(x, y) is None:
+            self.put(x, y, role)
 
     def get(self, x, y):
         if self.wrap:
@@ -96,7 +101,7 @@ def lights(R, rnd, x0, y0, w, h, style=None, occ=None):
     """Fill a facade with lights. Each light keeps a fixed score; darker times of day light more of them."""
     if w < 3 or h < 3:
         return
-    style = style or rnd.choice(['grid', 'strips', 'strips', 'clusters', 'columns'])
+    style = style or rnd.choice(['dashes', 'dashes', 'strips', 'clusters', 'columns'])
     occ = rnd.random() if occ is None else occ  # how "busy" this building is
     if style == 'grid':
         sx, sy = rnd.choice([2, 3]), rnd.choice([3, 4])
@@ -112,6 +117,16 @@ def lights(R, rnd, x0, y0, w, h, style=None, occ=None):
             b = x0 + w - 1 - rnd.randint(0, max(0, w // 4))
             for x in range(a, b):
                 R.put(x, y, ('l', score + (0.25 if hsh(x, y, 4) > 0.86 else 0)))
+    elif style == 'dashes':  # sparse short dashes on some floors (most of the facade stays dark)
+        for y in range(y0 + 1, y0 + h - 1, rnd.choice([3, 4, 5])):
+            if rnd.random() < 0.45:
+                continue
+            for _ in range(rnd.randint(1, 3)):
+                L = rnd.randint(1, 4)
+                xs = rnd.randint(x0, max(x0, x0 + w - L - 1))
+                score = rnd.random() * 0.8 + (1 - occ) * 0.4
+                for xx in range(xs, xs + L):
+                    R.put(xx, y, ('l', score))
     elif style == 'columns':  # vertical light bands
         for x in range(x0 + 2, x0 + w - 1, rnd.choice([3, 4, 5])):
             score = rnd.random() * 0.8 + (1 - occ) * 0.4
@@ -156,7 +171,7 @@ def block(R, rnd, x, w, h, H):
         sx = x + rnd.randint(1, w - sw - 1)
         sh = rnd.randint(5, 16)
         R.rect(sx, top - sh, sw, sh, 'b'); R.rect(sx, top - sh, sw, 1, 'e'); R.rect(sx, top - sh, 1, sh, 'e')
-        lights(R, rnd, sx + 1, top - sh + 2, sw - 2, sh - 2, style='grid')
+        lights(R, rnd, sx + 1, top - sh + 2, sw - 2, sh - 2, style='dashes')
         if rnd.random() < 0.6:
             antenna(R, rnd, sx + sw // 2, top - sh, H)
     elif crown < 0.55 and w > 8:  # stepped crown
@@ -350,6 +365,124 @@ def wedge(R, rnd, x, w, H):
         antenna(R, rnd, x + (w - 3 if flip else 1) + i, top, H)
 
 
+def hang(R, rnd, x, y, L):
+    """A chain hanging straight down from an edge, a small lamp at the end."""
+    for i in range(L):
+        if i % 3 != 2:
+            R.put_empty(x, y + i, 'd')
+    R.put_empty(x, y + L, ('l', rnd.random() * 0.6))
+
+
+def stack(R, rnd, x, w, H):
+    """A megastructure: a narrow core carrying wide decks at intervals, boxy modules sitting on them, chains
+    hanging off the deck edges and lights strung under each deck."""
+    core_w = rnd.randint(4, 8)
+    h = rnd.randint(int(H * 0.55), int(H * 0.9))
+    cx = x + w // 2
+    top = H - h
+    x0 = cx - core_w // 2
+    R.rect(x0, top, core_w, h, 'b'); R.rect(x0, top, 1, h, 'e')
+    if rnd.random() < 0.6:  # a light strip up the core
+        score = rnd.random() * 0.7
+        for y in range(top + 3, H - 2):
+            if hsh(cx, y, 9) > 0.25:
+                R.put(cx, y, ('l', score))
+    y = top + rnd.randint(4, 10)
+    while y < H - 14:
+        dw, dh = rnd.randint(core_w + 6, core_w + 22), rnd.randint(2, 5)
+        dx0 = cx - dw // 2 + rnd.randint(-4, 4)
+        R.rect(dx0, y, dw, dh, 'b'); R.rect(dx0, y, dw, 1, 'e'); R.rect(dx0, y + dh - 1, dw, 1, 's')
+        score = rnd.random() * 0.7
+        for xx in range(dx0 + 1, dx0 + dw - 1, 2):  # lights under the deck
+            R.put(xx, y + dh, ('w', score + (0.3 if hsh(xx, y, 2) > 0.7 else 0)))
+        if rnd.random() < 0.5:  # a box module on the deck
+            mw, mh = rnd.randint(4, 9), rnd.randint(3, 7)
+            mx = dx0 + rnd.randint(0, max(0, dw - mw))
+            R.rect(mx, y - mh, mw, mh, 'b'); R.rect(mx, y - mh, mw, 1, 'e')
+            lights(R, rnd, mx, y - mh + 1, mw, mh, style='dashes')
+        if rnd.random() < 0.4:
+            hang(R, rnd, dx0 + (0 if rnd.random() < 0.5 else dw - 1), y + dh, rnd.randint(5, 14))
+        y += dh + rnd.randint(8, 18)
+    for _ in range(rnd.randint(1, 2)):
+        antenna(R, rnd, x0 + rnd.randint(0, core_w - 1), top, H)
+
+
+def hab(R, rnd, x, w, H):
+    """A slab with boxes bolted onto its sides at odd heights, a pipe down the face, roof clutter."""
+    h = rnd.randint(int(H * 0.35), int(H * 0.8))
+    top = H - h
+    R.rect(x, top, w, h, 'b'); R.rect(x, top, w, 1, 'e'); R.rect(x, top, 1, h, 'e')
+    lights(R, rnd, x + 1, top + 2, w - 2, h - 3, style=rnd.choice(['dashes', 'dashes', 'clusters', 'strips']))
+    for _ in range(rnd.randint(2, 5)):
+        mw, mh = rnd.randint(3, 8), rnd.randint(3, 9)
+        my = rnd.randint(top + 2, max(top + 2, H - mh - 4))
+        mx = x - mw + 1 if rnd.random() < 0.5 else x + w - 1
+        R.rect(mx, my, mw, mh, 'b'); R.rect(mx, my, mw, 1, 'e'); R.rect(mx, my + mh - 1, mw, 1, 's')
+        if rnd.random() < 0.6:
+            R.put(mx + mw // 2, my + mh // 2, ('w', rnd.random()))
+    if rnd.random() < 0.6:
+        pxx = x + rnd.randint(1, max(1, w - 2))
+        for y in range(top + 1, H):
+            R.put(pxx, y, 'd', keep_lights=True)
+    if rnd.random() < 0.4:
+        rw = rnd.randint(3, max(3, w // 2))
+        R.rect(x + rnd.randint(0, max(0, w - rw)), top - 3, rw, 3, 'b')
+    if rnd.random() < 0.6:
+        antenna(R, rnd, x + rnd.randint(1, max(1, w - 2)), top, H)
+
+
+def mono(R, rnd, x, w, H):
+    """A tall thin shaft with a wide hammerhead top and a glowing strip underneath it."""
+    sw = rnd.randint(3, 6)
+    h = rnd.randint(int(H * 0.6), H - 10)
+    cx = x + w // 2
+    top = H - h
+    R.rect(cx - sw // 2, top, sw, h, 'b'); R.rect(cx - sw // 2, top, 1, h, 'e')
+    hw, hh = rnd.randint(sw + 8, sw + 18), rnd.randint(4, 9)
+    hx = cx - hw // 2
+    for i in range(hh):
+        inset = 1 if i in (0, hh - 1) else 0
+        R.rect(hx + inset, top + i, hw - 2 * inset, 1, 'b')
+    R.rect(hx + 1, top, hw - 2, 1, 'e')
+    score = rnd.random() * 0.6
+    for xx in range(hx + 2, hx + hw - 2):
+        R.put(xx, top + hh, ('l', score))
+    lights(R, rnd, hx + 1, top + 2, hw - 2, hh - 2, style='strips')
+    score = rnd.random() * 0.8
+    for y in range(top + hh + 3, H - 3, 2):
+        R.put(cx, y, ('l', score))
+    antenna(R, rnd, cx, top, H)
+
+
+def chains(R, rnd, gap=(26, 90), sag=(5, 14), lamp=5, skip=0.25):
+    """Chains slung between the tallest tops, beaded with lamps: dark dashes by day, strings of lights at night."""
+    tops = [next((y for y in range(R.H) if R.get(x, y) is not None), R.H) for x in range(R.W)]
+    peaks = []
+    for x in sorted(range(R.W), key=lambda x: tops[x]):
+        if tops[x] > R.H * 0.62:
+            break
+        if all(min(abs(x - p), R.W - abs(x - p)) >= gap[0] for p in peaks):
+            peaks.append(x)
+    peaks.sort()
+    for i, a in enumerate(peaks):
+        b = peaks[(i + 1) % len(peaks)]
+        if b <= a:
+            b += R.W
+        if b - a > gap[1] or rnd.random() < skip:
+            continue
+        ya, yb = tops[a % R.W] + rnd.randint(2, 6), tops[b % R.W] + rnd.randint(2, 6)
+        s, n = rnd.randint(*sag), b - a
+        for j in range(1, n):
+            t = j / n
+            y = int(round(ya + (yb - ya) * t + s * 4 * t * (1 - t)))
+            if j % 3 == 2:
+                continue  # links: two pixels on, one off
+            if j % (lamp * 3) == 0:
+                R.put(a + j, y, ('l', rnd.random() * 0.7))
+            else:
+                R.put(a + j, y, 'd', keep_lights=True)
+
+
 def spire(R, rnd, x, H, h):
     top = H - h
     R.rect(x, top, 2, h, 'b'); R.rect(x, top, 1, h, 'e')
@@ -440,9 +573,9 @@ def layer(W, H, seed, kind):
     rnd = random.Random(seed)
     R = Roles(W, H)
     cfg = {
-        'far': dict(hmin=int(H * 0.4), hmax=int(H * 0.92), wmin=6, wmax=15, types=['block'] * 6 + ['spire'] * 3 + ['stem'] * 2 + ['cant'], gap=(-4, 0)),
-        'mid': dict(hmin=int(H * 0.35), hmax=int(H * 0.88), wmin=8, wmax=20, types=['block'] * 4 + ['stem'] * 2 + ['pod'] * 2 + ['wedge'] * 2 + ['stilts'] * 2 + ['cant'] * 2 + ['works'] * 2 + ['crane'], gap=(-6, 0)),
-        'near': dict(hmin=int(H * 0.3), hmax=int(H * 0.82), wmin=12, wmax=30, types=['block'] * 3 + ['stilts'] * 3 + ['works'] * 2 + ['cant'] * 2 + ['pod'] * 3 + ['wedge'] + ['crane'], gap=(-7, 1)),
+        'far': dict(hmin=int(H * 0.4), hmax=int(H * 0.92), wmin=6, wmax=15, types=['block'] + ['mono'] * 2 + ['spire'] * 3 + ['stem'] * 2 + ['stack'] * 3 + ['wedge'] + ['cant'], gap=(-4, 0)),
+        'mid': dict(hmin=int(H * 0.35), hmax=int(H * 0.88), wmin=8, wmax=20, types=['hab'] * 3 + ['stack'] * 3 + ['mono'] + ['stem'] + ['pod'] * 2 + ['wedge'] * 3 + ['cant'] * 2 + ['stilts'] + ['block'] + ['works'] + ['crane'], gap=(-6, 0)),
+        'near': dict(hmin=int(H * 0.3), hmax=int(H * 0.82), wmin=12, wmax=30, types=['hab'] * 3 + ['stack'] * 3 + ['pod'] * 2 + ['cant'] * 2 + ['stilts'] * 2 + ['mono'] * 2 + ['wedge'] + ['works'] + ['crane'] + ['block'], gap=(-7, 1)),
     }[kind]
     x = 0
     tall_next = 0
@@ -455,6 +588,12 @@ def layer(W, H, seed, kind):
             h = min(H - 14, h + rnd.randint(14, 30)); tall_next = 0
         if t == 'block':
             block(R, rnd, x, w, h, H)
+        elif t == 'stack':
+            stack(R, rnd, x, w, H)
+        elif t == 'hab':
+            hab(R, rnd, x, w, H)
+        elif t == 'mono':
+            mono(R, rnd, x, w, H)
         elif t == 'stem':
             stem_platform(R, rnd, x, w, H)
         elif t == 'stilts':
@@ -474,15 +613,16 @@ def layer(W, H, seed, kind):
             spire(R, rnd, x + w // 2, H, rnd.randint(int(H * 0.55), H - 12))
             w = max(5, w // 2)
         x += w + rnd.randint(*cfg['gap'])
-    # long horizontal lines that tie the city together
+    # long horizontal lines that tie the city together, and chains slung between the tall tops
     if kind == 'far':
         rail(R, rnd, int(H * 0.55), every=9, posts=0)
+        chains(R, rnd, gap=(20, 70), sag=(4, 9), skip=0.4)
     elif kind == 'mid':
         deck(R, rnd, int(H * 0.58))
-        cable(R, rnd, int(H * 0.36), span=56, sag=7)
+        chains(R, rnd, gap=(24, 84), sag=(6, 13))
     else:
         rail(R, rnd, int(H * 0.7), every=6, posts=29)
-        cable(R, rnd, int(H * 0.45), span=44, sag=5)
+        chains(R, rnd, gap=(30, 96), sag=(7, 16), skip=0.15)
     # neon signs on the bigger faces
     nsigns = {'far': 1, 'mid': 3, 'near': 4}[kind]
     for _ in range(nsigns * 3):
@@ -639,41 +779,82 @@ def is_lit(r, phase, depth):
 
 
 def reflections(R, phase, seed, water_top, ref_cols, H=128):
-    """Mirror the near layer into the water: dark broken silhouettes, then smeared lights."""
+    """Washed reflections: every light in the near city stretched into a soft vertical streak (longer and brighter
+    for brighter lights), a faint dark mirror of the skyline that fades with depth, a glow band right under the
+    shore, all broken by horizontal ripple lines. The seed shifts the ripples and jitters the streaks, so the
+    four frames (seeds 1-4) shimmer. Soft values are dithered back to pixels so it still reads as pixel art."""
+    import numpy as np
     rnd = random.Random(seed)
     W = R.W
-    img = Image.new('RGBA', (W, H), (0, 0, 0, 0))
-    px = img.load()
-    dark = HEX(mix(water_top, BASE[phase]['dark'], 0.55)) + (255,)
-    cols = [HEX(c) + (255,) for c in ref_cols]
+    bayer = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) / 16.0
+    dith = bayer[np.arange(H)[:, None] % 4, np.arange(W)[None, :] % 4]
+    # 1) faint mirror of the skyline
+    shade = np.zeros((H, W))
     for x in range(W):
         top = next((y for y in range(R.H) if R.get(x, y) is not None), None)
         if top is None:
             continue
         h = int((R.H - top) * 0.42)
         for y in range(min(H, h)):
-            if y % 4 == 3 and rnd.random() < 0.7:
-                continue  # ripples break the reflection
-            px[(x + (1 if (y // 4) % 2 else 0)) % W, y] = dark
+            shade[y, x] = (0.8 if phase in ('day', 'golden') else 0.62) * (1 - y / max(1, h)) ** 1.2
+    # 2) light streaks
+    L = np.zeros((H, W))
     for y0 in range(R.H):
         for x in range(W):
             r = R.get(x, y0)
             if r is None or not is_lit(r, phase, 'near'):
                 continue
-            d = R.H - 1 - y0
-            y = int(d * 0.42) + rnd.randint(0, 1)
-            if y >= H or rnd.random() < 0.35:
+            ys = int((R.H - 1 - y0) * 0.42)
+            if ys >= H:
                 continue
-            fade = y / (R.H * 0.42 + 1)
-            lvl = 3 if fade < 0.15 and rnd.random() < 0.4 else 2 if fade < 0.4 else 1 if fade < 0.75 else 0
-            L = rnd.randint(1, 3)
-            jx = rnd.randint(-1, 1)
-            for i in range(L):
-                px[(x + jx + i) % W, y] = cols[lvl]
+            q = hsh(x, y0, 3)
+            w0 = 1.5 if q > 0.97 else 1.1 if q > 0.66 else 0.8
+            n = int(3 + 11 * rnd.random() * w0)
+            xx = (x + rnd.choice((-1, 0, 0, 1))) % W
+            for i in range(n):  # each streak on its own (max, not sum): a column of lights doesn't pile up
+                if ys + i < H:
+                    L[ys + i, xx] = max(L[ys + i, xx], 0.78 * w0 * (1 - i / n) ** 1.2)
+    # 3) soften: a little sideways, more downward (the washed look)
+    L = 0.15 * np.roll(L, 1, 1) + 0.7 * L + 0.15 * np.roll(L, -1, 1)
+    for _ in range(2):
+        L = 0.25 * np.vstack([L[:1], L[:-1]]) + 0.5 * L + 0.25 * np.vstack([L[1:], L[-1:]])
+    # 4) glow band under the shore
+    glow = np.zeros((H, W))
+    for y in range(7):
+        glow[y, :] = 0.38 * (1 - y / 7)
+    # 5) ripple lines: most rows in every fourth (shifted per frame) break up, in short runs
+    rip = np.ones((H, W))
+    for y in range(H):
+        if (y + seed) % 4 == 0:
+            for x in range(W):
+                if hsh(x // 5, y, seed) > 0.3:
+                    rip[y, x] = 0.2
+    L *= rip
+    shade *= np.where(rip < 1, 0.4, 1.0)
+    glow *= rip
+    img = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    px = img.load()
+    dark = HEX(mix(water_top, BASE[phase]['dark'], 0.55))
+    cols = [HEX(c) for c in ref_cols]
+    for y in range(H):
+        for x in range(W):
+            v = L[y, x] + dith[y, x] * 0.12
+            if v > 1.0:
+                px[x, y] = cols[3] + (255,)
+            elif v > 0.64:
+                px[x, y] = cols[2] + (255,)
+            elif v > 0.36:
+                px[x, y] = cols[1] + (255,)
+            elif v > 0.17:
+                px[x, y] = cols[0] + (210,)
+            elif glow[y, x] > dith[y, x] * 0.9 + 0.05:
+                px[x, y] = cols[0] + (130,)
+            elif shade[y, x] > dith[y, x]:
+                px[x, y] = dark + (255,)
     if phase in ('day', 'golden'):  # sun glitter
         for _ in range(70 if phase == 'day' else 110):
             x, y = rnd.randrange(W), rnd.randint(2, 100)
             c = cols[3] if rnd.random() < 0.3 else cols[2] if rnd.random() < 0.6 else cols[1]
             for i in range(rnd.randint(1, 4)):
-                px[(x + i) % W, y] = c
+                px[(x + i) % W, y] = c + (255,)
     return img

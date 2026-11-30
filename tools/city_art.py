@@ -81,6 +81,8 @@ DOCK = {
     'night': ('#05060a', '#1c2030', '#0b0d14', '#ffe0a0', '#8a5a24'),
 }
 
+STAR = [HEX('#8f93ab') + (255,), HEX('#a9adc2') + (255,), HEX('#c9b89c') + (255,), HEX('#d6d9e6') + (230,)]
+
 # 3x5 invented glyphs for the signs (not any real alphabet)
 GLYPHS = [
     ['###', '#..', '##.', '#..', '###'], ['#.#', '#.#', '###', '..#', '..#'], ['###', '..#', '.#.', '#..', '###'],
@@ -404,26 +406,30 @@ def dock_tile(phase, W=400, H=40):
     return R.paint(lambda r, x, y: {'b': body, 'e': edge, 's': seam, 'l': lamp, 'h': halo, 'L': lamp if halo else None}[r])
 
 
-def ring_moon(k):
-    """The moon drawn as a thin ring of light; k = how much of the ring shows (follows the moon phase)."""
-    R = 9
-    S = 2 * R + 5
+def ring_moon(k, day=False):
+    """The moon as a thin ring of light. k = how much of the ring is lit (follows the phase; lit side on the right,
+    the app mirrors it when waning); the rest stays a faint ghost ring. A few pixels drop out so it reads as drawn.
+    day=True is the pale version for a moon up in the daytime sky."""
+    R = 12
+    S = 2 * R + 7
     img = Image.new('RGBA', (S, S), (0, 0, 0, 0))
     px = img.load()
     c = S // 2
     span = math.pi * 2 * k
+    core, glow, ghost = (('#f4f7fc', '#dfe8f4', '#e8eef6') if day else ('#ffcf86', '#ff9a40', '#ffb060'))
     for y in range(S):
         for x in range(S):
             d = math.hypot(x - c, y - c)
-            ang = abs(math.atan2(y - c, x - c))  # 0 = right-hand side
-            if ang > span / 2 + 0.01 and k < 1:
-                continue
-            if R - 0.7 <= d <= R + 0.5:
-                px[x, y] = HEX('#ffb456') + (255,)
-            elif R + 0.5 < d <= R + 1.6 and (x + y) % 2 == 0:
-                px[x, y] = HEX('#ff9a40') + (90,)
-            elif R - 1.8 <= d < R - 0.7 and (x + y) % 2 == 0:
-                px[x, y] = HEX('#ff9a40') + (50,)
+            lit = k >= 1 or abs(math.atan2(y - c, x - c)) <= span / 2
+            if R - 0.6 <= d <= R + 0.6:
+                if lit and hsh(x, y, 5) > 0.06:
+                    px[x, y] = HEX(core) + (255,)
+                elif not lit and (x + y) % 2 == 0:
+                    px[x, y] = HEX(ghost) + (70 if not day else 90,)
+            elif lit and R + 0.6 < d <= R + 1.8 and (x + y) % 2 == 0:
+                px[x, y] = HEX(glow) + (110 if not day else 70,)
+            elif lit and R - 1.9 <= d < R - 0.6 and (x + y) % 2 == 1:
+                px[x, y] = HEX(glow) + (55,)
     return img
 
 
@@ -564,26 +570,125 @@ def birds(frame):
 
 
 def cloud_sprite(seed, W, H, puffs):
-    """Neutral 3-tone pixel cloud; the app tints it for the time of day."""
+    """Pixel cumulus: overlapping puffs on a flat base, lit from the upper left - a bright rim on top, two mid tones
+    and a shaded underside, meeting in a checker dither so it stays pixel art. Neutral white-grey; the app tints it
+    for the time of day."""
     rnd = random.Random(seed)
     img = Image.new('RGBA', (W, H), (0, 0, 0, 0))
     px = img.load()
+    base = H - 2
     blobs = []
     for i in range(puffs):
-        cx = int(W * (0.15 + 0.7 * i / max(1, puffs - 1))) + rnd.randint(-3, 3)
-        r = rnd.randint(int(H * 0.28), int(H * 0.48))
-        cy = H - r - 2 + rnd.randint(-2, 2)
-        blobs.append((cx, cy, r))
+        t = i / max(1, puffs - 1)
+        cx = int(W * (0.12 + 0.76 * t)) + rnd.randint(-2, 2)
+        bump = 1 - abs(t - 0.45) * 1.3          # the middle puffs stand tallest
+        r = max(3, int(H * (0.3 + 0.32 * bump) + rnd.randint(-1, 1)))
+        blobs.append((cx, base - r * 0.55, r))
+    tones = ['#ffffff', '#eef2f7', '#d6dde7', '#b9c3d1']
     for y in range(H):
         for x in range(W):
-            inside = [b for b in blobs if math.hypot(x - b[0], (y - b[1]) * 1.15) <= b[2]]
-            if not inside or y > H - 3:
+            if y > base:
                 continue
-            top = min(b[1] - b[2] for b in inside)
-            depth = (y - top) / max(1, H - top)
-            c = '#ffffff' if depth < 0.35 else '#e4e9f0' if depth < 0.7 else '#c3cbd7'
-            px[x, y] = HEX(c) + (255,)
+            best = None
+            for (bx, by, r) in blobs:
+                d = math.hypot(x - bx, (y - by) * 1.25)
+                if d <= r and (best is None or d / r < best[0]):
+                    best = (d / r, bx, by, r)
+            if not best:
+                continue
+            _, bx, by, r = best
+            nx, ny = (x - bx) / r, (y - by) * 1.25 / r
+            light = 0.5 - 0.55 * nx * 0.6 - 0.55 * ny          # lit from the upper left
+            light -= max(0, (y - (base - 3))) * 0.18            # flat, shaded base
+            v = light * 3 + 1.4 + ((x + y) % 2) * 0.35          # dither where tones meet
+            k = 0 if v > 2.6 else 1 if v > 1.75 else 2 if v > 0.9 else 3
+            px[x, y] = HEX(tones[k]) + (255,)
     return img
+
+
+def wisp_sprite(seed, W=120, H=8):
+    """A long thin streak of high cloud with tapered ends, in a few broken strands."""
+    rnd = random.Random(seed)
+    img = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    px = img.load()
+    for row in range(1, H - 1, 2):
+        x0 = rnd.randint(0, W // 4)
+        x1 = W - rnd.randint(0, W // 4)
+        for x in range(x0, x1):
+            t = (x - x0) / max(1, x1 - x0)
+            if hsh(x // 3, row, seed) < 0.12 or (t < 0.12 or t > 0.88) and (x + row) % 2:
+                continue
+            px[x, row] = HEX('#f4f7fb' if 0.25 < t < 0.75 else '#dde4ed') + (230,)
+            if hsh(x, row, seed + 1) > 0.7 and row + 1 < H:
+                px[x, row + 1] = HEX('#cfd7e2') + (170,)
+    return img
+
+
+BOATS = {
+    # name: (width, height) in art px; drawn from roles so every time of day uses the near-city palette
+    'skiff': (16, 13), 'barge': (36, 14), 'ferry': (26, 14),
+}
+
+
+def boat_roles(name):
+    import skyline as sk
+    W, H = BOATS[name]
+    R = sk.Roles(W, H, wrap=False)
+    wl = H - 3                        # waterline row; two rows of reflection below it
+    if name == 'skiff':               # a low skiff: someone sitting at the back, a lantern on a pole up front
+        R.rect(2, wl - 2, 12, 1, 'e'); R.rect(3, wl - 1, 10, 1, 'b'); R.rect(4, wl, 8, 1, 'b')
+        R.rect(4, wl - 5, 2, 2, 'b'); R.rect(3, wl - 3, 4, 1, 'b')            # the rower
+        R.rect(12, wl - 7, 1, 5, 'b'); R.put(12, wl - 8, ('l', 0.0))           # lantern pole
+        R.put(11, wl - 8, ('w', 0.05)); R.put(13, wl - 8, ('w', 0.05))
+    elif name == 'barge':             # a long cargo barge with stacked containers and a wheelhouse at the stern
+        R.rect(0, wl - 2, 36, 1, 'e'); R.rect(1, wl - 1, 34, 1, 'b'); R.rect(3, wl, 30, 1, 'b')
+        for i, (x0, w, h) in enumerate([(5, 6, 3), (11, 6, 4), (17, 6, 3), (23, 5, 2)]):
+            R.rect(x0, wl - 2 - h, w, h, 'b'); R.rect(x0, wl - 2 - h, w, 1, 'e')
+            if i % 2:
+                R.rect(x0 + 1, wl - 1 - h, w - 2, 1, 'd')
+        R.rect(30, wl - 7, 5, 5, 'b'); R.rect(30, wl - 7, 5, 1, 'e')
+        R.put(31, wl - 5, ('w', 0.1)); R.put(33, wl - 5, ('w', 0.3))
+        R.rect(32, wl - 10, 1, 3, 'b'); R.put(32, wl - 11, 'k')
+        R.put(1, wl - 3, ('l', 0.0))
+    else:                             # a small ferry: lit cabin windows, a light strip along the roof
+        R.rect(0, wl - 2, 26, 1, 'e'); R.rect(1, wl - 1, 24, 1, 'b'); R.rect(3, wl, 20, 1, 'b')
+        R.rect(5, wl - 7, 16, 5, 'b'); R.rect(5, wl - 7, 16, 1, 'e')
+        for x in range(7, 20, 2):
+            R.put(x, wl - 5, ('w', 0.02 + (x % 5) * 0.08))
+        R.rect(6, wl - 8, 14, 1, 'd')
+        R.rect(16, wl - 10, 1, 2, 'b'); R.put(16, wl - 11, 'k')
+        R.put(24, wl - 3, ('l', 0.0))
+    return R, wl
+
+
+def boat_sprite(name, phase, flip=False):
+    """One boat for one time of day, with a short broken reflection under the hull and the lights streaking down."""
+    import skyline as sk
+    R, wl = boat_roles(name)
+    img = R.paint(sk.painter(phase, 'near'))
+    px = img.load()
+    W, H = img.size
+    ref = HEX(REF[phase][1])
+    dark = HEX(sk.mix(WATER[phase][0], sk.BASE[phase]['dark'], 0.5))
+    for x in range(W):
+        if R.get(x, wl) is not None and (x % 3):
+            px[x, wl + 1] = dark + (200,)
+        for y in range(H - 3):
+            if sk.is_lit(R.get(x, y), phase, 'near') and (wl - y) < 9:
+                px[x, min(H - 1, wl + 2)] = ref + (220,)
+    return img.transpose(Image.FLIP_LEFT_RIGHT) if flip else img
+
+
+def flyer_sprite(flip=False):
+    """A tiny air car: dark body, a warm headlight in front, a red light at the back."""
+    img = Image.new('RGBA', (7, 3), (0, 0, 0, 0))
+    px = img.load()
+    for x in range(1, 6):
+        px[x, 1] = HEX('#2a2f3c') + (255,)
+    px[2, 0] = px[3, 0] = HEX('#3a4050') + (255,)
+    px[6, 1] = HEX('#ffe2a0') + (255,)
+    px[0, 1] = HEX('#ff5a3c') + (255,)
+    return img.transpose(Image.FLIP_LEFT_RIGHT) if flip else img
 
 
 def deck_tile(W=128, H=48):
@@ -650,17 +755,24 @@ def save_city(root):
     sun_day().save(os.path.join(out, 'sun-day.png'))
     for i, k in enumerate((0.34, 0.55, 0.78, 1.0), 1):
         ring_moon(k).save(os.path.join(out, f'ring-{i}.png'))
+        ring_moon(k, day=True).save(os.path.join(out, f'ring-d-{i}.png'))
     holo_sign().save(os.path.join(out, 'holo.png'))
     holo_glow(holo_sign()).save(os.path.join(out, 'holo-glow.png'))
-    star = [HEX('#c8cde0') + (255,), HEX('#9aa3c0') + (255,), HEX('#ffffff') + (255,)]
-    dots_tile(128, 128, 31, 26, star, plus=2).save(os.path.join(out, 'stars-a.png'))
-    dots_tile(128, 128, 32, 18, star).save(os.path.join(out, 'stars-b.png'))
+    dots_tile(192, 192, 31, 9, STAR, plus=1).save(os.path.join(out, 'stars-a.png'))
+    dots_tile(192, 192, 32, 5, STAR).save(os.path.join(out, 'stars-b.png'))
     dots_tile(96, 128, 11, 14, [HEX(c) + (255,) for c in ('#6e3a17', '#6e3a17', '#a0561e', '#d98a34')]).save(os.path.join(out, 'embers.png'))
     birds(0).save(os.path.join(out, 'birds-a.png'))
     birds(1).save(os.path.join(out, 'birds-b.png'))
     cloud_sprite(1, 64, 22, 4).save(os.path.join(out, 'cloud-1.png'))
     cloud_sprite(2, 44, 16, 3).save(os.path.join(out, 'cloud-2.png'))
     cloud_sprite(3, 90, 14, 6).save(os.path.join(out, 'cloud-3.png'))
+    wisp_sprite(4).save(os.path.join(out, 'cloud-wisp.png'))
+    for p in PHASES:
+        boat_sprite('skiff', p).save(os.path.join(out, f'boat-skiff-{p}.png'))
+        boat_sprite('barge', p, flip=True).save(os.path.join(out, f'boat-barge-{p}.png'))   # sails right to left
+        boat_sprite('ferry', p).save(os.path.join(out, f'boat-ferry-{p}.png'))
+    flyer_sprite().save(os.path.join(out, 'flyer.png'))
+    flyer_sprite(flip=True).save(os.path.join(out, 'flyer-l.png'))
     deck_tile().save(os.path.join(out, 'cloud-deck.png'))
     rain_tile(7, 26, '#b4c8e0', 170).save(os.path.join(out, 'rain.png'))
     rain_tile(8, 30, '#8ea4c0', 110, L=3).save(os.path.join(out, 'rain-far.png'))

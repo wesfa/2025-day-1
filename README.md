@@ -80,7 +80,13 @@ own progress.
 
 ## Live sky
 
-The city moves: the water shimmers through four reflection frames and slowly drifts, birds flap through a 4-step wingbeat, three layers of stars twinkle, windows switch on and off over time, a neon sign flickers now and then, antenna beacons blink and a monorail pod glides along the light line at night. All of it is drawn by `tools/city_anim.py` from the same building maps as the scenery, so the scene itself is unchanged.
+The skyline is a cyberpunk megacity (`tools/skyline.py`): megastructures with decks stacked on narrow cores, slabs with boxes bolted on, hammerhead towers, pods and sloped monoliths, with chains of lamps slung between the tallest tops and sparse dashes of light on dark facades. Light beams run up the full height of the sky and lines of light cross it, with a bright node where they meet (strongest after dark, faint by day). The water holds a washed reflection: every light stretched into a soft vertical streak, broken by ripple lines.
+
+The moon is a thin ring whose lit part follows the real phase, and it follows its real path: it rises about 50 minutes later each day, so a full moon is up all night and a crescent hangs near the sun (amber after dark, pale when it's up in the daytime). Stars are a sparse, dim scatter.
+
+The city moves: the water shimmers through four reflection frames and slowly drifts, shaded clouds drift across the sky (with a high wisp on cloudy days), boats cross the water (a skiff with a lantern, a container barge, a lit ferry), little air cars cross between the towers, birds flap through a 4-step wingbeat, stars twinkle, windows switch on and off, a neon sign flickers, beacons blink and a monorail pod glides along the light line. `tools/city_anim.py` draws the overlays from the same building maps as the scenery.
+
+Seasons (`tools/city_season.py`): the season comes from the date (flipped south of the equator) and the temperature from the weather. A row of trees lines the waterfront - fresh green with pink blossom in spring, deep green in summer, gold, orange and red in autumn with leaves falling across the scene, bare in winter. Snow settles on every roof, deck and ledge in a cold winter (36 F or below), whenever it's freezing (30 F or below) or snowing, and the winter trees turn white with it; blossom drifts in spring and fireflies blink over the shore on warm summer evenings (65 F and up). Control Panel > Look & sky can preview any time of day, weather and season.
 
 The City scheme paints the same city five ways (dawn, day, golden hour, dusk, night) and cross-fades between them
 through the day (`js/sky.js`). The sun arcs from sunrise to sunset and sets behind the skyline. At night the moon shows

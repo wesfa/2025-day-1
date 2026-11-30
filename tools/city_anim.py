@@ -141,8 +141,7 @@ def main():
         beacons_off(side, p, 'side').save(os.path.join(OUT, f'side-kx-{p}.png'))
     for k in range(4):
         birds_frame(k).save(os.path.join(OUT, f'birds-{k}.png'))
-    star = [HEX('#c8cde0') + (255,), HEX('#9aa3c0') + (255,), HEX('#ffffff') + (255,)]
-    ca.dots_tile(128, 128, 33, 16, star).save(os.path.join(OUT, 'stars-c.png'))
+    ca.dots_tile(192, 192, 33, 4, ca.STAR).save(os.path.join(OUT, 'stars-c.png'))
 
 
 if __name__ == '__main__':

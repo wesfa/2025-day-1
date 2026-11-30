@@ -8,11 +8,11 @@ import { win, group, btn, field, numInput, select, dayPicker, on, openModal, clo
 import { icon } from './icons.js';
 import { resetProgram } from './gym.js';
 import { aiSettingsGroup } from './ai.js';
-import { setSkyActive, skyState, skyLabel, skySettings, refreshWeather, useMyLocation, searchPlaces, setLocation, forgetLocation, getPreview, setPreview, TIME_PREVIEWS, WEATHER_PREVIEWS, WEATHER_LABEL } from './sky.js';
+import { setSkyActive, skyState, skyLabel, skySettings, refreshWeather, useMyLocation, searchPlaces, setLocation, forgetLocation, getPreview, setPreview, TIME_PREVIEWS, WEATHER_PREVIEWS, SEASON_PREVIEWS, WEATHER_LABEL } from './sky.js';
 
 const fmtN = (n) => Math.round(n || 0).toLocaleString('en-US');
 
-export const APP_VERSION = '1.22.4';
+export const APP_VERSION = '1.23.0';
 
 export const THEMES = {
   dusk: 'City (live sky)',
@@ -65,6 +65,7 @@ function liveSkyGroup() {
     <div class="grid2">
       ${field('Preview time', select('skyTime', TIME_PREVIEWS, pv.time, { data: 'data-change="sky-preview"' }))}
       ${field('Preview weather', select('skyWeather', WEATHER_PREVIEWS, pv.weather, { data: 'data-change="sky-preview"' }))}
+      ${field('Preview season', select('skySeason', SEASON_PREVIEWS, pv.season || '', { data: 'data-change="sky-preview"' }))}
     </div>
     <p class="muted small">Previews go back to live when you close the app. Weather comes from Open-Meteo (free, no account). Only your location, rounded to about 10 km, is sent - nothing about your food, weight or workouts.</p>`;
 }
@@ -250,7 +251,7 @@ on({
   'sky-forget': () => { forgetLocation(); toast('Location forgotten'); rerender(); },
   'sky-weather': (el) => { skySettings().weather = el.checked; save(true); refreshWeather(true).finally(() => { setSkyActive(S.settings.theme === 'dusk'); rerender(); }); },
   'sky-preview': () => {
-    setPreview({ time: document.querySelector('select[name="skyTime"]').value, weather: document.querySelector('select[name="skyWeather"]').value });
+    setPreview({ time: document.querySelector('select[name="skyTime"]').value, weather: document.querySelector('select[name="skyWeather"]').value, season: document.querySelector('select[name="skySeason"]').value });
     rerender();
   },
   'backup-export': async () => {

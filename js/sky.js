@@ -17,13 +17,18 @@ const LAYERS = [['sky', 'sky'], ['pyramid', 'pyramid'], ['far', 'far'], ['haze2'
   ['ref-c', 'ref-c'], ['ref-d', 'ref-d'],
   ['mid-wa', 'mid-wa'], ['mid-wb', 'mid-wb'],
   ['near-wa', 'near-wa'], ['near-wb', 'near-wb'], ['near-wc', 'near-wc'], ['near-nx', 'near-nx'], ['near-kx', 'near-kx'],
-  ['side-wa', 'side-wa'], ['side-wb', 'side-wb'], ['side-nx', 'side-nx'], ['side-kx', 'side-kx']];
+  ['side-wa', 'side-wa'], ['side-wb', 'side-wb'], ['side-nx', 'side-nx'], ['side-kx', 'side-kx'],
+  // boats out on the water (each drifts across inside its own wrapper)
+  ['boat1', 'boat-skiff'], ['boat2', 'boat-barge'], ['boat3', 'boat-ferry'],
+  // seasons (tools/city_season.py): waterfront trees (their art also depends on the season) and snow on the roofs
+  ['trees', 'trees'], ['far-sn', 'far-sn'], ['mid-sn', 'mid-sn'], ['near-sn', 'near-sn'], ['side-sn', 'side-sn']];
 const WX_KEY = 'macros:weather';
 const PREVIEW_KEY = 'macros:sky-preview';
 const MIN = 60000;
 const HOUR = 3600000;
 
 export const TIME_PREVIEWS = [['', 'Live'], ['dawn', 'Sunrise'], ['day', 'Day'], ['golden', 'Golden hour'], ['dusk', 'Sunset'], ['night', 'Night']];
+export const SEASON_PREVIEWS = [['', 'Live'], ['spring', 'Spring'], ['summer', 'Summer'], ['autumn', 'Autumn'], ['winter', 'Winter']];
 export const WEATHER_PREVIEWS = [['', 'Live'], ['clear', 'Clear'], ['partly', 'Some clouds'], ['overcast', 'Overcast'], ['fog', 'Fog'], ['rain', 'Rain'], ['snow', 'Snow'], ['storm', 'Thunderstorm']];
 export const WEATHER_LABEL = { clear: 'Clear', partly: 'Partly cloudy', overcast: 'Cloudy', fog: 'Fog', drizzle: 'Drizzle', rain: 'Rain', snow: 'Snow', storm: 'Thunderstorm' };
 const PHASE_LABEL = { dawn: 'Sunrise', day: 'Day', golden: 'Golden hour', dusk: 'Sunset', night: 'Night' };
@@ -196,8 +201,16 @@ export async function searchPlaces(q) {
 }
 
 // ---------------------------------------------------------------- preview (this session only)
-export function getPreview() { return store.sget(PREVIEW_KEY) || { time: '', weather: '' }; }
+export function getPreview() { return store.sget(PREVIEW_KEY) || { time: '', weather: '', season: '' }; }
 export function setPreview(p) { store.sset(PREVIEW_KEY, { ...getPreview(), ...p }); applySky(); }
+
+// Season from the date (switching around the 21st of Mar / Jun / Sep / Dec), flipped south of the equator
+export function seasonOf(now) {
+  const d = new Date(now);
+  const i = (d.getMonth() + (d.getDate() >= 21 ? 1 : 0)) % 12;
+  const north = ['winter', 'winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'autumn', 'autumn', 'autumn'][i];
+  return place().lat >= 0 ? north : { winter: 'summer', summer: 'winter', spring: 'autumn', autumn: 'spring' }[north];
+}
 
 // ---------------------------------------------------------------- what to draw
 export function skyState(nowReal = Date.now()) {
@@ -213,13 +226,18 @@ export function skyState(nowReal = Date.now()) {
   const w = { dawn: 0, day: 0, golden: 0, dusk: 0, night: 0 };
   w[mix.a] += 1 - mix.t; w[mix.b] += mix.t;
   const f = (now - sun.rise) / (sun.set - sun.rise);
-  const nightStart = now >= sun.set ? sun.set : sun.set - 24 * HOUR;
-  const nightEnd = now >= sun.set ? sun.rise + 24 * HOUR : sun.rise;
-  const g = (now - nightStart) / (nightEnd - nightStart);
+  // the moon's own path (0 = rising, 1 = setting): it crosses the sky about 50 minutes later each day, so a full
+  // moon is up all night, a waxing crescent follows the sun into the evening and a waning one rises before dawn
+  const moon = moonPhase(now);
+  const LUNAR_DAY = 24.84 * HOUR;
+  let transit = (sun.rise + sun.set) / 2 + moon.age * LUNAR_DAY;
+  transit += Math.round((now - transit) / LUNAR_DAY) * LUNAR_DAY;
+  const g = (now - transit) / (12.4 * HOUR) + 0.5;
   const real = currentWeather(nowReal);
   const kind = pv.weather || (real ? real.kind : 'clear');
   const cloud = pv.weather ? { clear: 5, partly: 45, overcast: 100, fog: 80, rain: 100, snow: 100, storm: 100 }[kind] : real ? real.cloud : 0;
-  return { now, mix, w, f, g, sun, moon: moonPhase(now), kind, cloud: cloud ?? 0, temp: real ? real.temp : null, real, preview: !!(pv.time || pv.weather) };
+  const season = pv.season || seasonOf(nowReal);
+  return { now, mix, w, f, g, sun, moon, season, kind, cloud: cloud ?? 0, temp: real ? real.temp : null, real, preview: !!(pv.time || pv.weather || pv.season) };
 }
 
 export function skyLabel(st = skyState()) {
@@ -235,23 +253,28 @@ function build() {
   const scene = document.getElementById('scene');
   if (!scene || built) return;
   const pair = (l) => `<i class="cl cl-${l} pa"></i><i class="cl cl-${l} pb"></i>`;
+  // snow lying on a layer: same size and place as the layer, shown when it's cold enough
+  const snow = (base) => `<i class="cl cl-${base} sn cl-${base}-sn pa"></i><i class="cl cl-${base} sn cl-${base}-sn pb"></i>`;
   // an overlay sits exactly on its layer (same size and position), so it gets that layer's class too
   const over = (base, ...names) => names.map((n) => `<i class="cl cl-${base} ov cl-${base}-${n} pa"></i><i class="cl cl-${base} ov cl-${base}-${n} pb"></i>`).join('');
   const html = `
     <div id="city" aria-hidden="true">
       ${pair('sky')}
       <i class="cx cx-stars a"></i><i class="cx cx-stars b"></i><i class="cx cx-stars c"></i><i class="cx cx-embers"></i>
-      <i class="cx cx-sunlow"></i><i class="cx cx-sunday"></i><i class="cx cx-moon"></i>
+      <i class="cx cx-sunlow"></i><i class="cx cx-sunday"></i><i class="cx cx-moon"></i><i class="cx cx-moon-d"></i>
       <i class="cx cx-dim"></i><i class="cx cx-deck"></i>
-      <i class="cx cx-cloud k1"></i><i class="cx cx-cloud k2"></i><i class="cx cx-cloud k3"></i>
-      <i class="cx cx-line l1"></i><i class="cx cx-line l2"></i><i class="cx cx-pod"></i>
-      <i class="cx cx-beam b1"></i><i class="cx cx-beam b2"></i><i class="cx cx-beam b3"></i>
-      ${pair('pyramid')}${pair('far')}${pair('haze2')}<i class="cx cx-cloud k4"></i>${pair('mid')}${over('mid', 'wa', 'wb')}${pair('haze')}
+      <i class="cx cx-cloud k1"></i><i class="cx cx-cloud k2"></i><i class="cx cx-cloud k3"></i><i class="cx cx-wisp"></i>
+      <i class="cx cx-line l1"></i><i class="cx cx-line l2"></i><i class="cx cx-line l3"></i><i class="cx cx-line l4"></i><i class="cx cx-pod"></i>
+      <i class="cx cx-beam b1"></i><i class="cx cx-beam b2"></i><i class="cx cx-beam b3"></i><i class="cx cx-beam b4"></i>
+      <i class="cx cx-node n1"></i><i class="cx cx-node n2"></i><i class="cx cx-node n3"></i><i class="cx cx-node n4"></i>
+      ${pair('pyramid')}${pair('far')}${snow('far')}${pair('haze2')}<i class="cx cx-cloud k4"></i>${pair('mid')}${over('mid', 'wa', 'wb')}${snow('mid')}<i class="cx cx-flyer f1"></i><i class="cx cx-flyer f2"></i><i class="cx cx-flyer f3"></i>${pair('haze')}
       <i class="cx cx-holo"></i><i class="cx cx-cloud k5"></i><i class="cx cx-cloud k6"></i>
-      ${pair('near')}${over('near', 'wa', 'wb', 'wc', 'nx', 'kx')}
-      ${pair('side')}${over('side', 'wa', 'wb', 'nx', 'kx')}<canvas class="cx-facade" id="city-facade" width="40" height="74"></canvas><i class="cx cx-fog"></i>
+      ${pair('near')}${over('near', 'wa', 'wb', 'wc', 'nx', 'kx')}${snow('near')}${pair('trees')}<i class="cx cx-flies a"></i><i class="cx cx-flies b"></i>
+      ${pair('side')}${over('side', 'wa', 'wb', 'nx', 'kx')}${snow('side')}<canvas class="cx-facade" id="city-facade" width="40" height="74"></canvas><i class="cx cx-fog"></i>
       ${pair('water')}${pair('ref-a')}${pair('ref-b')}${pair('ref-c')}${pair('ref-d')}
+      <i class="cx cx-boat bt1">${pair('boat1')}</i><i class="cx cx-boat bt2">${pair('boat2')}</i><i class="cx cx-boat bt3">${pair('boat3')}</i>
       <i class="cx cx-birds"><b class="f0"></b><b class="f1"></b><b class="f2"></b><b class="f3"></b></i>
+      <i class="cx cx-fall leaves far"></i><i class="cx cx-fall leaves near"></i><i class="cx cx-fall petals far"></i><i class="cx cx-fall petals near"></i>
       ${pair('dock')}
       <i class="cx cx-gloom"></i>
       <i class="cx cx-rain far"></i><i class="cx cx-rain near"></i><i class="cx cx-snow far"></i><i class="cx cx-snow near"></i>
@@ -274,14 +297,20 @@ export function applySky() {
   const st = skyState();
   const city = document.getElementById('city');
   const { a, b, t } = st.mix;
+  // Seasons. Temperature is in deg F from the weather service (null without a location): snow lies on the city in a
+  // cold winter (or whenever it's freezing or snowing), fireflies come out on warm summer evenings
+  const temp = st.temp;
+  const snowy = st.kind === 'snow' || (temp !== null && temp <= 30) || (st.season === 'winter' && (temp === null || temp <= 36 || getPreview().season === 'winter'));
+  const treeArt = `trees-${st.season === 'winter' ? (snowy ? 'snow' : 'winter') : st.season}`;
   for (const [l, img] of LAYERS) {
+    const name = l === 'trees' ? treeArt : img;
     const ea = city.querySelector(`.cl-${l}.pa`);
     const eb = city.querySelector(`.cl-${l}.pb`);
     for (const [el, p] of [[ea, a], [eb, b]]) {
-      if (el.dataset.p === p) continue;
-      el.style.backgroundImage = `url('${ART}${img}-${p}.png')`;
+      if (el.dataset.p === name + p) continue;
+      el.style.backgroundImage = `url('${ART}${name}-${p}.png')`;
       if (FILL[l]) el.style.backgroundColor = FILL[l][p];
-      el.dataset.p = p;
+      el.dataset.p = name + p;
     }
   }
   const s = city.style;
@@ -301,24 +330,27 @@ export function applySky() {
   const sunVis = f > -0.08 && f < 1.08 ? 1 : 0;
   s.setProperty('--sun-low', (sunVis * (1 - dayish) * (1 - overcast * 0.85)).toFixed(3));
   s.setProperty('--sun-day', (sunVis * dayish * (1 - overcast * 0.9)).toFixed(3));
-  // moon: same arc through the night
+  // moon: its own arc (see skyState) - an amber ring after dark, a pale one when it's up in the daytime sky
   const g = st.g;
   const mv = g > -0.05 && g < 1.05 && st.moon.lit > 0.04 ? 1 : 0;
   s.setProperty('--mx', clamp(g, -0.1, 1.1).toFixed(4));
   s.setProperty('--my', arc(g).toFixed(4));
-  s.setProperty('--moon', (mv * (W.night + W.dawn * 0.4 + W.dusk * 0.4) * (1 - overcast * 0.9)).toFixed(3));
-  const moonEl = city.querySelector('.cx-moon');
-  moonEl.style.backgroundImage = `url('${ART}ring-${st.moon.sprite}.png')`;
-  moonEl.classList.toggle('waning', st.moon.waning);
-  s.setProperty('--moon-filter', `saturate(${(1 - 0.7 * W.night).toFixed(2)}) brightness(${(1 + 0.35 * W.night).toFixed(2)})`);
+  s.setProperty('--moon', (mv * (W.night + (W.dawn + W.dusk) * 0.6) * (1 - overcast * 0.9)).toFixed(3));
+  s.setProperty('--moon-day', (mv * (W.day + W.golden + (W.dawn + W.dusk) * 0.4) * 0.6 * (1 - overcast * 0.95) * (1 - clamp(st.cloud / 100, 0, 1) * 0.4)).toFixed(3));
+  for (const [sel, img] of [['.cx-moon', 'ring'], ['.cx-moon-d', 'ring-d']]) {
+    const el = city.querySelector(sel);
+    el.style.backgroundImage = `url('${ART}${img}-${st.moon.sprite}.png')`;
+    el.classList.toggle('waning', st.moon.waning);
+  }
   s.setProperty('--holo', (W.dusk + W.night + W.dawn * 0.75 + (W.day + W.golden) * 0.18).toFixed(3));
   s.setProperty('--stars', ((W.night + W.dawn * 0.25) * clear).toFixed(3));
   s.setProperty('--embers', ((W.dusk + W.golden * 0.3) * (wet ? 0 : 1)).toFixed(3));
-  s.setProperty('--beams', (W.dusk * 0.9 + W.night + W.dawn * 0.35 + W.golden * 0.2).toFixed(3));
+  s.setProperty('--beams', (W.dusk * 0.9 + W.night + W.dawn * 0.5 + W.golden * 0.4 + W.day * 0.28).toFixed(3));
   s.setProperty('--birds', ((W.day + W.golden) * (wet || st.kind === 'fog' ? 0 : 1)).toFixed(3));
   // clouds: how many of the six puffs show, plus a solid deck and a grey veil when it's overcast
   const puffs = overcast >= 1 ? 6 : Math.round(clamp(st.cloud / 100, 0, 1) * 6);
   city.querySelectorAll('.cx-cloud').forEach((el, i) => { el.style.opacity = i < puffs ? 1 : 0; });
+  s.setProperty('--wisp', puffs >= 1 && overcast < 1 ? 1 : 0);
   s.setProperty('--deck', overcast.toFixed(2));
   const tint = CLOUD_TINT[a].map((v, i) => lerp(v, CLOUD_TINT[b][i], a === b ? 0 : t));
   const gloom = wet ? (st.kind === 'storm' ? 0.85 : 0.7) : st.kind === 'overcast' ? 0.45 : 0;
@@ -330,6 +362,13 @@ export function applySky() {
   s.setProperty('--rain', st.kind === 'rain' || st.kind === 'storm' ? 1 : st.kind === 'drizzle' ? 0.5 : 0);
   s.setProperty('--snow', st.kind === 'snow' ? 1 : 0);
   city.classList.toggle('storm', st.kind === 'storm');
+  const wetNow = ['rain', 'drizzle', 'storm'].includes(st.kind);
+  const daylight = W.day + W.golden + W.dawn * 0.8 + W.dusk * 0.7 + W.night * 0.45;  // falling things dim after dark
+  s.setProperty('--snowcap', snowy ? 1 : 0);
+  s.setProperty('--leaves', st.season === 'autumn' ? (daylight * (wetNow ? 0.5 : 1)).toFixed(3) : 0);
+  s.setProperty('--petals', st.season === 'spring' && !wetNow ? daylight.toFixed(3) : 0);
+  s.setProperty('--flies', st.season === 'summer' && !wetNow && (temp === null || temp >= 65) ? (W.dusk * 0.7 + W.night).toFixed(3) : 0);
+  city.dataset.season = st.season;
   city.dataset.kind = st.kind;
   // let the rest of the UI know (panel tint, status-bar colour)
   const dom = t < 0.5 ? a : b;
