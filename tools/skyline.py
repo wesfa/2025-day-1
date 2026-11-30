@@ -643,6 +643,106 @@ def dome(R, rnd, x, w, H):
         antenna(R, rnd, cx, H - base_h - r, H)
 
 
+def slice_edges(R, seed, steps=(-4, -2, 0, 0, 2, 4), band=(3, 8)):
+    """Cut buildings into horizontal slabs that step in and out: each side edge is shifted by a few pixels per band
+    of rows (the whole band moves together), so outlines become stacked chunks with ledges and overhangs. Edges
+    only pull in where the wall is thick, so thin legs and trunks keep their shape; a ledge gets a shaded underside."""
+    W, H = R.W, R.H
+    solid = lambda r: r in ('b', 'e', 's') or isinstance(r, tuple)
+    snap = [[R.get(x, y) for x in range(W)] for y in range(H)]
+    sb = lambda x, y: 0 <= y < H and solid(snap[y][x % W])
+    for y in range(4, H - 4):
+        for x in range(W):
+            if not sb(x, y):
+                continue
+            for d in (-1, 1):  # left edge (sky on the left) and right edge (sky on the right)
+                if sb(x + d, y) or snap[y][(x + d) % W] is not None:
+                    continue
+                region = (x // 6) * 2 + (d > 0)
+                bh = band[0] + int(hsh(region, 0, seed) * (band[1] - band[0]))
+                k = steps[int(hsh(region, (y + int(hsh(region, 1, seed) * bh)) // bh, seed + 5) * len(steps))]
+                if k > 0:      # stick out
+                    for i in range(1, k + 1):
+                        if snap[y][(x + d * i) % W] is None:
+                            R.put(x + d * i, y, 'b')
+                    if not sb(x + d, y + 1):
+                        for i in range(1, k + 1):
+                            if R.get(x + d * i, y + 1) is None:
+                                R.put(x + d * i, y + 1, 's')
+                elif k < 0 and all(sb(x - d * i, y) for i in range(1, -k + 4)):  # pull in (thick walls only)
+                    for i in range(0, -k):
+                        R.put(x - d * i, y, None)
+
+
+def chop(R, seed, notch=0.22, bump=0.16, clutter=0.3, panels=0.05):
+    """Break up boxy outlines, on a 2x2 grid so it stays chunky pixel art: bite chunks out of edges (only where the
+    wall is thick, so legs and trunks stay whole), stick small blocks out of the sides (units, balconies, pipes),
+    scatter stubs and boxes on the roofs, and patch big flat faces with darker panels. Then re-light the top and
+    left-hand edges of the new outline."""
+    W, H = R.W, R.H
+    solid = lambda r: r in ('b', 'e', 's') or isinstance(r, tuple)
+    snap = [[R.get(x, y) for x in range(W)] for y in range(H)]
+    cw, ch = W // 2, H // 2
+    def full(i, j):
+        if not 0 <= j < ch:
+            return j >= ch  # below the layer counts as solid ground
+        return all(solid(snap[2 * j + b][(2 * i + a) % W]) for a in (0, 1) for b in (0, 1))
+    def empty(i, j):
+        if not 0 <= j < ch:
+            return j < 0
+        return all(snap[2 * j + b][(2 * i + a) % W] is None for a in (0, 1) for b in (0, 1))
+    def fill(i, j, role):
+        for a in (0, 1):
+            for b in (0, 1):
+                R.put(2 * i + a, 2 * j + b, role)
+    for j in range(1, ch - 2):
+        for i in range(cw):
+            if not full(i, j):
+                continue
+            for di, dj in ((-1, 0), (1, 0), (0, -1)):
+                if not empty(i + di, j + dj):
+                    continue
+                q = hsh(i, j, seed + di * 3 + dj * 7)
+                thick = all(full(i - di * k, j - dj * k) for k in (1, 2, 3))
+                if q < notch and thick:
+                    fill(i, j, None)                                   # a bite out of the edge
+                    if hsh(i, j, seed + 19) > 0.6 and all(full(i - di * k, j - dj * k) for k in (2, 3, 4)):
+                        fill(i - di, j - dj, None)                     # sometimes a deeper bite
+                    break
+                if q > 1 - bump and di and thick:                      # a block sticking out of a thick wall
+                    fill(i + di, j, 'b')
+                    if hsh(i, j, seed + 11) > 0.6 and empty(i + 2 * di, j):
+                        fill(i + 2 * di, j, 'b')
+                    if hsh(i, j, seed + 12) > 0.5:
+                        R.put(2 * (i + di) + (1 if di > 0 else 0), 2 * j + 2, 's')
+                    break
+                if dj == -1 and q > 1 - clutter:                       # roof clutter: a stub, a box, a chimney
+                    kind = hsh(i, j, seed + 13)
+                    x0, y0 = 2 * i, 2 * j - 1
+                    if kind < 0.4:
+                        R.put(x0, y0, 'b'); R.put(x0, y0 - 1, 'b')
+                    elif kind < 0.75:
+                        for a in range(3):
+                            R.put(x0 + a, y0, 'b'); R.put(x0 + a, y0 - 1, 'b')
+                    else:
+                        for b in range(4):
+                            R.put(x0 + 1, y0 - b, 'b')
+                        R.put(x0, y0 - 3, 'b'); R.put(x0 + 2, y0 - 3, 'b')
+                    break
+            else:
+                # deep inside a big face: now and then a darker panel
+                if panels and all(full(i + a, j + b) for a in (-1, 0, 1) for b in (-1, 0, 1)) and hsh(i, j, seed + 17) < panels:
+                    w = 2 + int(hsh(i, j, seed + 18) * 4)
+                    for a in range(w):
+                        for b in range(2):
+                            if R.get(2 * i + a, 2 * j + b) == 'b':
+                                R.put(2 * i + a, 2 * j + b, 's')
+    for y in range(H):  # re-light the outline: top and left-hand edges catch the haze
+        for x in range(W):
+            if R.get(x, y) == 'b' and (R.get(x, y - 1) is None or R.get(x - 1, y) is None):
+                R.put(x, y, 'e')
+
+
 def spire(R, rnd, x, H, h):
     top = H - h
     R.rect(x, top, 2, h, 'b'); R.rect(x, top, 1, h, 'e')
@@ -785,6 +885,10 @@ def layer(W, H, seed, kind):
             spire(R, rnd, x + w // 2, H, rnd.randint(int(H * 0.55), H - 12))
             w = max(5, w // 2)
         x += w + rnd.randint(*cfg['gap'])
+    # chopped outlines: slabs stepping in and out, then ragged bites, bumps and roof clutter
+    # (lighter on the far layer, where detail melts into the haze)
+    slice_edges(R, seed, steps=(0, 0, 2) if kind == 'far' else (-2, 0, 0, 0, 2, 2, 4), band=(4, 10))
+    chop(R, seed, **{'far': dict(notch=0.08, bump=0.08, clutter=0.2, panels=0.0), 'mid': dict(notch=0.12, bump=0.14), 'near': dict(notch=0.14, bump=0.16, clutter=0.34)}[kind])
     # long horizontal lines that tie the city together, and chains slung between the tall tops
     if kind == 'far':
         rail(R, rnd, int(H * 0.55), every=9, posts=0)
