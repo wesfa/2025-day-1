@@ -1,0 +1,3 @@
+# Python bytecode from running the art generators in tools/
+__pycache__/
+*.pyc
