@@ -69,6 +69,36 @@ function bedToWake() {
 function logNight(key, bed, wake, q) {
   S.sleep.log[key] = { bed, wake, ...(q ? { q } : {}) };
   save(true);
+  resync();  // tonight's wind-down and bedtime pushes carry the sleep debt, so queue them with the new number
+}
+
+// ================= Sleep debt in the evening reminders =================
+// Wind down and Bedtime say how much sleep you owe (last 7 nights against your goal) and what tonight's bedtime
+// gets you, so the push is worth acting on. key = the day whose night is coming (its morning's sleep counts).
+export const DEBT_REMS = new Set(['winddown', 'bedtime']);
+export function sleepNudge(id, key = dayKey()) {
+  const st = sleepStats(7, key);
+  if (!st.nights.length || !DEBT_REMS.has(id)) return null;   // nothing logged yet: the usual message
+  const goal = goalH();
+  const owed = st.debt >= 15;
+  const nights = st.nights.length === 1 ? 'last night' : `the last ${st.nights.length} nights`;
+  const title = owed ? `${hm(st.debt)} sleep debt` : 'no sleep debt';
+  if (id === 'bedtime') {
+    return { title, msg: owed
+      ? `Lights out now. You're ${hm(st.debt)} short on sleep over ${nights} - that's slower recovery and weaker lifts, and every 15 minutes tonight counts. Tap "Going to bed" in Macros.`
+      : 'Lights out now and keep your run of full nights going. Tap "Going to bed" in Macros.' };
+  }
+  const bed = S.schedule.sleep || '22:30';
+  const tonight = bedToWake() - FALL_ASLEEP;
+  const short = goal * 60 - tonight;
+  const plan = short > 10
+    ? `Bed at ${fmtTime(bed)} gets you about ${hm(tonight)}, ${hm(short)} under your ${goal}h - lights out by ${fmtTime(idealBedtime())} to get it all.`
+    : `Bed at ${fmtTime(bed)} gets you your full ${goal}h${owed ? ' and starts paying it back' : ''}.`;
+  return { title, msg: `${owed ? `You're ${hm(st.debt)} short on sleep over ${nights}.` : `No sleep debt over ${nights} - keep it that way.`} ${plan} Screens off, set out tomorrow's stuff.` };
+}
+// Tonight's number is known once this morning's sleep is in (or by mid-afternoon if it never gets logged)
+export function sleepReady(now = new Date()) {
+  return !!S.sleep.log[dayKey(now)] || now.getHours() >= 14 || !Object.keys(S.sleep.log).length;
 }
 
 // ================= Today card =================
@@ -117,7 +147,7 @@ export function sleepCard({ compact = false } = {}) {
   if (night && !night.q) out += `<p class="muted small">How did last night feel?</p>${qualityChips(0, 'sl-q')}`;
   if (evening && !bedAt) {
     out += `<div class="btn-row">${btn('Going to bed', 'sl-bed', { cls: 'primary grow', ico: 'moon' })}</div>
-      <p class="muted small">For ${goalH()}h before your ${fmtTime(S.schedule.wake || '06:00')} wake-up, lights out by ${fmtTime(idealBedtime())}.</p>`;
+      <p class="muted small">${(() => { const d = sleepStats(7).debt; return d >= 15 ? `<b class="sl-debt">${hm(d)} sleep debt</b> this week. ` : ''; })()}For ${goalH()}h before your ${fmtTime(S.schedule.wake || '06:00')} wake-up, lights out by ${fmtTime(idealBedtime())}.</p>`;
   }
   if (!out) return '';
   return `<div class="sleep-card">${out}${link ? `<div class="btn-row">${link}</div>` : ''}</div>`;

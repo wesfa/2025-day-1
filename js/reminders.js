@@ -3,6 +3,7 @@
 // dated exceptions change a specific day (no school, early dismissal, out of town).
 import { S, save, peekDay } from './store.js';
 import { toMin, fromMin, fmtTime, dayKey, addDays, parseDay, pad2, uid, isAndroid } from './util.js';
+import { sleepNudge, sleepReady, DEBT_REMS } from './sleep.js';
 
 const BYDAY = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
 const KIND_TAG = { weigh: 'alarm_clock', meal: 'fork_and_knife', check: 'palm_tree', gym: 'muscle', read: 'books', sleep: 'zzz', focus: 'hourglass_flowing_sand', custom: 'bell' };
@@ -319,8 +320,19 @@ export async function syncPush({ force = false } = {}) {
       if (ts < now + 60000 || ts > horizon) continue;
       const key = `${ts}|${it.ids.join('+')}`;
       if (N.sent[key]) continue;
-      const title = it.labels.join(' + ');
-      const msg = it.msgs.join('\n');
+      let title = it.labels.join(' + ');
+      let msg = it.msgs.join('\n');
+      // Wind down / Bedtime carry the sleep debt. A queued push can't be changed later, so these go out for the
+      // coming night only, once this morning's sleep is logged (or from mid-afternoon); a later sync does the next.
+      if (it.ids.some((id) => DEBT_REMS.has(id))) {
+        if (ts - now > 20 * 3600 * 1000 || !sleepReady()) continue;
+        const nudges = it.ids.map((id) => sleepNudge(id, dayKey(day)));
+        const first = nudges.find(Boolean);
+        if (first) {
+          title += ` · ${first.title}`;
+          msg = it.ids.map((id, i) => (nudges[i] ? nudges[i].msg : it.msgs[i])).join('\n');
+        }
+      }
       try {
         await postNtfy(title, msg, { at: String(Math.floor(ts / 1000)), tags: KIND_TAG[it.kinds[0]] || 'palm_tree' });
         N.sent[key] = 1; queued++;

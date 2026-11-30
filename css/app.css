@@ -1221,6 +1221,7 @@ html[data-theme="dusk"][data-sky="night"] { background: #07080f; }
 .sleep-card .px-ico { vertical-align: -3px; }
 .sl-form { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; }
 .sl-last .vt { font-size: 24px; }
+.sl-debt { color: #ffb45a; font-weight: 400; }
 .sl-chart { display: block; margin: 4px 0; }
 .sl-chart .sl-bar { fill: var(--accent); opacity: 0.75; }
 .sl-chart .sl-bar.ok { fill: var(--good); opacity: 0.9; }
