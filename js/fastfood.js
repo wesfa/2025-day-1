@@ -1,11 +1,13 @@
 // Fast food mode: pick where you're eating and the app builds the order that best fits what you have left today -
-// protein first, calories near your meal budget, fat and sodium kept in check - and logs it in one tap.
+// it fills the macros you're still under (protein first), steers clear of ones you've already hit or gone over,
+// keeps calories near your meal budget and sodium in check - and logs it in one tap.
 // Menu numbers are approximate published nutrition (restaurants change recipes); fiber/potassium are estimates.
 import { S, save, totals, targets, addEntry, MEALS } from './store.js';
 import { dayKey, esc, r0, fmt, buzz, HAPTIC } from './util.js';
 import { win, btn, select, on, openModal, closeAllModals, drawModals, toast, rerender } from './ui.js';
 import { openFoodDetail, mealForNow } from './food.js';
 import { goalSuggestion } from './weight.js';
+import { macroStatus } from './suggest.js';
 
 // [name, serving, kcal, protein, carbs, fat, fiber, sodium, potassium, kind, breakfast-only?]
 // kind: main (up to 2), small (up to 3 - tacos, small burgers), side (up to 2), drink (1), sauce (menu only)
@@ -152,26 +154,50 @@ export function menuOf(chain) {
 const LIMIT = { main: 2, small: 3, side: 2, drink: 1 };
 const MAX_LINES = 4;   // a real order: a couple of mains, a side, maybe a drink
 
-// How well a meal fits: protein shortfall hurts most, then calories over budget, extra fat, carbs off target, salt
-function fitScore(m, ideal, budget) {
-  const errP = Math.max(0, ideal.p - m.p) * 4 * 1.6 + Math.max(0, m.p - ideal.p) * 4 * 0.15;
-  const errC = Math.abs(m.c - ideal.c) * 4 * 0.6;
-  const errF = Math.max(0, m.f - ideal.f) * 9 + Math.max(0, ideal.f - m.f) * 9 * 0.25;
+// How well a meal fits what's left today, macro by macro, with the same need / done / over rules as Today's
+// "Coach says": a macro you still need counts its shortfall (protein hurts most); one that's done or already over
+// counts every gram as a cost, so when fat is capped the lean orders win. Then calories vs budget, salt, fuss.
+const KCAL = { p: 4, c: 4, f: 9 };
+const NAMES = { p: 'protein', c: 'carbs', f: 'fat' };
+// per macro: [shortfall while needed, extra while needed, every gram once done, every gram once over]
+const WEIGHT = { p: [1.6, 0.15, 0.15, 0.25], c: [1.0, 0.45, 0.5, 1.1], f: [0.25, 1.0, 0.8, 1.4] };
+function fitScore(m, ideal, budget, st = { p: 'need', c: 'need', f: 'need' }) {
+  let errMac = 0;
+  for (const k of ['p', 'c', 'f']) {
+    const [short, extra, done, over] = WEIGHT[k];
+    errMac += KCAL[k] * (st[k] === 'need' ? Math.max(0, ideal[k] - m[k]) * short + Math.max(0, m[k] - ideal[k]) * extra
+      : m[k] * (st[k] === 'over' ? over : done));
+  }
   const errCal = Math.max(0, m.cal - budget) * 2.5 + Math.max(0, budget * 0.85 - m.cal) * 0.8;
   const errNa = Math.max(0, m.na - 2300) * 0.08;
   const errItems = Math.max(0, (m.lines || 0) - 2) * 30;   // fewer things to order is better
-  return -(errP + errC + errF + errCal + errNa + errItems);
+  return -(errMac + errCal + errNa + errItems);
 }
 
 // The best few orders at a chain for a calorie budget and what's left of today's macros
 export function bestOrders(chain, budget, left, n = 3, hour = new Date().getHours() + new Date().getMinutes() / 60) {
+  // left.p / .c / .f can be negative (already over); a macro you still need gets its share of this meal
+  const st = macroStatus(left);
   // breakfast-only items are off the menu after 10:30
-  const menu = menuOf(chain).filter((x) => x.kind !== 'sauce' && !(x.bfast && hour >= 10.5));
+  let menu = menuOf(chain).filter((x) => x.kind !== 'sauce' && !(x.bfast && hour >= 10.5));
+  // Like Coach says: once a macro is over, items that are mostly that macro are off the table - fried chicken
+  // and burgers when fat is over, fries and rice when carbs are. If a place has no main left, its leanest stay.
+  const limited = [];
+  for (const [k, cap] of [['f', 0.4], ['c', 0.5]]) {
+    if (st[k] !== 'over') continue;
+    const share = (x) => (x[k] * KCAL[k]) / Math.max(1, x.cal);
+    const mainish = (x) => x.kind === 'main' || x.kind === 'small';
+    const ok = menu.filter((x) => share(x) <= cap);
+    if (ok.some(mainish)) { menu = ok; continue; }
+    const low = Math.min(...menu.filter(mainish).map(share));
+    menu = menu.filter((x) => share(x) <= Math.max(cap, low + 0.01));
+    limited.push(k);
+  }
   const k = left.cal > 0 ? Math.min(1, budget / left.cal) : 1;
   const ideal = {
-    p: Math.max(left.p * k, (budget * 0.25) / 4),
-    c: Math.max(0, left.c * k),
-    f: Math.max(0, left.f * k),
+    p: st.p === 'need' ? Math.max(left.p * k, (budget * 0.25) / 4) : 0,
+    c: st.c === 'need' ? left.c * k : 0,
+    f: st.f === 'need' ? left.f * k : 0,
   };
   const results = [];
   const pick = [];
@@ -180,7 +206,7 @@ export function bestOrders(chain, budget, left, n = 3, hour = new Date().getHour
   function walk(idx) {
     if (idx === menu.length) {
       if (!used.main && !used.small) return;
-      results.push({ items: pick.map((x) => ({ ...x })), ...tot, score: fitScore({ ...tot, lines: pick.length }, ideal, budget) });
+      results.push({ items: pick.map((x) => ({ ...x })), ...tot, score: fitScore({ ...tot, lines: pick.length }, ideal, budget, st) });
       return;
     }
     walk(idx + 1);   // skip this item
@@ -210,7 +236,30 @@ export function bestOrders(chain, budget, left, n = 3, hour = new Date().getHour
     out.push(r);
     if (out.length >= n) break;
   }
-  return { orders: out, ideal };
+  for (const o of out) o.why = orderWhy(o, left, st);
+  return { orders: out, ideal, st, limited };
+}
+
+// One line under each order: how much of what you still need it covers, and what it keeps low
+export function orderWhy(o, left, st = macroStatus(left)) {
+  const fills = ['p', 'c', 'f'].filter((k) => st[k] === 'need').map((k) => `${r0(Math.min(o[k], left[k]))} of ${r0(left[k])}g ${NAMES[k]}`);
+  const caps = ['f', 'c'].filter((k) => st[k] !== 'need')
+    .map((k) => `${NAMES[k]} is ${st[k] === 'over' ? `${r0(-left[k])}g over` : 'done'} - ${r0(o[k])}g here`);
+  return [fills.length ? `Fills ${fills.join(', ')}` : '', ...caps].filter(Boolean).join(' · ');
+}
+
+// The chain whose best order fits today clearly better than this one's (or null), for a "better place" hint
+export function betterChain(chain, budget, left, hour) {
+  const best = (c) => bestOrders(c, budget, left, 1, hour).orders[0];
+  const here = best(chain);
+  let top = null;
+  for (const c of CHAINS) {
+    if (c === chain) continue;
+    const o = best(c);
+    if (o && (!top || o.score > top.o.score)) top = { chain: c, o };
+  }
+  if (!top || (here && top.o.score - here.score < 250)) return null;
+  return top;
 }
 
 // ================= Screen (a full-height window) =================
@@ -222,7 +271,8 @@ function leftToday() {
   const gs = goalSuggestion();
   const hi = gs && gs.pc.status === 'fast' ? gs : null;
   const tg = hi ? hi.then : targets(dayKey());
-  return { cal: tg.cal - t.cal, p: Math.max(0, tg.p - t.p), c: Math.max(0, tg.c - t.c), f: Math.max(0, tg.f - t.f), tg, newGoal: !!hi };
+  // macros can go negative (already over) - the order picker steers away from those
+  return { cal: tg.cal - t.cal, p: tg.p - t.p, c: tg.c - t.c, f: tg.f - t.f, tg, newGoal: !!hi };
 }
 function budgetOptions(left) {
   const auto = Math.max(300, Math.min(left.cal > 0 ? left.cal : 600, Math.round((left.tg.cal * 0.4) / 50) * 50));
@@ -243,20 +293,23 @@ function renderFF() {
   const left = leftToday();
   const { auto, opts } = budgetOptions(left);
   const budget = ff.budget || auto;
-  const { orders } = bestOrders(ff.chain, budget, left);
+  const { orders, st, limited } = bestOrders(ff.chain, budget, left);
+  const better = Object.values(st).includes('over') || !orders.length ? betterChain(ff.chain, budget, left) : null;
   const menu = menuOf(ff.chain);
+  const mac = (k, cls, L) => `<span class="${cls}">${left[k] < 0 ? `<b class="ff-over">${r0(-left[k])}g ${L} over</b>` : `${r0(left[k])}g ${L}`}</span>`;
   const cards = orders.map((o, n) => `
     <div class="ff-order panel ${n === 0 ? 'best' : ''}">
       <div class="ff-head">${n === 0 ? '<span class="tag">Best fit</span>' : `<span class="muted small">Option ${n + 1}</span>`}<b class="vt">${fmt(o.cal)}</b><span class="muted small">kcal</span></div>
       <ul class="ff-items">${o.items.map((x) => `<li>${itemLine(x)}</li>`).join('')}</ul>
       <div class="ff-mac"><span class="c-p">P ${r0(o.p)}g</span> · <span class="c-c">C ${r0(o.c)}g</span> · <span class="c-f">F ${r0(o.f)}g</span> · <span class="c-na">Na ${fmt(o.na)}mg</span></div>
+      ${o.why ? `<p class="muted small ff-why">${esc(o.why)}</p>` : ''}
       ${btn(`Log it to ${ff.meal}`, 'ff-log', { cls: n === 0 ? 'primary wide' : 'wide', data: `data-n="${n}"`, ico: 'check' })}
     </div>`).join('');
   return win('Fast Food Mode', `
     <p class="muted small">Pick where you are. The app builds the order that best fits what you have left today.</p>
     <div class="chips ff-chains">${CHAINS.map((c) => `<button class="btn chip ${c === ff.chain ? 'on' : ''}" data-act="ff-chain" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>
     <div class="panel sunken ff-left">
-      ${left.cal > 0 ? `${left.newGoal ? '<span class="caution">Left on your new goal:</span>' : 'Left today:'} <b class="vt">${fmt(left.cal)}</b> kcal · <span class="c-p">${r0(left.p)}g P</span> · <span class="c-c">${r0(left.c)}g C</span> · <span class="c-f">${r0(left.f)}g F</span>`
+      ${left.cal > 0 ? `${left.newGoal ? '<span class="caution">Left on your new goal:</span>' : 'Left today:'} <b class="vt">${fmt(left.cal)}</b> kcal · ${mac('p', 'c-p', 'P')} · ${mac('c', 'c-c', 'C')} · ${mac('f', 'c-f', 'F')}`
         : `You're at your calories for today (${fmt(-left.cal)} over) - these are the lightest high-protein picks.`}
     </div>
     <div class="ff-budget">
@@ -264,6 +317,8 @@ function renderFF() {
       <div class="chips">${[auto, ...opts.filter((v) => Math.abs(v - auto) >= 100)].sort((a, b) => a - b).map((v) => `<button class="btn chip ${v === budget ? 'on' : ''}" data-act="ff-budget" data-v="${v}">${fmt(v)}${v === auto ? ' <small>fits today</small>' : ''}</button>`).join('')}</div>
       ${select('meal', MEALS.map((m) => [m, m]), ff.meal, { data: 'data-change="ff-meal"' })}
     </div>
+    ${limited.length ? `<p class="muted small ff-note">Nothing here is low in ${limited.map((k) => NAMES[k]).join(' or ')} - these are the leanest picks ${esc(ff.chain)} has.</p>` : ''}
+    ${better ? `<div class="panel sunken ff-better"><span>Fits today better: <b>${esc(better.chain)}</b> <small class="muted">${r0(better.o.p)}g P · ${r0(better.o.c)}g C · ${r0(better.o.f)}g F</small></span>${btn('Switch', 'ff-chain', { data: `data-c="${esc(better.chain)}"` })}</div>` : ''}
     ${cards || '<p class="empty">Nothing here fits that budget.</p>'}
     <details class="ff-menu"><summary>Full ${esc(ff.chain)} menu</summary>
       <div class="list">${menu.map((x) => `<button class="row" data-act="ff-item" data-id="${esc(x.id)}"><span class="row-main"><span class="row-name">${esc(x.short)}</span><span class="row-sub">${esc(x.serving)} · <span class="c-p">P ${r0(x.p)}</span> · <span class="c-c">C ${r0(x.c)}</span> · <span class="c-f">F ${r0(x.f)}</span></span></span><span class="row-num">${fmt(x.cal)}</span></button>`).join('')}</div>
