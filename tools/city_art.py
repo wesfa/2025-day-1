@@ -453,6 +453,21 @@ def holo_sign(seed=4):
     return img
 
 
+def holo_glow(sign, scale=2, pad=6):
+    """The sign drawn at 2x (one pixel per CSS pixel on the page) with the CSS glow baked in: the same soft amber
+    halo as drop-shadow(0 0 3px rgba(255, 150, 50, 0.45)). The page used to add that glow with a CSS filter, and
+    iPhone Safari drew it as a solid pink box while the sign was see-through at dawn."""
+    from PIL import ImageFilter
+    big = sign.resize((sign.width * scale, sign.height * scale), Image.NEAREST)
+    W, H = big.width + 2 * pad, big.height + 2 * pad
+    mask = Image.new('L', (W, H), 0)
+    mask.paste(big.getchannel('A'), (pad, pad))
+    soft = mask.filter(ImageFilter.GaussianBlur(1.5))   # a 3px CSS blur is a Gaussian with sigma 1.5px
+    img = Image.new('RGBA', (W, H), (255, 150, 50, 0))
+    img.putalpha(soft.point(lambda v: round(v * 0.45)))
+    img.alpha_composite(big, (pad, pad))
+    return img
+
 def disc(R, cols, cut=None):
     S = 2 * R + 1
     img = Image.new('RGBA', (S, S), (0, 0, 0, 0))
@@ -636,6 +651,7 @@ def save_city(root):
     for i, k in enumerate((0.34, 0.55, 0.78, 1.0), 1):
         ring_moon(k).save(os.path.join(out, f'ring-{i}.png'))
     holo_sign().save(os.path.join(out, 'holo.png'))
+    holo_glow(holo_sign()).save(os.path.join(out, 'holo-glow.png'))
     star = [HEX('#c8cde0') + (255,), HEX('#9aa3c0') + (255,), HEX('#ffffff') + (255,)]
     dots_tile(128, 128, 31, 26, star, plus=2).save(os.path.join(out, 'stars-a.png'))
     dots_tile(128, 128, 32, 18, star).save(os.path.join(out, 'stars-b.png'))

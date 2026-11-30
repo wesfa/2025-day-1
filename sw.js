@@ -1,6 +1,6 @@
 // Service worker: makes Macros work offline and lets updates roll out.
 // Bump VERSION on every deploy so phones pick up the new files.
-const VERSION = '1.22.1';
+const VERSION = '1.22.2';
 const CACHE = 'macros-' + VERSION;
 
 const ASSETS = [
@@ -65,6 +65,7 @@ const ASSETS = [
   './art/city/haze-golden.png',
   './art/city/haze-night.png',
   './art/city/holo.png',
+  './art/city/holo-glow.png',
   './art/city/mid-dawn.png',
   './art/city/mid-day.png',
   './art/city/mid-dusk.png',
