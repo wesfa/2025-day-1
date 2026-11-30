@@ -255,6 +255,11 @@ on({
 });
 
 // ---------- Global event delegation ----------
+// No zooming. iPhone Safari ignores user-scalable=no in the viewport tag, so cancel its pinch gesture directly
+// (and any two-finger scale that still gets through). Double-tap zoom is off via touch-action in the CSS.
+for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', (e) => { if (e.touches.length > 1 || (e.scale !== undefined && e.scale !== 1)) e.preventDefault(); }, { passive: false });
+
 document.addEventListener('click', (e) => {
   unlockAudio();
   const el = e.target.closest('[data-act]');
