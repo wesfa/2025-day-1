@@ -60,11 +60,14 @@ export function renderToday() {
       ${tg.dayType === 'rest' ? '<p class="muted small">Rest day - recover, stretch, and still hit your protein.</p>' : ''}`;
   else train = btn('Open gym', 'nav', { data: 'data-to="#/gym"' });
 
-  const sug = suggestions(left);
+  const gsug = goalSuggestion();
+  // while a "goal too high" suggestion is pending, plan food against the new goal (same rule as fast food mode),
+  // so Coach says doesn't push more carbs/fat right under a card saying to eat less
+  const newTg = gsug && gsug.pc.status === 'fast' ? gsug.then : null;
+  const sug = suggestions(newTg ? { cal: newTg.cal - t.cal, p: newTg.p - t.p, c: newTg.c - t.c, f: newTg.f - t.f } : left);
   const sleep = sleepCard();
   // weekend plan: first thing on Saturday/Sunday (that's when the day slips); Friday-night planning goes lower down
   const plan = planCard();
-  const gsug = goalSuggestion();
   const planTop = plan && planDay() === k && [0, 6].includes(new Date().getDay());
   const DAY = 86400000;
   const showInstall = !isStandalone() && !(S.settings.hideInstallUntil > Date.now());
