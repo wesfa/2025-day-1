@@ -29,6 +29,14 @@ BASE = {
     'dusk': dict(dark='#120a06', hz='#985420', lit='#c8742a', lit2='#f09a3a', hot='#ffd48a', glass=None, neon=('#f0a034', '#ffd27a'), beacon='#ffcf7a'),
     'night': dict(dark='#07080d', hz='#332f48', lit='#e0943a', lit2='#ffb54a', hot='#ffe2a0', glass=None, neon=('#ffb040', '#ffe6a0'), beacon='#ff9a50'),
 }
+# Tiled roofs (light course, dark course, eave line), lantern red, and the two extra neon colours (frame, glyph)
+ROOF = {
+    'dawn': ('#4a3040', '#3a2634', '#6a4050'), 'day': ('#5e4a4c', '#4a3a3e', '#7e6258'),
+    'golden': ('#6a4636', '#54382c', '#946040'), 'dusk': ('#3a1e12', '#2a150d', '#5a3018'),
+    'night': ('#1e1820', '#151218', '#33262e'),
+}
+LANTERN = {'on': ('#ff5a3c', '#ffb070'), 'off': '#a8483a'}
+NEON2 = {'_t': (('#3ae0d0', '#b8fff4'), ('#5a7a78', '#6e8e8a')), '_p': (('#ff4a7a', '#ffc0d4'), ('#8a5a64', '#9a6e76'))}
 # The pyramid sits in the sky haze, only a little darker than the sky behind it: face, shade face, rim, glow bands
 PYR = {
     'dawn': ('#4c2b4e', '#412542', '#5e3a5c', '#e08a5a'),
@@ -456,8 +464,9 @@ def mono(R, rnd, x, w, H):
     antenna(R, rnd, cx, top, H)
 
 
-def chains(R, rnd, gap=(26, 90), sag=(5, 14), lamp=5, skip=0.25):
-    """Chains slung between the tallest tops, beaded with lamps: dark dashes by day, strings of lights at night."""
+def chains(R, rnd, gap=(26, 90), sag=(5, 14), lamp=5, skip=0.25, lanterns=False):
+    """Chains slung between the tallest tops, beaded with lamps (or red paper lanterns hanging from them): dark
+    dashes by day, strings of lights at night."""
     tops = [next((y for y in range(R.H) if R.get(x, y) is not None), R.H) for x in range(R.W)]
     peaks = []
     for x in sorted(range(R.W), key=lambda x: tops[x]):
@@ -480,7 +489,10 @@ def chains(R, rnd, gap=(26, 90), sag=(5, 14), lamp=5, skip=0.25):
             if j % 3 == 2:
                 continue  # links: two pixels on, one off
             if j % (lamp * 3) == 0:
-                R.put(a + j, y, ('l', rnd.random() * 0.7))
+                if lanterns:
+                    R.put(a + j, y, 'd'); R.put_empty(a + j, y + 1, 'lan'); R.put_empty(a + j, y + 2, 'lan')
+                else:
+                    R.put(a + j, y, ('l', rnd.random() * 0.7))
             else:
                 R.put(a + j, y, 'd', keep_lights=True)
 
@@ -674,6 +686,100 @@ def slice_edges(R, seed, steps=(-4, -2, 0, 0, 2, 4), band=(3, 8)):
                         R.put(x - d * i, y, None)
 
 
+# ---------------------------------------------------------------- old-town houses and shops (second reference)
+def roof(R, x0, w, y, h, over=3):
+    """A tiled roof with upturned eaves above the wall top at row y: courses of tiles (alternating r1 / r2) that
+    narrow toward the ridge along a curve, an eave line ('re') at the bottom, tips curling up at both ends."""
+    half = w / 2 + over
+    for i in range(h):
+        inset = int(((i + 1) / (h + 1)) ** 1.5 * (half - 2))
+        xa, xb = x0 - over + inset, x0 + w + over - inset
+        role = 're' if i == 0 else ('r1' if i % 2 else 'r2')
+        for xx in range(xa, xb):
+            R.put(xx, y - 1 - i, role)
+    R.put(x0 - over - 1, y - 2, 're'); R.put(x0 + w + over, y - 2, 're')
+
+
+def window_grid(R, rnd, x0, y0, w, h, ac=0.25):
+    """Rows of 2x2 windows in frames, mostly lit warm (homes), with AC units hung beside some of them."""
+    occ = rnd.random() * 0.3
+    for gy in range(y0, y0 + h - 2, 4):
+        floor = rnd.random() * 0.4
+        for gx in range(x0, x0 + w - 2, 4):
+            v = floor + rnd.random() * 0.35 + occ     # homes: most windows glow after dark
+            for a in (0, 1):
+                for b in (0, 1):
+                    R.put(gx + a, gy + b, ('w', v))
+            R.put(gx, gy + 2, 's'); R.put(gx + 1, gy + 2, 's')       # sill
+            if rnd.random() < ac:
+                R.put(gx + 2, gy + 1, 'e'); R.put(gx + 2, gy + 2, 'd')   # AC unit
+
+
+def house(R, rnd, x, w, H):
+    """An old-style house: walls with a lit window grid, AC units and a balcony, under a tiled roof with upturned
+    eaves; often one or two smaller storeys stacked on top, each with its own roof (pagoda-like). Sometimes it
+    stands on a plain base block."""
+    w = max(w, 16)
+    lift = rnd.randint(int(H * 0.12), int(H * 0.4)) if rnd.random() < 0.55 else 0
+    if lift:
+        R.rect(x + 1, H - lift, w - 2, lift, 'b')
+        lights(R, rnd, x + 2, H - lift + 2, w - 4, lift - 3, style='dashes')
+    y, cx0, cw = H - lift, x, w
+    for t in range(rnd.choice([1, 2, 2, 3])):
+        bh = rnd.randint(9, 15) if t == 0 else rnd.randint(6, 10)
+        top = y - bh
+        R.rect(cx0, top, cw, bh, 'b'); R.rect(cx0, top, 1, bh, 'e')
+        window_grid(R, rnd, cx0 + 2, top + 2, cw - 3, bh - 2)
+        if t == 0 and bh > 10 and rnd.random() < 0.7:                  # a balcony with a railing
+            by = top + bh // 2
+            for xx in range(cx0 - 1, cx0 + cw + 1):
+                R.put(xx, by, 'd'); R.put(xx, by + 2, 'e')
+            for xx in range(cx0 - 1, cx0 + cw + 1, 2):
+                R.put(xx, by + 1, 'd')
+        rh = rnd.randint(5, 7) if t == 0 else rnd.randint(4, 6)
+        roof(R, cx0, cw, top, rh, over=rnd.randint(3, 5))
+        y = top - rh
+        nw = max(8, cw - rnd.randint(4, 9))
+        cx0, cw = cx0 + (cw - nw) // 2, nw
+        if t == 0 and rnd.random() < 0.3:
+            break
+    if rnd.random() < 0.5:  # a finial or a little mast on the ridge
+        R.rect(cx0 + cw // 2, y - 3, 1, 3, 'b'); R.put(cx0 + cw // 2, y - 4, 'k')
+
+
+def shop(R, rnd, x, w, H):
+    """A low shop on the waterfront: a glowing shopfront, a striped awning, a lit floor or two above."""
+    w = max(w, 14)
+    h = rnd.randint(12, 20)
+    top = H - h
+    R.rect(x, top, w, h, 'b'); R.rect(x, top, 1, h, 'e'); R.rect(x, top, w, 1, 'e')
+    for yy in range(H - 6, H - 1):                                     # the shopfront
+        for xx in range(x + 2, x + w - 2):
+            R.put(xx, yy, ('l', 0.0 if (xx - x) % 6 else 0.9))
+    for xx in range(x, x + w):                                         # awning
+        R.put(xx, H - 8, 'r1' if (xx // 2) % 2 else 'r2'); R.put(xx, H - 7, 'r2' if (xx // 2) % 2 else 'r1')
+    R.put(x - 1, H - 7, 're'); R.put(x + w, H - 7, 're')
+    window_grid(R, rnd, x + 2, top + 2, w - 3, max(3, h - 11), ac=0.4)
+    if rnd.random() < 0.5:
+        roof(R, x, w, top, rnd.randint(2, 3), over=2)
+
+
+def gridtower(R, rnd, x, w, H):
+    """A plain tall tower covered in a grid of small windows: the dense wall of the city behind."""
+    w = max(w, 10)
+    h = rnd.randint(int(H * 0.5), H - 8)
+    top = H - h
+    R.rect(x, top, w, h, 'b'); R.rect(x, top, 1, h, 'e'); R.rect(x, top, w, 1, 'e')
+    occ = rnd.random()
+    for yy in range(top + 2, H - 2, 3):
+        for xx in range(x + 1, x + w - 1, 2):
+            R.put(xx, yy, ('w', rnd.random() * 0.9 + (1 - occ) * 0.35))
+    if rnd.random() < 0.5:
+        sw = max(3, w // 2)
+        R.rect(x + (w - sw) // 2, top - 5, sw, 5, 'b')
+        antenna(R, rnd, x + w // 2, top - 5, H)
+
+
 def chop(R, seed, notch=0.22, bump=0.16, clutter=0.3, panels=0.05):
     """Break up boxy outlines, on a 2x2 grid so it stays chunky pixel art: bite chunks out of edges (only where the
     wall is thick, so legs and trunks stay whole), stick small blocks out of the sides (units, balconies, pipes),
@@ -753,33 +859,35 @@ def spire(R, rnd, x, H, h):
     R.put(x, top - 9, 'k')
 
 
-def neon_v(R, rnd, x, y, glyphs):
+def neon_v(R, rnd, x, y, glyphs, c=''):
     h = glyphs * 6 + 3
+    nf, ng = 'nf' + c, 'ng' + c
     for yy in range(y, y + h):
-        R.put(x, yy, 'nf'); R.put(x + 6, yy, 'nf')
+        R.put(x, yy, nf); R.put(x + 6, yy, nf)
     for xx in range(x, x + 7):
-        R.put(xx, y, 'nf'); R.put(xx, y + h - 1, 'nf')
-    R.put(x + 3, y - 1, 'nf'); R.put(x + 3, y - 2, 'nf'); R.put(x + 3, y + h, 'nf')
+        R.put(xx, y, nf); R.put(xx, y + h - 1, nf)
+    R.put(x + 3, y - 1, nf); R.put(x + 3, y - 2, nf); R.put(x + 3, y + h, nf)
     for i in range(glyphs):
         g = GLYPHS[rnd.randrange(len(GLYPHS))]
         for gy, row in enumerate(g):
             for gx, ch in enumerate(row):
                 if ch == '#':
-                    R.put(x + 2 + gx, y + 2 + i * 6 + gy, 'ng')
+                    R.put(x + 2 + gx, y + 2 + i * 6 + gy, ng)
 
 
-def neon_box(R, rnd, x, y, glyphs, pole=0):
+def neon_box(R, rnd, x, y, glyphs, pole=0, c=''):
     w = glyphs * 4 + 3
+    nf, ng = 'nf' + c, 'ng' + c
     for xx in range(x, x + w):
-        R.put(xx, y, 'nf'); R.put(xx, y + 8, 'nf')
+        R.put(xx, y, nf); R.put(xx, y + 8, nf)
     for yy in range(y, y + 9):
-        R.put(x, yy, 'nf'); R.put(x + w - 1, yy, 'nf')
+        R.put(x, yy, nf); R.put(x + w - 1, yy, nf)
     for i in range(glyphs):
         g = GLYPHS[rnd.randrange(len(GLYPHS))]
         for gy, row in enumerate(g):
             for gx, ch in enumerate(row):
                 if ch == '#':
-                    R.put(x + 2 + i * 4 + gx, y + 2 + gy, 'ng')
+                    R.put(x + 2 + i * 4 + gx, y + 2 + gy, ng)
     if pole:
         R.rect(x + w // 2, y + 9, 1, pole, 'b')
 
@@ -833,10 +941,11 @@ def layer(W, H, seed, kind):
     rnd = random.Random(seed)
     R = Roles(W, H)
     cfg = {
-        'far': dict(hmin=int(H * 0.4), hmax=int(H * 0.92), wmin=6, wmax=15, types=['wedge'] + ['dome'] * 3 + ['crown'] * 4 + ['tree'] * 2 + ['slant'] + ['legged'] + ['spire'], gap=(-4, 0)),
-        'mid': dict(hmin=int(H * 0.35), hmax=int(H * 0.88), wmin=10, wmax=24, types=['crown'] * 3 + ['tree'] * 2 + ['wedge'] + ['slant'] + ['legged'] * 2 + ['hab'] * 2 + ['dome'] * 2 + ['arch'], gap=(-6, 0)),
-        'near': dict(hmin=int(H * 0.3), hmax=int(H * 0.82), wmin=16, wmax=34, types=['tree'] * 3 + ['crown'] * 3 + ['legged'] * 2 + ['slant'] * 2 + ['arch'] * 2 + ['wedge'] + ['hab'] * 2, gap=(-6, 2)),
+        'far': dict(hmin=int(H * 0.4), hmax=int(H * 0.92), wmin=6, wmax=15, types=['wedge'] + ['dome'] * 2 + ['crown'] * 3 + ['tree'] + ['slant'] + ['legged'] + ['spire'] + ['grid'] * 4, gap=(-4, 0)),
+        'mid': dict(hmin=int(H * 0.35), hmax=int(H * 0.88), wmin=10, wmax=24, types=['crown'] * 2 + ['tree'] * 2 + ['wedge'] + ['slant'] + ['legged'] + ['hab'] * 2 + ['dome'] + ['arch'] + ['house'] * 3 + ['grid'] * 2, gap=(-6, 0)),
+        'near': dict(hmin=int(H * 0.3), hmax=int(H * 0.82), wmin=16, wmax=34, types=['tree'] * 2 + ['crown'] * 2 + ['legged'] + ['slant'] + ['arch'] + ['wedge'] + ['hab'] + ['house'] * 4 + ['shop'] * 2, gap=(-6, 2)),
     }[kind]
+    later = []  # houses and shops: drawn after the outlines are chopped, so they stay crisp
     x = 0
     tall_next = 0
     while x < W:
@@ -846,7 +955,11 @@ def layer(W, H, seed, kind):
         tall_next += 1
         if tall_next >= 4 and t == 'block':
             h = min(H - 14, h + rnd.randint(14, 30)); tall_next = 0
-        if t == 'block':
+        if t in ('house', 'shop'):
+            later.append((house if t == 'house' else shop, x, w))
+        elif t == 'grid':
+            gridtower(R, rnd, x, w, H)
+        elif t == 'block':
             block(R, rnd, x, w, h, H)
         elif t == 'stack':
             stack(R, rnd, x, w, H)
@@ -889,16 +1002,18 @@ def layer(W, H, seed, kind):
     # (lighter on the far layer, where detail melts into the haze)
     slice_edges(R, seed, steps=(0, 0, 2) if kind == 'far' else (-2, 0, 0, 0, 2, 2, 4), band=(4, 10))
     chop(R, seed, **{'far': dict(notch=0.08, bump=0.08, clutter=0.2, panels=0.0), 'mid': dict(notch=0.12, bump=0.14), 'near': dict(notch=0.14, bump=0.16, clutter=0.34)}[kind])
+    for fn_, bx, bw in later:
+        fn_(R, rnd, bx, bw, H)
     # long horizontal lines that tie the city together, and chains slung between the tall tops
     if kind == 'far':
         rail(R, rnd, int(H * 0.55), every=9, posts=0)
         chains(R, rnd, gap=(20, 70), sag=(4, 9), skip=0.4)
     elif kind == 'mid':
         deck(R, rnd, int(H * 0.58))
-        chains(R, rnd, gap=(24, 84), sag=(6, 13))
+        chains(R, rnd, gap=(24, 84), sag=(6, 13), lanterns=True)
     else:
         rail(R, rnd, int(H * 0.7), every=6, posts=29)
-        chains(R, rnd, gap=(30, 96), sag=(7, 16), skip=0.15)
+        chains(R, rnd, gap=(30, 96), sag=(7, 16), skip=0.15, lanterns=True)
     # neon signs on the bigger faces
     nsigns = {'far': 1, 'mid': 3, 'near': 4}[kind]
     for _ in range(nsigns * 3):
@@ -909,16 +1024,17 @@ def layer(W, H, seed, kind):
         if not col:
             continue
         top = col[0]
+        c = rnd.choice(['', '_t', '_p', '_t', '']) if kind != 'far' else ''
         if rnd.random() < 0.6:
             g = rnd.randint(2, 4)
             sy = top + rnd.randint(4, 12)
             if sy + g * 6 + 4 < H - 4:
-                neon_v(R, rnd, sx, sy, g); nsigns -= 1
+                neon_v(R, rnd, sx, sy, g, c); nsigns -= 1
         else:
             g = rnd.randint(2, 4)
             sy = top - rnd.randint(12, 20)
             if sy > 4:
-                neon_box(R, rnd, sx - 4, sy, g, pole=top - sy - 9); nsigns -= 1
+                neon_box(R, rnd, sx - 4, sy, g, pole=top - sy - 9, c=c); nsigns -= 1
     return R
 
 
@@ -1033,14 +1149,30 @@ def painter(phase, depth):
     if phase == 'golden':  # the low sun gilds the right-hand edges
         shade = mix(body, '#ffb860', 0.55 - k * 0.4)
 
+    dark_time = phase in ('dawn', 'dusk', 'night')
+    roofs = [mix(c, B['hz'], k) for c in ROOF[phase]]
+    lan_on = [mix(c, B['hz'], dim * 0.5) for c in LANTERN['on']]
+    lan_off = mix(LANTERN['off'], B['hz'], k)
+    neon2 = {}
+    for suf, (on, off) in NEON2.items():
+        f, g = on if dark_time else off
+        neon2['nf' + suf], neon2['ng' + suf] = mix(f, B['hz'], dim * 0.7), mix(g, B['hz'], dim * 0.7)
+    teal, pink = mix('#7ae8dc', B['hz'], dim), mix('#ff8aa8', B['hz'], dim)
+    table = {'b': body, 'e': edge, 'd': detail, 's': shade, 'k': beacon, 'nf': nf, 'ng': ng,
+             'r1': roofs[0], 'r2': roofs[1], 're': roofs[2], **neon2}
+
     def fn(r, x, y):
         if isinstance(r, tuple):
             kind, v = r
             if v < thr:
                 q = hsh(x, y, 3)
+                if dark_time and kind == 'w' and hsh(x // 2, y // 2, 9) > 0.9:
+                    return teal if hsh(x // 2, y // 2, 10) > 0.5 else pink   # the odd teal or pink room
                 return hot if q > 0.97 else lit2 if q > 0.66 else lit
             return glass if kind == 'w' else body
-        return {'b': body, 'e': edge, 'd': detail, 's': shade, 'k': beacon, 'nf': nf, 'ng': ng}[r]
+        if r == 'lan':
+            return (lan_on[1] if hsh(x, y, 12) > 0.6 else lan_on[0]) if dark_time else lan_off
+        return table[r]
     return fn
 
 
@@ -1049,9 +1181,13 @@ def is_lit(r, phase, depth):
     thr = DEPTH[depth][2] * WIN_LIT[phase]
     if isinstance(r, tuple):
         return r[1] < thr
-    if r in ('nf', 'ng'):
+    if is_neon(r) or r == 'lan':
         return phase in ('dawn', 'dusk', 'night')
     return r == 'k' and B['beacon'] is not None
+
+
+def is_neon(r):
+    return isinstance(r, str) and r[:2] in ('nf', 'ng')
 
 
 def reflections(R, phase, seed, water_top, ref_cols, H=128):

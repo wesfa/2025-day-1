@@ -963,6 +963,13 @@ html[data-theme="dusk"][data-sky="night"] { background: #07080f; }
 /* weather: grey veil + cloud deck when overcast, six cloud puffs, fog over the city, rain/snow, lightning */
 #city .cx-dim { left: 0; right: 0; top: 0; bottom: var(--wl); background: var(--dim, transparent); }
 #city .cx-deck { left: 0; right: 0; top: 0; height: 34%; background: #c9d0db url('../art/city/cloud-deck.png') left bottom / 256px 96px repeat-x; filter: var(--cloud-filter); opacity: var(--deck, 0); }
+/* the neon aura behind the near city after dark (a plain gradient - no filter), and the elevated train that runs
+   along the city's rail line (right to left) every so often */
+#city .cx-aura { left: 0; right: 0; bottom: var(--wl); height: 300px; opacity: var(--aura, 0);
+  background: linear-gradient(to top, rgba(255, 60, 96, 0.42), rgba(255, 60, 110, 0.18) 38%, rgba(255, 60, 110, 0.05) 70%, rgba(255, 60, 110, 0)); }
+#city .cx-train { left: 0; width: 188px; height: 18px; bottom: calc(var(--wl) + 90px); animation: train 46s linear infinite -6s; }
+#city .cx-train .cl { inset: 0; background-size: 100% 100%; background-repeat: no-repeat; }
+@keyframes train { 0% { transform: translateX(100vw); } 30%, 100% { transform: translateX(-200px); } }
 /* seasons: roof gardens (art per season) and snow on roofs and ledges when it's cold */
 #city .sn.pa { opacity: var(--snowcap, 0); }
 #city .sn.pb { opacity: calc(var(--mix, 0) * var(--snowcap, 0)); }
@@ -1047,7 +1054,7 @@ html[data-theme="dusk"][data-sky="night"] { background: #07080f; }
 @keyframes flash { 0%, 91%, 100% { opacity: 0; } 92% { opacity: 0.2; } 93% { opacity: 0.04; } 94% { opacity: 0.14; } 95.5% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   #city *, #city .cx-birds b { animation: none !important; }
-  #city .cl-ref-b, #city .cl-ref-c, #city .cl-ref-d, #city .cx-stars.b, #city .cx-stars.c, #city .cx-birds b.f1, #city .cx-birds b.f2, #city .cx-birds b.f3, #city .ov, #city .cx-pod, #city .cx-flyer { display: none; }
+  #city .cl-ref-b, #city .cl-ref-c, #city .cl-ref-d, #city .cx-stars.b, #city .cx-stars.c, #city .cx-birds b.f1, #city .cx-birds b.f2, #city .cx-birds b.f3, #city .ov, #city .cx-pod, #city .cx-flyer, #city .cx-train { display: none; }
   #city .cx-boat.bt1 { left: 24%; } #city .cx-boat.bt2 { left: 58%; } #city .cx-boat.bt3 { left: 8%; }
   #city .cx-cloud.k1, #city .cx-cloud.k5 { left: 6%; } #city .cx-cloud.k2, #city .cx-cloud.k4 { left: 56%; } #city .cx-cloud.k3, #city .cx-cloud.k6, #city .cx-wisp { left: 30%; }
 }

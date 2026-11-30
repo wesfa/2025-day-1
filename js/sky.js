@@ -19,7 +19,7 @@ const LAYERS = [['sky', 'sky'], ['pyramid', 'pyramid'], ['far', 'far'], ['haze2'
   ['near-wa', 'near-wa'], ['near-wb', 'near-wb'], ['near-wc', 'near-wc'], ['near-nx', 'near-nx'], ['near-kx', 'near-kx'],
   ['side-wa', 'side-wa'], ['side-wb', 'side-wb'], ['side-nx', 'side-nx'], ['side-kx', 'side-kx'],
   // boats out on the water (each drifts across inside its own wrapper)
-  ['boat1', 'boat-row'], ['boat2', 'boat-sampan'], ['boat3', 'boat-dinghy'],
+  ['boat1', 'boat-row'], ['boat2', 'boat-sampan'], ['boat3', 'boat-dinghy'], ['train', 'train'],
   // seasons (tools/city_season.py): roof gardens (their art also depends on the season's look) and snow on the roofs
   ['near-gd', 'near-gd'], ['mid-gd', 'mid-gd'],
   ['far-sn', 'far-sn'], ['mid-sn', 'mid-sn'], ['near-sn', 'near-sn'], ['side-sn', 'side-sn']];
@@ -273,7 +273,8 @@ function build() {
       <i class="cx cx-node n1"></i><i class="cx cx-node n2"></i><i class="cx cx-node n3"></i><i class="cx cx-node n4"></i>
       ${pair('pyramid')}${pair('far')}${snow('far')}${pair('haze2')}<i class="cx cx-cloud k4"></i>${pair('mid')}${over('mid', 'wa', 'wb')}${gd('mid')}${snow('mid')}<i class="cx cx-flyer f1"></i><i class="cx cx-flyer f2"></i><i class="cx cx-flyer f3"></i>${pair('haze')}
       <i class="cx cx-holo"></i><i class="cx cx-cloud k5"></i><i class="cx cx-cloud k6"></i>
-      ${pair('near')}${over('near', 'wa', 'wb', 'wc', 'nx', 'kx')}${gd('near')}${snow('near')}
+      <i class="cx cx-aura"></i>
+      ${pair('near')}${over('near', 'wa', 'wb', 'wc', 'nx', 'kx')}${gd('near')}${snow('near')}<i class="cx cx-train">${pair('train')}</i>
       ${pair('side')}${over('side', 'wa', 'wb', 'nx', 'kx')}${snow('side')}<canvas class="cx-facade" id="city-facade" width="40" height="74"></canvas><i class="cx cx-fog"></i>
       ${pair('water')}${pair('ref-a')}${pair('ref-b')}${pair('ref-c')}${pair('ref-d')}
       <i class="cx cx-boat bt1">${pair('boat1')}</i><i class="cx cx-boat bt2">${pair('boat2')}</i><i class="cx cx-boat bt3">${pair('boat3')}</i>
@@ -366,6 +367,8 @@ export function applySky() {
   s.setProperty('--snow', st.kind === 'snow' ? 1 : 0);
   city.classList.toggle('storm', st.kind === 'storm');
   s.setProperty('--snowcap', snowy ? 1 : 0);
+  // the neon aura: a red-magenta glow rising from behind the near city after dark
+  s.setProperty('--aura', (W.night + W.dusk * 0.8 + W.dawn * 0.35 + W.golden * 0.12).toFixed(3));
   city.dataset.look = look;
   city.dataset.season = st.season;
   city.dataset.kind = st.kind;

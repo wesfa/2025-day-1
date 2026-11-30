@@ -83,7 +83,7 @@ def neon_off(R, phase, depth, pick):
         return img  # signs are off in daylight anyway
     fn = sk.painter(phase, depth)
     px = img.load()
-    signs = sorted(groups(R, ('nf', 'ng')), key=len, reverse=True)
+    signs = sorted(groups(R, ('nf', 'ng', 'nf_t', 'ng_t', 'nf_p', 'ng_p')), key=len, reverse=True)
     for i in pick:
         if i < len(signs):
             for (x, y) in signs[i]:

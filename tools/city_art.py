@@ -713,6 +713,43 @@ def sk_mix(a, b, t):
     return sk.mix(a, b, t)
 
 
+def train_sprite(phase, cars=3):
+    """The elevated train: maroon cars with a row of windows (teal glow after dark), a rounded nose with a headlight
+    at the front (it runs right to left), couplers between cars and dark bogies underneath."""
+    CW, gap = 30, 2
+    W, H = cars * CW + (cars - 1) * gap, 9
+    to, k = BOAT_LIGHT[phase]
+    lit = lambda c: c if not to else sk_mix(c, to, k * 1.1)
+    night = phase in ('dawn', 'dusk', 'night')
+    body, roof_, skirt, dark = lit('#7a2a2c'), lit('#9a4a40'), lit('#4a1a1c'), lit('#1e1416')
+    glass = '#8af0e0' if night else lit('#9ac0cc')
+    glass2 = '#d8fff8' if night else lit('#c8dde4')
+    img = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    px = img.load()
+    put = lambda x, y, c: px.__setitem__((x, y), HEX(c) + (255,))
+    for c in range(cars):
+        x0 = c * (CW + gap)
+        nose = c == 0
+        for x in range(CW):
+            top = 1 if not (nose and x < 3) else 1 + (3 - x)      # the nose slopes down at the front
+            for y in range(top, 7):
+                put(x0 + x, y, body)
+            put(x0 + x, top, roof_)
+            put(x0 + x, 6, skirt)
+        for wx in range(4 if nose else 2, CW - 2, 5):              # windows
+            for a in range(3):
+                for b in (2, 3, 4):
+                    put(x0 + wx + a, b, glass2 if (a == 0 and b == 2) else glass)
+        for bx in (3, CW - 7):                                       # bogies
+            for a in range(4):
+                put(x0 + bx + a, 7, dark)
+            put(x0 + bx, 8, dark); put(x0 + bx + 3, 8, dark)
+        if c < cars - 1:
+            put(x0 + CW, 4, dark); put(x0 + CW + 1, 4, dark)       # coupler
+    put(0, 5, '#ffe6a0' if night else lit('#c8b890'))              # headlight
+    return img
+
+
 def flyer_sprite(flip=False):
     """A tiny air car: dark body, a warm headlight in front, a red light at the back."""
     img = Image.new('RGBA', (7, 3), (0, 0, 0, 0))
@@ -805,6 +842,8 @@ def save_city(root):
         fishing_boat('row', p).save(os.path.join(out, f'boat-row-{p}.png'))
         fishing_boat('sampan', p, flip=True).save(os.path.join(out, f'boat-sampan-{p}.png'))   # drifts right to left
         fishing_boat('dinghy', p).save(os.path.join(out, f'boat-dinghy-{p}.png'))
+    for p in PHASES:
+        train_sprite(p).save(os.path.join(out, f'train-{p}.png'))
     flyer_sprite().save(os.path.join(out, 'flyer.png'))
     flyer_sprite(flip=True).save(os.path.join(out, 'flyer-l.png'))
     deck_tile().save(os.path.join(out, 'cloud-deck.png'))

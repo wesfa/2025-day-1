@@ -49,10 +49,12 @@ def snow_col(phase, haze=0.0):
 SMALL = {
     2: ['.###.', '#####', '#####', '.###.'],
     3: ['..###..', '.#####.', '#######', '#######', '.#####.'],
+    4: ['...###...', '.#######.', '#########', '#########', '.#######.', '..#####..'],
 }
 BARE = {
     2: ['#.#.#', '.###.', '..#..', '.....'],
     3: ['#..#..#', '.#.#.#.', '..###..', '...#...', '.......'],
+    4: ['#...#...#', '.#..#..#.', '..#.#.#..', '...###...', '....#....', '.........'],
 }
 LOOKS = ('spring', 'summer', 'autumn', 'winter', 'snow')
 
@@ -114,10 +116,32 @@ def garden_spots(R, seed, min_run, share, sizes, most):
     return spots[:most]
 
 
-def garden(R, spots, look, phase, depth):
+def vine_spots(R, seed, share):
+    """Undersides of ledges, balconies and eaves with open air below: places for plants to hang down."""
+    spots = []
+    hard = lambda r: r in ('b', 'e', 's', 'r1', 'r2', 're')
+    for y in range(6, R.H - 8):
+        for x in range(R.W):
+            if hard(R.get(x, y)) and all(R.get(x, y + k) is None for k in (1, 2, 3)) and sk.hsh(x // 2, y, seed) < share:
+                spots.append((x, y, 2 + int(sk.hsh(x, y, seed + 1) * 4)))
+    return spots
+
+
+def garden(R, spots, look, phase, depth, vines=()):
     img = Image.new('RGBA', (R.W, R.H), (0, 0, 0, 0))
     px = img.load()
     haze = sk.DEPTH[depth][0] * 0.9
+    for (x, y, n) in vines:  # plants trailing down from ledges and balconies (bare twigs in winter)
+        if look in ('winter', 'snow'):
+            n = min(n, 2)
+        for i in range(1, n + 1):
+            if look in ('winter', 'snow'):
+                c = sk.mix(lit(TWIG, phase), sk.BASE[phase]['hz'], haze)
+            else:
+                c = leaf_col(look, 1 if i < n else 2, x, y + i, phase, haze)
+            px[x % R.W, y + i] = HEX(c) + (255,)
+            if i == 1 and look not in ('winter', 'snow'):
+                px[(x + 1) % R.W, y + 1] = HEX(leaf_col(look, 0, x + 1, y, phase, haze)) + (255,)
     for (cx, y, r) in spots:
         # the canopy must stay in front of open sky or its own building, never inside a sign
         put_tree(px, cx, y, r, look, phase, haze, trunk=1 if r == 2 else 2)
@@ -134,10 +158,10 @@ def snow_overlay(R, phase, depth):
     for y in range(1, R.H):
         for x in range(R.W):
             r = R.get(x, y)
-            if r is None or r in ('nf', 'ng', 'k', 'd') or R.get(x, y - 1) is not None:
+            if r is None or sk.is_neon(r) or r in ('k', 'd', 'lan') or R.get(x, y - 1) is not None:
                 continue
             # only on surfaces at least 2 px wide (not antenna tips or single pixels)
-            flat = lambda xx: R.get(xx, y) not in (None, 'nf', 'ng', 'k', 'd') and R.get(xx, y - 1) is None
+            flat = lambda xx: R.get(xx, y) not in (None, 'k', 'd', 'lan') and not sk.is_neon(R.get(xx, y)) and R.get(xx, y - 1) is None
             if not (flat(x - 1) or flat(x + 1)):
                 continue
             px[x, y] = c + (255,)
@@ -150,12 +174,13 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     layers = {'far': sk.layer(224, 170, seed=5, kind='far'), 'mid': sk.layer(256, 150, seed=21, kind='mid'),
               'near': sk.layer(320, 150, seed=42, kind='near'), 'side': sk.side_structure()}
-    spots = {'near': garden_spots(layers['near'], 61, 7, 0.5, (2, 3, 3), 16),
-             'mid': garden_spots(layers['mid'], 62, 6, 0.4, (2,), 14)}
+    spots = {'near': garden_spots(layers['near'], 61, 6, 0.6, (2, 3, 3, 4), 22),
+             'mid': garden_spots(layers['mid'], 62, 5, 0.5, (2, 3), 18)}
+    vines = {'near': vine_spots(layers['near'], 63, 0.16), 'mid': vine_spots(layers['mid'], 64, 0.1)}
     for p in ca.PHASES:
         for look in LOOKS:
             for name in ('near', 'mid'):
-                garden(layers[name], spots[name], look, p, name).save(os.path.join(OUT, f'{name}-gd-{look}-{p}.png'))
+                garden(layers[name], spots[name], look, p, name, vines[name]).save(os.path.join(OUT, f'{name}-gd-{look}-{p}.png'))
         for name, R in layers.items():
             snow_overlay(R, p, name).save(os.path.join(OUT, f'{name}-sn-{p}.png'))
 
