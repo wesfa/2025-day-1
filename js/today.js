@@ -54,7 +54,7 @@ export function renderToday() {
 
   // --- training ---
   let train;
-  if (act) train = `<p><b>${esc(act.name)}</b> is in progress.</p>${btn('Resume workout', 'go-workout', { cls: 'primary wide', ico: 'dumbbell' })}`;
+  if (act) train = `<p><b>${esc(act.name)}</b> ${act.past ? 'is being logged for an earlier day.' : 'is in progress.'}</p>${btn(act.past ? 'Keep logging' : 'Resume workout', 'go-workout', { cls: 'primary wide', ico: 'dumbbell' })}`;
   else if (doneToday.length) train = `<p class="ok-line">${icon('check', 16)} Done: ${esc(doneToday.map((w) => w.name).join(', '))}</p><p class="muted small">Recovery = protein + carbs + sleep. Get 8+ hours.</p>`;
   else if (next) train = `<p class="next-name">${esc(next.name)}</p><p class="muted small">${next.items.slice(0, 4).map((i) => esc(getEx(i.ex).name)).join(' · ')}${next.items.length > 4 ? ' ...' : ''}</p>
       ${liftLine(k) ? `<p class="lift-line">${icon('dumbbell', 14)} <b>${liftLine(k)}</b> <button class="link-btn" data-act="lp-day" data-k="${k}">change</button></p>` : ''}

@@ -1467,3 +1467,5 @@ p, li, .row-sub, .coach-tip, .alert span, .goal-adj span { text-wrap: pretty; }
 .lp-time:disabled { opacity: 0.45; }
 .lift-line { display: flex; align-items: center; gap: 4px; margin: 2px 0 6px; }
 .link-btn { min-height: 32px; padding: 0 6px; background: none; border: 0; color: var(--accent); font: inherit; text-decoration: underline; cursor: pointer; }
+/* logging a workout for an earlier day */
+.wo-past { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin: 0 0 6px; padding: 6px 10px; font-size: 14px; background: var(--field); border-left: 2px solid var(--accent); }

@@ -1,8 +1,8 @@
 // Gym: program, workout logger, history, exercise library, plate calculator.
-import { S, save, getEx, allExercises, activeWorkout, doneWorkouts, lastSetsFor, nextTemplate } from './store.js';
+import { S, save, getEx, allExercises, activeWorkout, doneWorkouts, lastSetsFor, nextTemplate, plannedLift } from './store.js';
 import { EX_CATS, SET_LABELS, DEFAULT_TEMPLATES } from './program.js';
 import { e1rm, platesFor } from './calc.js';
-import { dayKey, prettyDay, esc, r0, num, fmt, uid, fmtDuration, fmtLength, nwPairs, buzz, HAPTIC } from './util.js';
+import { dayKey, addDays, parseDay, prettyDay, esc, r0, num, fmt, uid, fmtDuration, fmtLength, nwPairs, buzz, HAPTIC, toMin, fmtTime } from './util.js';
 import { win, group, btn, field, select, on, actions, openModal, closeModal, closeAllModals, rerender, drawModals, toast, confirmBox, msgBox, beep, unlockAudio, formData, go } from './ui.js';
 import { icon } from './icons.js';
 import { MUSCLES, EQUIPMENT, EX_META } from './exlib.js';
@@ -42,11 +42,12 @@ export function renderGym() {
   const todayDone = doneWorkouts().filter((w) => w.date === dayKey());
 
   const top = act
-    ? group('Workout in progress', `<p><b>${esc(act.name)}</b> - started ${fmtLength(Date.now() - act.start)} ago</p>${btn('Resume workout', 'go-workout', { cls: 'primary wide' })}`)
+    ? group('Workout in progress', `<p><b>${esc(act.name)}</b> - ${act.past ? `logging it for ${esc(prettyDay(act.date))}` : `started ${fmtLength(Date.now() - act.start)} ago`}</p>${btn(act.past ? 'Keep logging' : 'Resume workout', 'go-workout', { cls: 'primary wide' })}`)
     : group('Next up', `
         ${todayDone.length ? `<p class="ok-line">${icon('check', 16)} Already trained today: ${esc(todayDone.map((w) => w.name).join(', '))}</p>` : ''}
         ${next ? `<p class="next-name">${esc(next.name)}</p><p class="muted small">${next.items.map((i) => esc(getEx(i.ex).name)).join(' · ')}</p>
-        ${btn('Start workout', 'start-tpl', { cls: 'primary wide', data: `data-id="${next.id}"`, ico: 'dumbbell' })}` : '<p>No program days yet.</p>'}`);
+        ${btn('Start workout', 'start-tpl', { cls: 'primary wide', data: `data-id="${next.id}"`, ico: 'dumbbell' })}` : '<p>No program days yet.</p>'}
+        <div class="btn-row">${btn('Log a past workout', 'past-open', { ico: 'calendar', cls: 'grow' })}</div>`);
 
   const prog = S.templates.map((t) => `
     <div class="row static">
@@ -88,10 +89,12 @@ function makeExEntry(exId, sets = 3, reps = '') {
   return { ex: exId, target: reps ? `${sets} x ${reps}` : '', sets: Array.from({ length: sets }, () => ({ w: '', r: '', done: false })), tr: reps };
 }
 
-function startWorkout(tpl) {
+// past = { date, start, len } to log a session you already did (yesterday, last week...): same logger, no rest timer,
+// saved under that date with that start time and length
+function startWorkout(tpl, past = null) {
   if (activeWorkout()) { go('#/workout'); return; }
   const w = {
-    id: uid(), date: dayKey(), start: Date.now(), end: null,
+    id: uid(), date: past ? past.date : dayKey(), start: past ? past.start : Date.now(), end: null, ...(past ? { past: { len: past.len } } : {}),
     tid: tpl ? tpl.id : null, name: tpl ? tpl.name : 'Workout',
     ex: tpl ? tpl.items.map((i) => ({ ...makeExEntry(i.ex, 1, i.reps), target: i.reps ? `${i.sets} x ${i.reps}` : '', ts: i.sets })) : [], notes: '',
   };
@@ -106,6 +109,21 @@ on({
   'go-workout': () => go('#/workout'),
   'start-tpl': (el) => startWorkout(S.templates.find((t) => t.id === el.dataset.id)),
   'start-empty': () => startWorkout(null),
+  'past-open': () => openPast(),
+  'past-start': () => {
+    const v = readPast(); if (!v) return;
+    closeModal();
+    startWorkout(v.tid === 'empty' ? null : S.templates.find((t) => t.id === v.tid) || null, v);
+    toast(`Logging a workout for ${prettyDay(v.date)}`, 'calendar');
+  },
+  'past-update': (el) => {   // change the date / time / length of a workout (one being logged, or one in history)
+    const w = S.workouts.find((x) => x.id === el.dataset.id); const v = readPast(); if (!w || !v) return;
+    const len = w.end ? w.end - w.start : (w.past ? w.past.len : 60) * 60000;
+    w.date = v.date; w.start = v.start;
+    if (w.end) w.end = v.start + (v.len ? v.len * 60000 : len); else if (w.past) w.past.len = v.len;
+    save(true); closeModal(); rerender(); drawModals();
+    toast(`Moved to ${prettyDay(v.date)}`, 'calendar');
+  },
   'view-workout': (el) => openWorkoutDetail(el.dataset.id),
   'ex-library': () => openExPicker(null),
   'plate-calc': (el) => openPlates(num(el.dataset.w) || 225),
@@ -131,7 +149,7 @@ export function renderWorkout() {
     if (ex.type === 'weight' && EX_META[e.ex] && EX_META[e.ex].db) l1 = 'lb each';   // weight of ONE dumbbell
     const noLoad = ex.type === 'body' && ex.cat === 'Power';   // jumps: no added weight
     if (noLoad) l1 = '';
-    const last = lastSetsFor(e.ex, w.id);
+    const last = lastSetsFor(e.ex, w.id, w.start);
     const co = coach(w, i);
     const sug = co ? null : overload(ex, e, last);
     const lastDone = e.sets.reduce((a, s, j) => (s.done ? j : a), -1);
@@ -179,8 +197,9 @@ export function renderWorkout() {
   const doneSets = w.ex.reduce((a, e) => a + e.sets.filter((s) => s.done).length, 0);
   const allSets = w.ex.reduce((a, e, i) => a + Math.max(e.sets.length, plannedSets(w, i)), 0);
   return win(esc(w.name), `
+    ${w.past ? `<div class="wo-past">${icon('calendar', 14)}<span>Logging for <b>${esc(prettyDay(w.date))}</b>, ${fmtTime(hhmmOf(w.start))} · ${w.past.len} min</span><button class="link-btn" data-act="past-edit" data-id="${w.id}">change</button></div>` : ''}
     <div class="wo-head panel sunken">
-      <span>${icon('hourglass', 16)} <b class="vt" id="wo-clock">${fmtDuration(Date.now() - w.start)}</b></span>
+      ${w.past ? '' : `<span>${icon('hourglass', 16)} <b class="vt" id="wo-clock">${fmtDuration(Date.now() - w.start)}</b></span>`}
       <span>Sets <b class="vt">${doneSets}/${allSets}</b></span>
       <span>Vol <b class="vt">${fmt(volume(w))}</b></span>
     </div>
@@ -213,7 +232,7 @@ on({
       buzz(HAPTIC.press);
       rpeAsk = coach(w, i) ? { i, j } : null;
       addNextRow(w, i);
-      if (S.settings.restAuto) startRest(getEx(e.ex).rest || 90);
+      if (S.settings.restAuto && !w.past) startRest(getEx(e.ex).rest || 90);   // no rest timer for a session already done
     } else {
       s.done = false;
       if (rpeAsk && rpeAsk.i === i && rpeAsk.j === j) rpeAsk = null;
@@ -264,7 +283,7 @@ on({
   'plate-calc-ex': (el) => {
     const w = activeWorkout(); const e = w.ex[el.dataset.i];
     const s = [...e.sets].reverse().find((x) => num(x.w));
-    const ls = lastSetsFor(e.ex, w.id);
+    const ls = lastSetsFor(e.ex, w.id, w.start);
     openPlates(s ? num(s.w) : ls ? num(ls.sets[0].w) || 135 : 135);
   },
   'wo-add-ex': () => openExPicker((id) => {
@@ -289,7 +308,7 @@ on({
     }
     const prs = findPRs(w);
     const before = Object.fromEntries(exerciseRanks(w.id).map((x) => [x.exId, x.score]));
-    w.end = Date.now();
+    w.end = w.past ? w.start + w.past.len * 60000 : Date.now();
     // drop unchecked sets so history stays clean
     w.ex.forEach((e) => { e.sets = e.sets.filter((s) => s.done); });
     w.ex = w.ex.filter((e) => e.sets.length);
@@ -302,7 +321,7 @@ on({
     go('#/gym');
     if (prs.length) beep([523, 659, 784, 1047], 0.13);
     await msgBox({
-      title: 'Workout complete',
+      title: w.past ? `Logged for ${prettyDay(w.date)}` : 'Workout complete',
       ico: prs.length ? 'trophy' : 'check',
       text: `<p><b>${esc(w.name)}</b></p>
         <p>Time ${fmtDuration(w.end - w.start)} · ${doneSets} sets · ${fmt(volume(w))} lb moved</p>
@@ -604,10 +623,53 @@ function openWorkoutDetail(id) {
     <p class="muted">${esc(prettyDay(w.date))} · ${fmtLength(w.end - w.start)} · ${fmt(volume(w))} lb</p>
     ${w.ex.map((e) => `<div class="hist-line"><span>${esc(getEx(e.ex).name)}</span><span>${e.sets.map(setTxt).join(', ')}</span></div>`).join('')}
     ${w.notes ? `<p class="why">"${esc(w.notes)}"</p>` : ''}
-    <div class="btn-row">${btn('Delete', 'wd-del', { cls: 'danger', data: `data-id="${w.id}"` })}${btn('Close', 'modal-close', { cls: 'grow' })}</div>
+    <div class="btn-row">${btn('Change date', 'past-edit', { ico: 'calendar', data: `data-id="${w.id}"` })}${btn('Delete', 'wd-del', { cls: 'danger', data: `data-id="${w.id}"` })}${btn('Close', 'modal-close', { cls: 'grow' })}</div>
   `, { cls: 'dialog', close: 'modal-close', ico: 'dumbbell' }));
 }
+// ---- logging a past workout / moving one to another day ----
+const hhmmOf = (ts) => { const d = new Date(ts); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const atTime = (key, hhmm) => { const d = parseDay(key); const m = toMin(hhmm || '15:45'); d.setHours(Math.floor(m / 60), m % 60, 0, 0); return d.getTime(); };
+const LENGTHS = [[20, '20 min'], [30, '30 min'], [45, '45 min'], [60, '1 hour'], [75, '1 h 15'], [90, '1 h 30'], [105, '1 h 45'], [120, '2 hours']];
+
+function pastForm({ date, time, len, tid, withTpl }) {
+  const next = nextTemplate();
+  return `<form id="past-f" onsubmit="return false">
+    ${field('Day', `<input class="inp" type="date" name="date" value="${date}" max="${dayKey()}">`, { hint: 'Yesterday, last weekend - any day up to today' })}
+    ${withTpl ? field('Workout', select('tid', [...S.templates.map((t) => [t.id, t.name]), ['empty', 'Empty workout (add exercises)']], tid || (next ? next.id : 'empty'))) : ''}
+    <div class="grid2">
+      ${field('Started at', `<input class="inp" type="time" name="time" value="${time}">`)}
+      ${field('Took about', select('len', LENGTHS.some(([v]) => v === len) ? LENGTHS : [...LENGTHS, [len, `${len} min`]].sort((a, b) => a[0] - b[0]), len))}
+    </div>
+  </form>`;
+}
+function readPast() {
+  const f = document.getElementById('past-f'); if (!f) return null;
+  const date = f.elements.date.value;
+  if (!date || date > dayKey()) { toast('Pick a day up to today', 'warn'); return null; }
+  const start = atTime(date, f.elements.time.value);
+  if (start > Date.now()) { toast("That time hasn't happened yet", 'warn'); return null; }
+  return { date, start, len: Number(f.elements.len.value) || 60, tid: f.elements.tid ? f.elements.tid.value : null };
+}
+function openPast() {
+  if (activeWorkout()) { toast('Finish or discard the workout you have going first', 'warn'); go('#/workout'); return; }
+  const date = addDays(dayKey(), -1);
+  openModal(() => win('Log a past workout', `
+    <p class="muted small">Forgot to log a session? Pick the day and fill in your sets like normal - it counts for that day (training-day calories, history, PRs and ranks).</p>
+    ${pastForm({ date, time: plannedLift(date) || '15:45', len: 60, withTpl: true })}
+    <div class="btn-row">${btn('Start logging', 'past-start', { cls: 'primary grow', ico: 'dumbbell' })}${btn('Cancel', 'modal-close')}</div>
+  `, { cls: 'dialog', close: 'modal-close', ico: 'calendar' }));
+}
+function openPastEdit(id) {
+  const w = S.workouts.find((x) => x.id === id); if (!w) return;
+  const len = w.end ? Math.max(1, Math.round((w.end - w.start) / 60000)) : (w.past ? w.past.len : 60);
+  openModal(() => win(`Change date - ${esc(w.name)}`, `
+    ${pastForm({ date: w.date, time: hhmmOf(w.start), len, withTpl: false })}
+    <div class="btn-row">${btn('Save', 'past-update', { cls: 'primary grow', data: `data-id="${w.id}"` })}${btn('Cancel', 'modal-close')}</div>
+  `, { cls: 'dialog', close: 'modal-close', ico: 'calendar' }));
+}
+
 on({
+  'past-edit': (el) => openPastEdit(el.dataset.id),
   'wd-del': async (el) => {
     if (!(await confirmBox('Delete this workout from history?'))) return;
     S.workouts = S.workouts.filter((w) => w.id !== el.dataset.id); save(); closeAllModals(); rerender();

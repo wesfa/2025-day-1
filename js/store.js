@@ -460,10 +460,11 @@ export function activeWorkout() {
 export function doneWorkouts() {
   return S.workouts.filter((w) => w.end).sort((a, b) => b.start - a.start);
 }
-// Last completed sets for an exercise (excluding a given workout)
-export function lastSetsFor(exId, excludeId) {
+// Last completed sets for an exercise (excluding a given workout). `before` = only sessions that started earlier,
+// so a workout logged for a past day compares with what came before that day, not after.
+export function lastSetsFor(exId, excludeId, before = Infinity) {
   for (const w of doneWorkouts()) {
-    if (w.id === excludeId) continue;
+    if (w.id === excludeId || w.start >= before) continue;
     const e = w.ex.find((x) => x.ex === exId);
     if (e && e.sets.some((s) => s.done)) return { date: w.date, sets: e.sets.filter((s) => s.done) };
   }

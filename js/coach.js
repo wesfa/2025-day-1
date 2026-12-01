@@ -161,7 +161,7 @@ export function coach(w, i) {
     return out;
   }
 
-  const last = lastSetsFor(e.ex, w.id);
+  const last = lastSetsFor(e.ex, w.id, w.start);
   const lastDone = last ? last.sets.filter((s) => num(s.r) > 0) : [];
   if (!lastDone.length) {
     out.first = true;
