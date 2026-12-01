@@ -6,7 +6,7 @@
 
 import { MORE_EXERCISES } from './exlib.js';
 
-export const EX_CATS = ['Power', 'Lower', 'Upper Push', 'Upper Pull', 'Shoulders', 'Arms', 'Neck & Grip', 'Core', 'D-Line Drills', 'Conditioning', 'Cardio', 'Mobility'];
+export const EX_CATS = ['Power', 'Lower', 'Upper Push', 'Upper Pull', 'Shoulders', 'Arms', 'Neck & Grip', 'Core', 'PT & Rehab', 'D-Line Drills', 'Conditioning', 'Cardio', 'Mobility'];
 
 export const EXERCISES = [
   // ---- Power ----
