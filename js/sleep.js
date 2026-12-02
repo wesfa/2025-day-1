@@ -76,25 +76,47 @@ function logNight(key, bed, wake, q) {
 // Wind down and Bedtime say how much sleep you owe (last 7 nights against your goal) and what tonight's bedtime
 // gets you, so the push is worth acting on. key = the day whose night is coming (its morning's sleep counts).
 export const DEBT_REMS = new Set(['winddown', 'bedtime']);
-export function sleepNudge(id, key = dayKey()) {
+
+// Tonight's best bedtime for paying sleep debt back: enough time before your wake-up for your goal plus a slice of
+// the debt (a quarter of it, at most an hour extra a night - you can't bank it all back at once), but never before
+// the time you can actually fall asleep (S.sleep.earliest, 9 PM by default) and never later than your usual
+// bedtime. No debt: your usual bedtime. The Wind down and Bedtime reminders follow it tonight.
+const evening = (m) => (m < 12 * 60 ? m + 1440 : m);   // after-midnight times sort after 11 PM
+export function recoveryBedtime(key = dayKey()) {
   const st = sleepStats(7, key);
-  if (!st.nights.length || !DEBT_REMS.has(id)) return null;   // nothing logged yet: the usual message
-  const goal = goalH();
-  const owed = st.debt >= 15;
-  const nights = st.nights.length === 1 ? 'last night' : `the last ${st.nights.length} nights`;
-  const title = owed ? `${hm(st.debt)} sleep debt` : 'no sleep debt';
+  const usual = S.schedule.sleep || '22:30';
+  const wake = toMin(S.schedule.wake || '06:00');
+  const goal = goalH() * 60;
+  const sleepFrom = (t) => ((wake - toMin(t)) % 1440 + 1440) % 1440 - FALL_ASLEEP;
+  const extra = st.nights.length && st.debt >= 15 ? Math.min(60, Math.round(st.debt / 4 / 5) * 5) : 0;
+  if (!extra) return { time: usual, debt: st.debt, extra: 0, sleep: sleepFrom(usual), capped: false, moved: false, nights: st.nights.length };
+  const want = evening((((wake - goal - extra - FALL_ASLEEP) % 1440) + 1440) % 1440);
+  const floor = evening(toMin(S.sleep.earliest || '21:00'));
+  let b = Math.min(Math.max(want, floor), evening(toMin(usual)));
+  b = Math.round(b / 5) * 5;
+  const time = fromMin(b % 1440);
+  return { time, debt: st.debt, extra, sleep: sleepFrom(time), capped: want < floor, moved: time !== usual, nights: st.nights.length };
+}
+
+export function sleepNudge(id, key = dayKey()) {
+  const rec = recoveryBedtime(key);
+  if (!rec.nights || !DEBT_REMS.has(id)) return null;   // nothing logged yet: the usual message
+  const goal = goalH() * 60;
+  const owed = rec.debt >= 15;
+  const nights = rec.nights === 1 ? 'last night' : `the last ${rec.nights} nights`;
+  const title = owed ? `${hm(rec.debt)} sleep debt` : 'no sleep debt';
+  const dur = (m) => (m < 60 ? `${Math.round(m)}m` : hm(m));
+  const gets = rec.sleep > goal + 5 ? `your ${goalH()}h plus ${dur(rec.sleep - goal)} paid back`
+    : rec.sleep >= goal - 5 ? `your full ${goalH()}h`
+    : `${dur(goal - rec.sleep)} under your ${goalH()}h${rec.capped ? ' - as early as you can fall asleep' : ''}`;
   if (id === 'bedtime') {
     return { title, msg: owed
-      ? `Lights out now. You're ${hm(st.debt)} short on sleep over ${nights} - that's slower recovery and weaker lifts, and every 15 minutes tonight counts. Tap "Going to bed" in Macros.`
+      ? `Lights out now: ${hm(rec.sleep)} before your alarm, ${gets}. You're ${hm(rec.debt)} short over ${nights} - this is how it comes back. Tap "Going to bed" in Macros.`
       : 'Lights out now and keep your run of full nights going. Tap "Going to bed" in Macros.' };
   }
-  const bed = S.schedule.sleep || '22:30';
-  const tonight = bedToWake() - FALL_ASLEEP;
-  const short = goal * 60 - tonight;
-  const plan = short > 10
-    ? `Bed at ${fmtTime(bed)} gets you about ${hm(tonight)}, ${hm(short)} under your ${goal}h - lights out by ${fmtTime(idealBedtime())} to get it all.`
-    : `Bed at ${fmtTime(bed)} gets you your full ${goal}h${owed ? ' and starts paying it back' : ''}.`;
-  return { title, msg: `${owed ? `You're ${hm(st.debt)} short on sleep over ${nights}.` : `No sleep debt over ${nights} - keep it that way.`} ${plan} Screens off, set out tomorrow's stuff.` };
+  return { title, msg: owed
+    ? `You're ${hm(rec.debt)} short on sleep over ${nights}. Lights out by ${fmtTime(rec.time)} tonight = ${hm(rec.sleep)} of sleep, ${gets}. Screens off, set out tomorrow's stuff.`
+    : `No sleep debt over ${nights} - keep it that way. Bed at ${fmtTime(rec.time)} gets you ${hm(rec.sleep)}. Screens off, set out tomorrow's stuff.` };
 }
 // Tonight's number is known once this morning's sleep is in (or by mid-afternoon if it never gets logged)
 export function sleepReady(now = new Date()) {
@@ -147,7 +169,7 @@ export function sleepCard({ compact = false } = {}) {
   if (night && !night.q) out += `<p class="muted small">How did last night feel?</p>${qualityChips(0, 'sl-q')}`;
   if (evening && !bedAt) {
     out += `<div class="btn-row">${btn('Going to bed', 'sl-bed', { cls: 'primary grow', ico: 'moon' })}</div>
-      <p class="muted small">${(() => { const d = sleepStats(7).debt; return d >= 15 ? `<b class="sl-debt">${hm(d)} sleep debt</b> this week. ` : ''; })()}For ${goalH()}h before your ${fmtTime(S.schedule.wake || '06:00')} wake-up, lights out by ${fmtTime(idealBedtime())}.</p>`;
+      <p class="muted small">${(() => { const rec = recoveryBedtime(); return rec.debt >= 15 ? `<b class="sl-debt">${hm(rec.debt)} sleep debt</b> this week. ${rec.moved ? `Lights out by <b>${fmtTime(rec.time)}</b> tonight to start paying it back.` : `For ${goalH()}h before your ${fmtTime(S.schedule.wake || '06:00')} wake-up, lights out by ${fmtTime(idealBedtime())}.`}` : `For ${goalH()}h before your ${fmtTime(S.schedule.wake || '06:00')} wake-up, lights out by ${fmtTime(idealBedtime())}.`; })()}</p>`;
   }
   if (!out) return '';
   return `<div class="sleep-card">${out}${link ? `<div class="btn-row">${link}</div>` : ''}</div>`;
@@ -200,6 +222,8 @@ export function renderSleep() {
       ${bedOK ? `<p class="ok-line">${icon('check', 16)} That fits your ${goalH()}h goal.</p>`
         : `<p>For ${goalH()}h of sleep, be in bed by <b>${fmtTime(ideal)}</b> (about ${FALL_ASLEEP} min to fall asleep).</p>
            <div class="btn-row">${btn(`Use ${fmtTime(ideal)} bedtime`, 'sl-use-bed', { cls: 'primary' })}</div>`}
+      ${(() => { const rec = recoveryBedtime(); return rec.moved ? `<p class="sl-tonight">${icon('moon', 14)} Tonight: lights out by <b>${fmtTime(rec.time)}</b> to start paying back your <b class="sl-debt">${hm(rec.debt)}</b> sleep debt (${hm(rec.sleep)} of sleep). Wind down and Bedtime will go off then.</p>` : ''; })()}
+      ${field("Can't fall asleep before", `<input class="inp" type="time" value="${S.sleep.earliest || '21:00'}" data-change="sl-earliest">`, { hint: 'When you owe sleep, the bedtime reminders move earlier - but never before this.' })}
       <p class="muted small">Bedtime and wake-up also set when reminders can go off (change them in Reminders).</p>`)}
     ${group('Reminders', `${remRows}
       <p class="muted small">${pushOn ? `${icon('check', 12)} Phone alerts are on.` : 'Turn on phone alerts in Reminders to get these as notifications.'}</p>
@@ -290,7 +314,8 @@ on({
     const n = nightOf(); if (!n) return;
     n.q = Number(el.dataset.v); save(); rerender();
   },
-  'sl-goal': (el) => { S.sleep.goal = Number(el.value) || 9; save(); rerender(); },
+  'sl-goal': (el) => { S.sleep.goal = Number(el.value) || 9; save(); resync(); rerender(); },
+  'sl-earliest': (el) => { if (el.value) { S.sleep.earliest = el.value; save(); resync(); rerender(); } },
   'sl-use-bed': () => {
     S.schedule.sleep = idealBedtime(); save(true); resync();
     toast(`Bedtime set to ${fmtTime(S.schedule.sleep)}`, 'check'); rerender();

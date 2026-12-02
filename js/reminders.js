@@ -3,15 +3,22 @@
 // dated exceptions change a specific day (no school, early dismissal, out of town).
 import { S, save, peekDay, plannedLift, nextTemplate } from './store.js';
 import { toMin, fromMin, fmtTime, dayKey, addDays, parseDay, pad2, uid, isAndroid } from './util.js';
-import { sleepNudge, sleepReady, DEBT_REMS } from './sleep.js';
+import { sleepNudge, sleepReady, recoveryBedtime, DEBT_REMS } from './sleep.js';
 
 const BYDAY = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
 const KIND_TAG = { weigh: 'alarm_clock', meal: 'fork_and_knife', check: 'palm_tree', gym: 'muscle', lift: 'muscle', read: 'books', sleep: 'zzz', focus: 'hourglass_flowing_sand', custom: 'bell' };
 
 // The clock time a reminder is set for. Sleep reminders follow your bedtime or wake-up time (rel + off minutes).
-export function remTime(r) {
+// Tonight (key = today), Wind down and Bedtime follow the bedtime that pays back sleep debt instead (sleep.js).
+export function remTime(r, key = null) {
+  // reading time stays before lights-out on a night the bedtime moves earlier to pay back sleep debt
+  if (r.id === 'read' && key && key === dayKey()) {
+    const rec = recoveryBedtime(key);
+    if (rec.moved && toMin(r.time) > toMin(rec.time) - 45) return fromMin(Math.max(0, toMin(rec.time) - 45));
+  }
   if (r.rel === 'bed' || r.rel === 'wake') {
-    const base = toMin(r.rel === 'bed' ? S.schedule.sleep || '22:30' : S.schedule.wake || '06:00');
+    const bed = r.rel === 'bed' && key && key === dayKey() && DEBT_REMS.has(r.id) ? recoveryBedtime(key).time : S.schedule.sleep || '22:30';
+    const base = toMin(r.rel === 'bed' ? bed : S.schedule.wake || '06:00');
     return fromMin((((base + (Number(r.off) || 0)) % 1440) + 1440) % 1440);
   }
   return r.time;
@@ -76,12 +83,12 @@ export function busyFor(dow) { return mergeRanges(blocksFor(dow, null)); }
 // A specific date, with holidays / early dismissal / trips applied
 export function busyOn(key) { return mergeRanges(blocksFor(parseDay(key).getDay(), dateRule(key))); }
 
-function place(rem, dow, ranges, rule) {
+function place(rem, dow, ranges, rule, key = null) {
   if (!rem.on || !rem.days.includes(dow)) return null;
   if (rule && rule.kind === 'away' && pausedAway(rem)) return null;
   const wake = toMin(S.schedule.wake || '06:00');
   const sleep = toMin(S.schedule.sleep || '22:30');
-  let t = toMin(remTime(rem));
+  let t = toMin(remTime(rem, key));
   let moved = '';
   if (t < wake) { t = wake + 5; moved = 'after wake-up'; }
   if (t > sleep) { t = sleep - 15; moved = 'before bed'; }
@@ -108,7 +115,7 @@ function place(rem, dow, ranges, rule) {
 
 // Where a reminder lands in a normal week / on a specific date
 export function placeReminder(rem, dow) { return place(rem, dow, busyFor(dow), null); }
-export function placeOn(rem, key) { return place(rem, parseDay(key).getDay(), busyOn(key), dateRule(key)); }
+export function placeOn(rem, key) { return place(rem, parseDay(key).getDay(), busyOn(key), dateRule(key), key); }
 
 // Reminders landing within 15 min of each other are sent as one notification
 function mergePlan(items) {

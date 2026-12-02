@@ -1222,6 +1222,8 @@ html[data-theme="dusk"][data-sky="night"] { background: #07080f; }
 .sl-form { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; }
 .sl-last .vt { font-size: 24px; }
 .sl-debt { color: #ffb45a; font-weight: 400; }
+.sl-tonight { padding: 6px 10px; background: var(--field); border-left: 2px solid var(--accent); }
+.sl-tonight .px-ico, .sl-tonight svg { vertical-align: -2px; margin-right: 4px; }
 .sl-chart { display: block; margin: 4px 0; }
 .sl-chart .sl-bar { fill: var(--accent); opacity: 0.75; }
 .sl-chart .sl-bar.ok { fill: var(--good); opacity: 0.9; }
