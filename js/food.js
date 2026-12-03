@@ -26,6 +26,7 @@ import { openAI } from './ai.js';
 import { addFoodToGrocery } from './grocery.js';
 import { allMenuFoods, menuFood } from './fastfood.js';
 import { goalSuggestion } from './weight.js';
+import { scaleServing, mainAmount, fraction } from './serving.js';
 
 export const view = { date: dayKey() };
 
@@ -368,17 +369,40 @@ export function openFoodDetail(food, { date, meal, entry } = {}) {
   openModal(renderFoodDetail);
 }
 
+// What the chosen servings actually are ("1 1/2 servings = 9 cherries (about 3/8 cup)"), shown apart from the count
+const r2 = (v) => Math.round(v * 100) / 100;
+const servText = (q) => `${Number.isInteger(Math.round(q * 4 * 1000) / 1000) ? fraction(q, 4) : r2(q)} serving${Math.abs(q - 1) < 1e-9 ? '' : 's'}`;
+function amtLine() {
+  const f = fd.food; const q = fd.qty;
+  if (!f.serving || !(q > 0) || Math.abs(q - 1) < 1e-9) return '';
+  return `${servText(q)} = <b>${esc(scaleServing(f.serving, q))}</b>`;
+}
+// Today's totals with this food added (an entry being edited is already in the totals)
+function afterLine() {
+  const f = fd.food; const q = fd.qty;
+  const tg = targets(fd.date); const t = totals(fd.date);
+  const old = fd.entry ? fd.entry.qty : 0;
+  return `After this: <span class="nw">${fmt(t.cal + f.cal * (q - old))}/${fmt(tg.cal)} kcal</span> · <span class="nw">${r0(t.p + f.p * (q - old))}/${tg.p}g protein</span>`;
+}
+function refreshAmt(skip) {   // update the amount line, servings box, amount box and macros without redrawing (keeps typing focus)
+  const m = mainAmount(fd.food.serving);
+  const a = document.getElementById('fd-amt'); if (a) a.innerHTML = amtLine();
+  const qi = document.getElementById('fd-qty'); if (qi && skip !== 'qty') qi.value = fd.unit === 'g' ? r0(fd.qty * fd.food.g) : r2(fd.qty);
+  const ai = document.getElementById('fd-amt-in'); if (ai && m && skip !== 'amt') ai.value = r2(m.n * fd.qty);
+  const box = document.getElementById('fd-macros'); if (box) box.innerHTML = fdMacros();
+  const af = document.getElementById('fd-after'); if (af) af.innerHTML = afterLine();
+}
+
 function renderFoodDetail() {
   const f = fd.food;
   const q = fd.qty;
+  const main = mainAmount(f.serving);
   const fav = S.favs.includes(f.id);
   const canGram = f.g > 0;
-  const tg = targets(fd.date);
-  const t = totals(fd.date);
-  const qtyVal = fd.unit === 'g' ? r0(q * f.g) : r1(q);
+  const qtyVal = fd.unit === 'g' ? r0(q * f.g) : Math.round(q * 100) / 100;
   return win(esc(f.name), `
     <div class="fd-head">
-      <div><div class="fd-serv">1 serving = ${esc(f.serving)}</div>${f.cat ? `<div class="muted small">Category: ${esc(f.cat)}</div>` : ''}</div>
+      <div><div class="fd-serv">1 serving = ${esc(f.serving)}</div><div class="fd-amt" id="fd-amt">${amtLine()}</div>${f.cat ? `<div class="muted small">Category: ${esc(f.cat)}</div>` : ''}</div>
       <span class="fd-btns">${f.cat !== 'Fast Food' ? `<button class="btn fd-ico" data-act="fd-grocery" aria-label="Add to grocery list">${icon('cart', 18)}<small>List</small></button>` : ''}${f.id ? `<button class="btn fd-ico ${fav ? 'on' : ''}" data-act="fd-fav" aria-label="Favorite">${icon(fav ? 'star' : 'starOff', 18)}<small>${fav ? 'Fav' : 'Fav'}</small></button>` : ''}</span>
     </div>
     <div class="qty-row">
@@ -387,9 +411,16 @@ function renderFoodDetail() {
       <button class="btn sq big" data-act="fd-step" data-d="1">+</button>
       ${canGram ? `<button class="btn" data-act="fd-unit">${fd.unit === 'g' ? 'grams' : 'servings'}</button>` : '<span class="unit">servings</span>'}
     </div>
-    <div class="chips">${[0.5, 1, 1.5, 2, 3].map((v) => `<button class="btn chip ${q === v ? 'on' : ''}" data-act="fd-set" data-v="${v}">${v === 0.5 ? '1/2' : v === 1.5 ? '1 1/2' : v}</button>`).join('')}</div>
+    <div class="chips fd-chips">${[0.5, 1, 1.5, 2, 3].map((v) => `<button class="btn chip ${q === v ? 'on' : ''}" data-act="fd-set" data-v="${v}"><b>${v === 0.5 ? '1/2' : v === 1.5 ? '1 1/2' : v}</b>${main ? `<small>${esc(main.short(v))}</small>` : ''}</button>`).join('')}</div>
+    ${main ? `<div class="qty-row amt-row">
+      <span class="amt-lbl muted small">or by amount</span>
+      <button class="btn sq" data-act="fd-amt-step" data-d="-1" aria-label="Less">-</button>
+      <input id="fd-amt-in" class="inp qty" type="number" inputmode="decimal" step="any" value="${r2(main.n * q)}" data-input="fd-amt-in" aria-label="Amount in ${esc(main.unit)}">
+      <button class="btn sq" data-act="fd-amt-step" data-d="1" aria-label="More">+</button>
+      <span class="unit">${esc(main.unit)}</span>
+    </div>` : ''}
     <div class="panel sunken fd-macros" id="fd-macros">${fdMacros()}</div>
-    <p class="muted small fd-after">After this: <span class="nw">${fmt(t.cal + (fd.entry ? 0 : f.cal * q))}/${fmt(tg.cal)} kcal</span> · <span class="nw">${r0(t.p + (fd.entry ? 0 : f.p * q))}/${tg.p}g protein</span></p>
+    <p class="muted small fd-after" id="fd-after">${afterLine()}</p>
     ${field('Meal', select('meal', MEALS.map((m) => [m, m]), fd.meal, { data: 'data-change="fd-meal"' }))}
     <div class="btn-row">
       ${btn(fd.entry ? 'Save' : `Add to ${fd.meal}`, 'fd-add', { cls: 'primary grow' })}
@@ -410,8 +441,19 @@ on({
   'fd-qty': (el) => {
     const v = num(el.value, 0);
     fd.qty = fd.unit === 'g' ? v / fd.food.g : v;
-    const box = document.getElementById('fd-macros');
-    if (box) box.innerHTML = fdMacros();
+    refreshAmt('qty');
+  },
+  // by amount: "9" cherries -> 1.5 servings; - / + add or take away one cherry (or 1/4 cup, 1 oz...)
+  'fd-amt-in': (el) => {
+    const m = mainAmount(fd.food.serving); const v = num(el.value, 0);
+    if (m && v > 0) { fd.qty = v / m.n; refreshAmt('amt'); }
+  },
+  'fd-amt-step': (el) => {
+    const m = mainAmount(fd.food.serving); if (!m) return;
+    const cur = m.n * fd.qty;
+    const next = Math.max(m.step, Math.round((cur + Number(el.dataset.d) * m.step) / m.step) * m.step);
+    fd.qty = next / m.n;
+    drawModals();
   },
   'fd-step': (el) => {
     const d = Number(el.dataset.d);
