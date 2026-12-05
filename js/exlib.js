@@ -204,6 +204,7 @@ const MORE = [
   R('toe-touch', 'Toe Touches', 'Core', 'body', 'body', 'abs', '', [10, 22, 38, 55, 75], '', 45),
   R('hkr', 'Hanging Knee Raise', 'Core', 'body', 'body', 'abs', 'forearms', [3, 10, 18, 28, 38], '', 60),
   R('lying-leg-raise', 'Lying Leg Raise', 'Core', 'body', 'body', 'abs', '', [5, 15, 28, 42, 60], '', 45),
+  R('flutter-kicks', 'Flutter Kicks', 'Core', 'time', 'body', 'abs', 'quads', null, '', 30),
   R('cable-crunch', 'Cable Crunch', 'Core', 'weight', 'cable', 'abs', 'obliques', [0.3, 0.5, 0.8, 1.1, 1.4], '', 60),
   R('woodchopper', 'Cable Woodchopper', 'Core', 'weight', 'cable', 'obliques,abs', '', [0.15, 0.25, 0.4, 0.58, 0.78], '', 60),
   R('russian-twist', 'Russian Twist', 'Core', 'weight', 'other', 'obliques,abs', '', [0.04, 0.08, 0.14, 0.21, 0.28], '', 45),
@@ -320,6 +321,7 @@ const list = (s) => (s ? s.split(',') : []);
 
 // Coaching cues for library exercises that have them
 const CUES = {
+  'flutter-kicks': ['On your back, hands under your hips, legs straight and a few inches off the floor', 'Kick up and down in small quick strokes, toes pointed', 'Low back stays pressed into the floor - raise the legs higher if it arches. Log the time'],
   'hk-cable-press': ['Pulley low behind you, half kneeling facing away - knee down on the same side as the pressing arm', 'Handle at your shoulder, press up and forward at about 45 degrees (the landmine angle), reach at the end', 'Squeeze the down-side glute, ribs down, don\'t let the cable twist you', 'One arm: reps per side. Both hands on one handle works too - log the stack weight'],
   'hk-db-landmine': ['One knee down - the knee on the same side as the dumbbell, other foot flat in front', 'Dumbbell at your shoulder, press up and slightly forward (about 45 degrees, like a landmine)', 'Squeeze the glute of the down knee, ribs down, no leaning or twisting', 'Weight is the one dumbbell; reps are per side - do your weaker side first'],
   'sa-db-bench': ['Free hand grips the bench, hips stay flat', 'Do your weaker side first, then match its reps', 'Weight is per dumbbell; reps are per side'],
