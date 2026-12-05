@@ -112,6 +112,7 @@ const MORE = [
   R('z-press', 'Z Press', 'Shoulders', 'weight', 'barbell', 'delts,triceps', 'abs', [0.3, 0.45, 0.65, 0.9, 1.15], '', 120),
   R('landmine-press', 'Landmine Press', 'Shoulders', 'weight', 'barbell', 'delts,chest', 'triceps', [0.15, 0.25, 0.4, 0.55, 0.7], '', 90),
   R('hk-db-landmine', 'Half-Kneeling One-Arm Dumbbell Landmine Press', 'Shoulders', 'weight', 'dumbbell', 'delts,chest', 'triceps,obliques,abs', [0.12, 0.2, 0.32, 0.45, 0.6], 'db', 90),
+  R('hk-cable-press', 'Half-Kneeling Angled Cable Press (landmine-style)', 'Shoulders', 'weight', 'cable', 'delts,chest', 'triceps,obliques,abs', [0.1, 0.18, 0.3, 0.42, 0.55], '', 75),
   R('pike-pushup', 'Pike Push-ups', 'Shoulders', 'body', 'body', 'delts,triceps', 'chest', [2, 8, 15, 24, 34], '', 60),
   R('lat-raise', 'Dumbbell Lateral Raise', 'Shoulders', 'weight', 'dumbbell', 'delts', 'traps', [0.05, 0.1, 0.17, 0.26, 0.36], 'db', 60),
   R('cable-lat-raise', 'Cable Lateral Raise', 'Shoulders', 'weight', 'cable', 'delts', '', [0.03, 0.07, 0.12, 0.18, 0.25], '', 60),
@@ -319,6 +320,7 @@ const list = (s) => (s ? s.split(',') : []);
 
 // Coaching cues for library exercises that have them
 const CUES = {
+  'hk-cable-press': ['Pulley low behind you, half kneeling facing away - knee down on the same side as the pressing arm', 'Handle at your shoulder, press up and forward at about 45 degrees (the landmine angle), reach at the end', 'Squeeze the down-side glute, ribs down, don\'t let the cable twist you', 'One arm: reps per side. Both hands on one handle works too - log the stack weight'],
   'hk-db-landmine': ['One knee down - the knee on the same side as the dumbbell, other foot flat in front', 'Dumbbell at your shoulder, press up and slightly forward (about 45 degrees, like a landmine)', 'Squeeze the glute of the down knee, ribs down, no leaning or twisting', 'Weight is the one dumbbell; reps are per side - do your weaker side first'],
   'sa-db-bench': ['Free hand grips the bench, hips stay flat', 'Do your weaker side first, then match its reps', 'Weight is per dumbbell; reps are per side'],
   'deficit-pushup': ['Hands on dumbbells (or plates) so your chest sinks below your hands', 'Tight plank, elbows about 45 degrees', 'Slow down, drive up'],
