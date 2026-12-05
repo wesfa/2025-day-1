@@ -1,11 +1,11 @@
 // Gym: program, workout logger, history, exercise library, plate calculator.
-import { S, save, getEx, allExercises, activeWorkout, doneWorkouts, lastSetsFor, nextTemplate, plannedLift } from './store.js';
+import { S, save, getEx, allExercises, activeWorkout, doneWorkouts, lastSetsFor, nextTemplate, plannedLift, currentWeight } from './store.js';
 import { EX_CATS, SET_LABELS, DEFAULT_TEMPLATES } from './program.js';
 import { e1rm, platesFor } from './calc.js';
 import { dayKey, addDays, parseDay, prettyDay, esc, r0, num, fmt, uid, fmtDuration, fmtLength, nwPairs, buzz, HAPTIC, toMin, fmtTime } from './util.js';
 import { win, group, btn, field, select, on, actions, openModal, closeModal, closeAllModals, rerender, drawModals, toast, confirmBox, msgBox, beep, unlockAudio, formData, go } from './ui.js';
 import { icon } from './icons.js';
-import { MUSCLES, EQUIPMENT, EX_META } from './exlib.js';
+import { MUSCLES, EQUIPMENT, EX_META, isAssist } from './exlib.js';
 import { exerciseRanks, isRanked } from './strength.js';
 import { badge, openRankDetail } from './ranks.js';
 import { coach, RPE_LEFT, rangeText, fmtSet } from './coach.js';
@@ -75,12 +75,17 @@ export function renderGym() {
   `, { ico: 'dumbbell' });
 }
 
+// Estimated max and load of a set; on an assist machine that's bodyweight minus the assistance
+const loadOf = (exId, s) => (isAssist(exId) ? Math.max(0, currentWeight() - num(s.w)) : num(s.w));
+const setE1 = (exId, s) => e1rm(loadOf(exId, s), s.r);
+const wTxt = (exId, s) => (isAssist(exId) ? `${num(s.w)} assist` : s.w);
+
 function volume(w) {
   let v = 0;
   for (const e of w.ex) {
     const t = getEx(e.ex).type;
     if (t !== 'weight') continue;
-    for (const s of e.sets) if (s.done) v += num(s.w) * num(s.r);
+    for (const s of e.sets) if (s.done) v += loadOf(e.ex, s) * num(s.r);
   }
   return v;
 }
@@ -147,6 +152,7 @@ export function renderWorkout() {
     const rk = ranks[e.ex];
     let [l1, l2] = SET_LABELS[ex.type] || SET_LABELS.weight;
     if (ex.type === 'weight' && EX_META[e.ex] && EX_META[e.ex].db) l1 = 'lb each';   // weight of ONE dumbbell
+    if (isAssist(e.ex)) l1 = 'assist';   // assist machine: the help, less = harder
     const noLoad = ex.type === 'body' && ex.cat === 'Power';   // jumps: no added weight
     if (noLoad) l1 = '';
     const last = lastSetsFor(e.ex, w.id, w.start);
@@ -402,6 +408,16 @@ const BIG_LOWER = new Set(['back-squat', 'front-squat', 'trap-dl', 'rdl', 'hip-t
 function overload(ex, e, last) {
   if (ex.type !== 'weight' || !last || !last.sets.length) return null;
   const target = firstNum(e.tr);
+  if (isAssist(ex.id)) {   // assist machine: the "top" set is the one with the least help, and progress is less help
+    if (!target) return null;
+    const least = Math.min(...last.sets.map((s) => num(s.w)));
+    const sets = last.sets.filter((s) => num(s.w) === least);
+    if (sets.every((s) => num(s.r) >= target)) {
+      const next = Math.max(0, least - (least > 20 ? 10 : 5));
+      return { up: true, w: next, msg: least ? `You hit ${target} reps with ${least} assist - try ${next} today` : `${target} reps with no assist - time for real reps` };
+    }
+    return { up: false, w: least, msg: `Missed some reps at ${least} assist - stay there and own it` };
+  }
   const top = Math.max(...last.sets.map((s) => num(s.w)));
   if (!target || !top) return null;
   const topSets = last.sets.filter((s) => num(s.w) === top);
@@ -418,7 +434,7 @@ function bestBefore(exId, w) {
   let best = 0;
   for (const o of S.workouts) {
     if (!o.end || o.id === w.id || o.start >= w.start) continue;
-    for (const e of o.ex) if (e.ex === exId) for (const s of e.sets) if (s.done) best = Math.max(best, e1rm(s.w, s.r));
+    for (const e of o.ex) if (e.ex === exId) for (const s of e.sets) if (s.done) best = Math.max(best, setE1(exId, s));
   }
   return best;
 }
@@ -427,7 +443,7 @@ function findPRs(w) {
   for (const e of w.ex) {
     if (getEx(e.ex).type !== 'weight') continue;
     let top = null;
-    for (const s of e.sets) if (s.done) { const v = e1rm(s.w, s.r); if (v && (!top || v > top.e)) top = { e: v, w: num(s.w), r: num(s.r) }; }
+    for (const s of e.sets) if (s.done) { const v = setE1(e.ex, s); if (v && (!top || v > top.e)) top = { e: v, w: wTxt(e.ex, s), r: num(s.r) }; }
     if (!top) continue;
     const prev = bestBefore(e.ex, w);
     if (prev && top.e > prev + 0.5) out.push({ name: getEx(e.ex).name, ...top });
@@ -567,7 +583,7 @@ on({
   'ex-info': (el) => openExInfo(el.dataset.id),
 });
 
-const setTxt = (s) => `${num(s.w) ? `${s.w}x${s.r}` : s.r}${s.rpe ? `@${s.rpe}` : ''}`;
+const setTxt = (s, exId) => `${exId && isAssist(exId) ? `${num(s.w)}a x${s.r}` : num(s.w) ? `${s.w}x${s.r}` : s.r}${s.rpe ? `@${s.rpe}` : ''}`;
 
 function exHistory(exId) {
   const out = [];
@@ -582,7 +598,7 @@ function openExInfo(id) {
   const ex = getEx(id);
   const hist = exHistory(id);
   let best = null;
-  for (const h of hist) for (const s of h.sets) { const v = e1rm(s.w, s.r); if (v && (!best || v > best.e)) best = { e: v, w: s.w, r: s.r, date: h.date }; }
+  for (const h of hist) for (const s of h.sets) { const v = setE1(id, s); if (v && (!best || v > best.e)) best = { e: v, w: wTxt(id, s), r: s.r, date: h.date }; }
   const meta = EX_META[id];
   const mus = meta ? `<p class="small"><b>Works:</b> ${esc(meta.m.map((k) => MUSCLES[k].name).join(', '))}${meta.s.length ? ` <span class="muted">· helps: ${esc(meta.s.map((k) => MUSCLES[k].name).join(', '))}</span>` : ''}</p>` : '';
   const rk = exerciseRanks().find((x) => x.exId === id);
@@ -592,7 +608,7 @@ function openExInfo(id) {
     ${ex.why ? `<p class="why">${esc(ex.why)}</p>` : ''}
     ${ex.cues && ex.cues.length ? group('Coaching cues', `<ol class="cues">${ex.cues.map((c) => `<li>${esc(c)}</li>`).join('')}</ol>`) : ''}
     ${best ? group('Personal best', `<p>${icon('trophy', 16)} <b>${best.w} x ${best.r}</b> on ${esc(prettyDay(best.date))}</p><p>Estimated 1-rep max: <b class="vt">${r0(best.e)}</b> lb</p>`) : ''}
-    ${group('History', hist.length ? hist.slice(0, 8).map((h) => `<div class="hist-line"><span>${esc(prettyDay(h.date, { short: true }))}</span><span>${h.sets.map(setTxt).join(', ')}</span></div>`).join('') : '<p class="empty">No history yet.</p>')}
+    ${group('History', hist.length ? hist.slice(0, 8).map((h) => `<div class="hist-line"><span>${esc(prettyDay(h.date, { short: true }))}</span><span>${h.sets.map((x) => setTxt(x, id)).join(', ')}</span></div>`).join('') : '<p class="empty">No history yet.</p>')}
     <div class="btn-row">${btn('Close', 'modal-close', { cls: 'grow' })}</div>
   `, { cls: 'dialog', close: 'modal-close', ico: 'book' }));
 }
@@ -603,8 +619,8 @@ function openPRs() {
   for (const w of doneWorkouts()) for (const e of w.ex) {
     if (getEx(e.ex).type !== 'weight') continue;
     for (const s of e.sets) {
-      const v = e1rm(s.w, s.r);
-      if (v && (!best[e.ex] || v > best[e.ex].e)) best[e.ex] = { e: v, w: s.w, r: s.r, date: w.date };
+      const v = setE1(e.ex, s);
+      if (v && (!best[e.ex] || v > best[e.ex].e)) best[e.ex] = { e: v, w: wTxt(e.ex, s), r: s.r, date: w.date };
     }
   }
   const rows = Object.entries(best).sort((a, b) => b[1].e - a[1].e).map(([id, b]) => `
@@ -621,7 +637,7 @@ function openWorkoutDetail(id) {
   if (!w) return;
   openModal(() => win(esc(w.name), `
     <p class="muted">${esc(prettyDay(w.date))} · ${fmtLength(w.end - w.start)} · ${fmt(volume(w))} lb</p>
-    ${w.ex.map((e) => `<div class="hist-line"><span>${esc(getEx(e.ex).name)}</span><span>${e.sets.map(setTxt).join(', ')}</span></div>`).join('')}
+    ${w.ex.map((e) => `<div class="hist-line"><span>${esc(getEx(e.ex).name)}</span><span>${e.sets.map((x) => setTxt(x, e.ex)).join(', ')}</span></div>`).join('')}
     ${w.notes ? `<p class="why">"${esc(w.notes)}"</p>` : ''}
     <div class="btn-row">${btn('Change date', 'past-edit', { ico: 'calendar', data: `data-id="${w.id}"` })}${btn('Delete', 'wd-del', { cls: 'danger', data: `data-id="${w.id}"` })}${btn('Close', 'modal-close', { cls: 'grow' })}</div>
   `, { cls: 'dialog', close: 'modal-close', ico: 'dumbbell' }));

@@ -98,6 +98,8 @@ const MORE = [
   R('diamond-pushup', 'Diamond Push-ups', 'Upper Push', 'body', 'body', 'triceps,chest', 'delts', [3, 12, 24, 38, 52], '', 60),
   R('archer-pushup', 'Archer Push-ups', 'Upper Push', 'body', 'body', 'chest', 'triceps,delts', [1, 4, 9, 15, 22], '', 60),
   R('bench-dips', 'Bench Dips', 'Upper Push', 'body', 'body', 'triceps', 'chest,delts', [5, 15, 28, 42, 60], '', 60),
+  // assist machines: the number you type is the ASSISTANCE (counterweight) - less is harder. 'assist' flag.
+  R('assisted-dip', 'Assisted Dip (machine)', 'Upper Push', 'weight', 'machine', 'chest,triceps', 'delts', null, 'assist', 90),
   R('fe-bench-dips', 'Feet-Elevated Bench Dips', 'Upper Push', 'body', 'body', 'triceps', 'chest,delts', [3, 11, 21, 33, 46], '', 60),
   R('std-pushup', 'Push-ups', 'Upper Push', 'body', 'body', 'chest,triceps', 'delts,abs', [5, 18, 32, 48, 66], '', 60),
   R('deficit-pushup', 'Deficit Push-ups', 'Upper Push', 'body', 'body', 'chest,triceps', 'delts,abs', [4, 15, 28, 42, 58], '', 60),
@@ -134,6 +136,8 @@ const MORE = [
   R('one-arm-pd', 'Single-Arm Lat Pulldown', 'Upper Pull', 'weight', 'cable', 'lats', 'biceps', [0.2, 0.35, 0.5, 0.68, 0.88], '', 75),
   R('straight-arm-pd', 'Straight-Arm Pulldown', 'Upper Pull', 'weight', 'cable', 'lats', 'triceps,abs', [0.2, 0.35, 0.55, 0.78, 1.0], '', 75),
   R('pullover', 'Dumbbell Pullover', 'Upper Pull', 'weight', 'dumbbell', 'lats,chest', 'triceps', [0.15, 0.28, 0.42, 0.6, 0.8], '', 75),
+  R('assisted-pullup', 'Assisted Pull-up (machine)', 'Upper Pull', 'weight', 'machine', 'lats', 'biceps,upperback', null, 'assist', 90),
+  R('assisted-chinup', 'Assisted Chin-up (machine)', 'Upper Pull', 'weight', 'machine', 'lats,biceps', 'upperback', null, 'assist', 90),
   R('chinup', 'Chin-ups', 'Upper Pull', 'body', 'body', 'lats,biceps', 'upperback,forearms', [1, 6, 13, 21, 29], '', 120),
   R('inverted-row', 'Inverted Row', 'Upper Pull', 'body', 'body', 'upperback,lats', 'biceps,reardelts', [3, 10, 18, 26, 35], '', 75),
   R('muscle-up', 'Muscle-ups', 'Upper Pull', 'body', 'body', 'lats,triceps,chest', 'biceps,delts,abs', [1, 2, 6, 12, 18], '', 120),
@@ -376,11 +380,14 @@ const CUES = {
   'it-roll': ['Roller under the outside of the thigh or the quads', 'Roll slowly, pause on tight spots', 'Log time'],
   'stationary-bike': ['Seat at hip height: slight knee bend at the bottom', 'Log the time; easy spin to warm up, harder intervals to train', 'Recumbent is easier on the back and knees'],
   'treadmill': ['Log the time', 'Walking at an incline is easy on the knees and great for cardio', 'Look forward, not down'],
+  'assisted-pullup': ['Type the ASSIST weight (the counterweight) - less assist = harder', 'Full hang at the bottom, chin over the bar', 'The coach lowers the assist as you get stronger - at 0 you\'re doing real pull-ups'],
+  'assisted-chinup': ['Type the ASSIST weight - less assist = harder', 'Palms facing you, full hang to chin over the bar', 'Drive elbows down to your ribs'],
+  'assisted-dip': ['Type the ASSIST weight - less assist = harder', 'Lower until upper arms are about level, chest slightly forward', 'Shoulders down, no shrugging'],
   'ube': ['Seat so your arms are almost straight at the far point', 'Forward and backward; log the time', 'Smooth and steady'],
 };
 
 export const MORE_EXERCISES = MORE.map(([id, name, cat, type, eq, , , , flags, rest]) => ({
-  id, name, cat, type, rest, eq, cues: CUES[id] || [], why: '', ...(flags === 'db' ? { perHand: true } : {}),
+  id, name, cat, type, rest, eq, cues: CUES[id] || [], why: '', ...(flags === 'db' ? { perHand: true } : {}), ...(flags === 'assist' ? { assist: true } : {}),
 }));
 
 // id -> { m: primary[], s: secondary[], eq, std, db, stretch, cardio }
@@ -389,5 +396,7 @@ for (const [id, [m, s, eq, std, flags]] of Object.entries(CORE_META)) {
   EX_META[id] = { m: list(m), s: list(s), eq, std, db: flags === 'db', stretch: flags === 'stretch', cardio: flags === 'cardio' };
 }
 for (const [id, , , , eq, m, s, std, flags] of MORE) {
-  EX_META[id] = { m: list(m), s: list(s), eq, std, db: flags === 'db', stretch: flags === 'stretch', cardio: flags === 'cardio', warm: flags === 'warm' };
+  EX_META[id] = { m: list(m), s: list(s), eq, std, db: flags === 'db', stretch: flags === 'stretch', cardio: flags === 'cardio', warm: flags === 'warm', assist: flags === 'assist' };
 }
+// Assist machines: the weight you type is help, so the load you move is bodyweight minus it
+export const isAssist = (id) => !!(EX_META[id] && EX_META[id].assist);

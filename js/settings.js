@@ -13,7 +13,7 @@ import { setSkyActive, skyState, skyLabel, skySettings, refreshWeather, useMyLoc
 
 const fmtN = (n) => Math.round(n || 0).toLocaleString('en-US');
 
-export const APP_VERSION = '1.28.2';
+export const APP_VERSION = '1.28.3';
 
 export const THEMES = {
   dusk: 'City (live sky)',

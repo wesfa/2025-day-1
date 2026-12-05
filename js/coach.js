@@ -7,7 +7,7 @@
 // A set at RPE 7 or easier means go heavier: the next set goes up a weight whenever the reps still land in the range.
 // Estimated max with RPE = weight x (1 + (reps + reps left) / 30)   (Epley, counting the reps you had left)
 import { S, getEx, lastSetsFor, currentWeight } from './store.js';
-import { EX_META } from './exlib.js';
+import { EX_META, isAssist } from './exlib.js';
 import { num } from './util.js';
 import { shortNight } from './sleep.js';
 
@@ -55,11 +55,12 @@ function plannedSets(ex, e) {
 // RPE 6 means "4 or more left" - people usually have more in the tank than they think, so call it 5
 const left = (rpe) => { const v = num(rpe) || UNRATED; return v <= 6 ? 5 : 10 - v; };
 const isEasy = (rpe) => num(rpe) > 0 && num(rpe) <= 7;   // 3+ reps left: time to go heavier
-// Estimated max of a set (for bodyweight moves: of bodyweight + added weight)
-export function setMax(set, isBody, bw) {
+// Estimated max of a set (for bodyweight moves: of bodyweight + added weight; on an assist machine: of bodyweight
+// minus the assistance - the load you actually move)
+export function setMax(set, isBody, bw, assist = false) {
   const r = num(set.r);
   if (r <= 0) return 0;
-  const load = (isBody ? bw : 0) + num(set.w);
+  const load = assist ? bw - num(set.w) : (isBody ? bw : 0) + num(set.w);
   if (load <= 0) return 0;
   return load * (1 + Math.min(r + left(set.rpe), 30) / 30);
 }
@@ -79,6 +80,7 @@ const clampR = (r, lo, hi) => Math.max(lo, Math.min(hi, r));
 // easy = the set it's based on had 3+ reps left: go up a weight whenever the reps still land in the range.
 // Returns { w, r, held } - held is the heavier weight it skipped because the reps would drop under the range.
 function pick(ex, max, ref, lo, hi, rir, isBody, bw, easy) {
+  if (isAssist(ex.id)) return pickAssist(max, ref, lo, hi, rir, bw, easy);
   if (isBody) {
     const added = num(ref);
     if (ex.cat === 'Power') return { w: added ? String(added) : '', r: hi };   // jumps: crisp reps, never add weight
@@ -117,6 +119,32 @@ function pick(ex, max, ref, lo, hi, rir, isBody, bw, easy) {
   return { w: String(w), r: clampR(r, lo, hi) };
 }
 
+// The same thing run backwards for assist machines: the number is help, so going "heavier" means LESS assistance.
+// Machines move in 10 lb steps (5 lb once it's small). At 0 you're doing the real thing.
+const assistStep = (a) => (a > 20 ? 10 : 5);
+function pickAssist(max, ref, lo, hi, rir, bw, easy) {
+  const mid = Math.round((lo + hi) / 2);
+  const cap = Math.max(0, bw - 20);                                      // never more help than nearly all of you
+  const forReps = (reps) => Math.min(cap, Math.max(0, bw - loadFor(max, reps, rir)));
+  let a = ref === '' || ref == null ? NaN : num(ref);
+  if (!(a >= 0)) a = Math.min(cap, Math.ceil(forReps(mid) / 5) * 5);    // first set: enough help to land mid-range
+  let r = Math.round(repsAt(max, bw - a, rir));
+  if (r > hi && a > 0) {                                                 // too easy: take help away so reps land mid-range
+    let na = Math.ceil(forReps(mid) / 5) * 5;
+    if (na >= a) na = a - assistStep(a);
+    a = Math.max(0, na); r = Math.round(repsAt(max, bw - a, rir));
+  } else if (r < lo) {                                                   // too hard: more help
+    let na = Math.ceil(forReps(lo + (hi > lo ? 1 : 0)) / 5) * 5;
+    if (na <= a) na = a + assistStep(a);
+    a = Math.min(cap, na); r = Math.round(repsAt(max, bw - a, rir));
+  } else if (easy && a > 0) {                                            // easy set: one step less help if reps still land
+    const na = Math.max(0, a - assistStep(a));
+    const r2 = Math.round(repsAt(max, bw - na, rir));
+    if (r2 >= lo) { a = na; r = r2; } else return { w: String(a), r: clampR(r, lo, hi), held: na };
+  }
+  return { w: String(a), r: clampR(r, lo, hi) };
+}
+
 // Everything the workout screen shows for exercise i of workout w:
 // { lo, hi, sets, rpe, next: { w, r, why } | null, advice, first }
 export function coach(w, i) {
@@ -129,32 +157,36 @@ export function coach(w, i) {
   const rir = 10 - rpeT;
   const sets = plannedSets(ex, e);
   const isBody = ex.type === 'body';
+  const assist = isAssist(ex.id);
   const bw = currentWeight();
   const out = { lo, hi, sets, rpe: rpeT, next: null, advice: '', first: false };
+  // on an assist machine the change is in assistance: less help = harder
+  const change = (dw) => (assist ? (dw < 0 ? `assist down ${-dw} lb` : `assist up ${dw} lb`) : (dw < 0 ? `down ${-dw} lb` : `up ${dw} lb`));
+  const tag = (nx) => (assist ? { ...nx, assist: true } : nx);
   const done = e.sets.filter((s) => s.done && num(s.r) > 0);
 
   if (done.length) {
     const s = done[done.length - 1];
     const easy = isEasy(s.rpe);
-    const max = setMax(s, isBody, bw) * (easy ? 1 : 0.98);   // each hard set leaves you a little more tired
-    const nx = pick(ex, max, s.w, lo, hi, rir, isBody, bw, easy);
+    const max = setMax(s, isBody, bw, assist) * (easy ? 1 : 0.98);   // each hard set leaves you a little more tired
+    const nx = pick(ex, max, s.w, lo, hi, rir, isBody, bw, easy);   // (assist machines: pickAssist)
     const dw = num(nx.w) - num(s.w);
     const rpe = num(s.rpe);
     const rated = rpe ? `RPE ${rpe}` : 'Last set';
     const aim = rpe ? `${rated} (aim ${rpeT})` : rated;
     let why = '';
-    if (dw < 0) why = `${aim}: down ${-dw} lb`;
-    else if (dw > 0) why = `${aim}: up ${dw} lb`;
-    else if (nx.held) why = `${rated} was easy: more reps (${nx.held} would drop you under ${lo})`;
-    else if (nx.r < num(s.r)) why = rpe >= 9.5 ? `${rated} was all-out: ${nx.r} reps keeps 2 in the tank` : isBody ? 'A rep or so drops as you tire' : 'Same weight: a rep or so drops as you tire';
+    if (dw) why = `${aim}: ${change(dw)}`;
+    else if (nx.held != null) why = `${rated} was easy: more reps (${nx.held}${assist ? ' lb assist' : ''} would drop you under ${lo})`;
+    else if (nx.r < num(s.r)) why = rpe >= 9.5 ? `${rated} was all-out: ${nx.r} reps keeps 2 in the tank` : isBody ? 'A rep or so drops as you tire' : assist ? 'Same assist: a rep or so drops as you tire' : 'Same weight: a rep or so drops as you tire';
     else if (nx.r > num(s.r)) why = rpe && rpe <= 7 ? `${rated} felt easy: go for ${nx.r}` : 'You had more in you: one more rep';
     if (ex.cat === 'Power' && isBody) why = 'Every rep explosive - stop if they slow down';
-    out.next = { w: nx.w, r: nx.r, why };
-    if (num(s.rpe) >= 10 && num(s.r) < lo) out.advice = 'That was a grind under your rep range - the next set is lighter.';
+    out.next = tag({ w: nx.w, r: nx.r, why });
+    if (assist && num(nx.w) === 0 && num(s.w) === 0) out.advice = 'No assist needed - next time try the real thing (bodyweight pull-ups / dips).';
+    if (num(s.rpe) >= 10 && num(s.r) < lo) out.advice = assist ? 'That was a grind under your rep range - more assist next set.' : 'That was a grind under your rep range - the next set is lighter.';
     else if (done.length >= sets) {
       const easy = num(s.rpe) && num(s.rpe) <= 7 && done.length < sets + 2;
       out.advice = easy
-        ? `Felt easy (RPE ${s.rpe}) - one more set at ${fmtSet(nx, isBody)}.`
+        ? `Felt easy (RPE ${s.rpe}) - one more set at ${fmtSet(tag(nx), isBody)}.`
         : `${done.length} hard sets done - that's enough for growth. Next exercise.`;
       out.enough = !easy;
     } else out.setNo = done.length + 1;
@@ -165,12 +197,13 @@ export function coach(w, i) {
   const lastDone = last ? last.sets.filter((s) => num(s.r) > 0) : [];
   if (!lastDone.length) {
     out.first = true;
-    out.advice = isBody ? `First time: do ${lo}-${hi} reps, then rate it.` : `First time: pick a weight you could do about ${hi} times, then rate the set and I'll take it from there.`;
+    out.advice = assist ? `First time: set the assist so you could do about ${hi} reps (more assist = easier), then rate the set and I'll take it from there.`
+      : isBody ? `First time: do ${lo}-${hi} reps, then rate it.` : `First time: pick a weight you could do about ${hi} times, then rate the set and I'll take it from there.`;
     return out;
   }
   // best set last time, then progress: more when you had reps left, none after a grind
   let best = null;
-  for (const s of lastDone) { const m = setMax(s, isBody, bw); if (!best || m > best.m) best = { m, s }; }
+  for (const s of lastDone) { const m = setMax(s, isBody, bw, assist); if (!best || m > best.m) best = { m, s }; }
   const rpes = lastDone.map((s) => num(s.rpe)).filter(Boolean);
   const hardest = rpes.length ? Math.max(...rpes) : 0;
   let gain = hardest ? (hardest <= 8.5 ? 1.02 : hardest < 10 ? 1.01 : 1.0) : 1.01;
@@ -178,21 +211,25 @@ export function coach(w, i) {
   if (short) gain *= 0.97;
   const nx = pick(ex, best.m * gain, best.s.w, lo, hi, rir, isBody, bw, isEasy(hardest));
   const dw = num(nx.w) - num(best.s.w);
-  const lastTxt = `${fmtSet(best.s, isBody)}${num(best.s.rpe) ? ` @${best.s.rpe}` : ''}`;
+  const lastTxt = `${fmtSet(tag(best.s), isBody)}${num(best.s.rpe) ? ` @${best.s.rpe}` : ''}`;
+  // "harder" = more weight, or less assistance on an assist machine
+  const harder = assist ? dw < 0 : dw > 0;
   let why;
-  if (dw > 0) why = `Last time ${lastTxt}: up ${dw} lb`;
-  else if (dw < 0) why = nx.r > num(best.s.r) ? `Last time ${lastTxt}: lighter, ${lo}-${hi} reps` : `Last time ${lastTxt}: a bit lighter today`;
-  else if (nx.r > num(best.s.r)) why = `Last time ${lastTxt}: +${nx.r - num(best.s.r)} rep${nx.r - num(best.s.r) > 1 ? 's' : ''}${nx.held ? ` (${nx.held} is too big a jump yet)` : ''}`;
+  if (dw && harder) why = `Last time ${lastTxt}: ${change(dw)}`;
+  else if (dw) why = nx.r > num(best.s.r) ? `Last time ${lastTxt}: ${assist ? `more assist (${change(dw)})` : 'lighter'}, ${lo}-${hi} reps` : `Last time ${lastTxt}: ${assist ? change(dw) : 'a bit lighter today'}`;
+  else if (nx.r > num(best.s.r)) why = `Last time ${lastTxt}: +${nx.r - num(best.s.r)} rep${nx.r - num(best.s.r) > 1 ? 's' : ''}${nx.held != null ? ` (${nx.held}${assist ? ' lb assist' : ''} is too big a jump yet)` : ''}`;
   else why = `Last time ${lastTxt} - same again`;
   if (short) why += ' · short sleep, 3% easier';
   if (ex.cat === 'Power' && isBody) why = 'Every rep explosive - stop if they slow down';
-  out.next = { w: nx.w, r: nx.r, why };
+  out.next = tag({ w: nx.w, r: nx.r, why });
+  if (assist && num(nx.w) === 0) out.advice = 'You\'re at 0 assist - time for real bodyweight reps.';
   out.setNo = 1;
   return out;
 }
 
 export function fmtSet(s, isBody) {
   const w = num(s.w);
+  if (s.assist) return `${w} assist x ${s.r}`;
   if (isBody) return w ? `+${w} x ${s.r}` : `${s.r} reps`;
   return `${s.w} x ${s.r}`;
 }
