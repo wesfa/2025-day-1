@@ -544,7 +544,9 @@ html .set-swipe .set-trash .px-ico { filter: brightness(0) invert(1); }
 .cues li { margin: 4px 0; }
 .hist-line { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px dotted var(--lo); font-size: 15px; }
 .hist-line span:last-child { text-align: right; font-family: 'VT323', monospace; font-size: 20px; }
-.te-row { display: grid; grid-template-columns: 1fr 50px auto 72px 42px 42px; gap: 4px; align-items: center; padding: 5px 0; border-bottom: 1px dotted var(--lo); }
+.te-row { padding: 6px 0; border-bottom: 1px dotted var(--lo); }
+.te-row .te-name { display: block; margin-bottom: 4px; }
+.te-ctl { display: grid; grid-template-columns: 56px auto 80px 1fr 44px 44px 44px; gap: 4px; align-items: center; }
 .te-name { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
 .te-row .inp { padding: 4px; text-align: center; min-height: 40px; }
 .bar-vis { display: flex; align-items: center; gap: 2px; min-height: 100px; padding: 6px; margin: 8px 0; background: var(--field); overflow-x: auto; }
@@ -1481,3 +1483,10 @@ p, li, .row-sub, .coach-tip, .alert span, .goal-adj span { text-wrap: pretty; }
 .link-btn { min-height: 32px; padding: 0 6px; background: none; border: 0; color: var(--accent); font: inherit; text-decoration: underline; cursor: pointer; }
 /* logging a workout for an earlier day */
 .wo-past { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin: 0 0 6px; padding: 6px 10px; font-size: 14px; background: var(--field); border-left: 2px solid var(--accent); }
+
+/* exercise picker: tick several, add them all at once */
+.row.xp-on { background: var(--field); }
+.xp-tick { min-width: 44px; font-weight: 400; }
+.xp-tick.on { background: var(--accent); color: #1a1208; border-color: var(--accent); }
+.xp-bar { position: sticky; bottom: 0; margin: 8px -10px -10px; padding: 8px 10px 10px; background: var(--face); border-top: 1px solid var(--lo); z-index: 2; }
+.xp-sel { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 4px; }

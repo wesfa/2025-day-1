@@ -277,10 +277,11 @@ on({
     const ex = getEx(e.ex);
     const pick = await msgBox({
       title: ex.name, ico: 'dumbbell', text: '<p>Swipe a set left to delete it.</p>',
-      buttons: [...(ex.type === 'weight' ? [['Plate calculator', 'plates']] : []), ...(i > 0 ? [['Move up', 'up']] : []), ['Remove exercise', 'remove'], ['Cancel', false]],
+      buttons: [...(ex.type === 'weight' ? [['Plate calculator', 'plates']] : []), ...(i > 0 ? [['Move up', 'up']] : []), ...(i < w.ex.length - 1 ? [['Move down', 'down']] : []), ['Remove exercise', 'remove'], ['Cancel', false]],
     });
     if (pick === 'plates') actions['plate-calc-ex'](el);
-    else if (pick === 'up') { [w.ex[i - 1], w.ex[i]] = [w.ex[i], w.ex[i - 1]]; save(); rerender(); }
+    else if (pick === 'up') { [w.ex[i - 1], w.ex[i]] = [w.ex[i], w.ex[i - 1]]; rpeAsk = null; save(); rerender(); }
+    else if (pick === 'down') { [w.ex[i + 1], w.ex[i]] = [w.ex[i], w.ex[i + 1]]; rpeAsk = null; save(); rerender(); }
     else if (pick === 'remove') {
       if (!(await confirmBox(`Remove ${esc(ex.name)} from this workout?`))) return;
       w.ex.splice(i, 1); save(); rerender();
@@ -292,8 +293,10 @@ on({
     const ls = lastSetsFor(e.ex, w.id, w.start);
     openPlates(s ? num(s.w) : ls ? num(ls.sets[0].w) || 135 : 135);
   },
-  'wo-add-ex': () => openExPicker((id) => {
-    const w = activeWorkout(); w.ex.push(makeExEntry(id, 1, '')); save(); closeAllModals(); rerender();
+  'wo-add-ex': () => openExPicker((ids) => {
+    const w = activeWorkout(); for (const id of ids) w.ex.push(makeExEntry(id, 1, ''));
+    save(); closeAllModals(); rerender();
+    toast(`Added ${ids.length} exercise${ids.length > 1 ? 's' : ''}`, 'dumbbell');
   }),
   'wo-notes': (el) => { const w = activeWorkout(); if (w) { w.notes = el.value; save(); } },
   'wo-discard': async () => {
@@ -501,10 +504,17 @@ on({
 });
 
 // ================= Exercise picker / library =================
-const xp = { q: '', cat: '', mus: '', onPick: null };
+// onPick(ids) gets every exercise ticked, in the order they were ticked (tap rows to tick several, then Add)
+const xp = { q: '', cat: '', mus: '', onPick: null, sel: [] };
 export function openExPicker(onPick) {
-  xp.q = ''; xp.cat = ''; xp.onPick = onPick;
+  xp.q = ''; xp.cat = ''; xp.onPick = onPick; xp.sel = [];
   openModal(renderExPicker, { full: true });
+}
+function xpBar() {
+  const n = xp.sel.length;
+  const names = xp.sel.map((id) => getEx(id).name);
+  return `<div class="xp-sel muted small">${n ? esc(names.join(', ')) : 'Tap exercises to pick one or several'}</div>
+    <div class="btn-row">${btn(n ? `Add ${n} exercise${n > 1 ? 's' : ''}` : 'Add', 'xp-add', { cls: 'primary grow', disabled: !n })}${n ? btn('Clear', 'xp-clear') : ''}</div>`;
 }
 // Search matches every word in any order, so "overhead db triceps extension" finds "Dumbbell Overhead Tricep
 // Extension": DB/BB mean dumbbell/barbell and a plural 's' is ignored.
@@ -529,12 +539,15 @@ function xpList() {
   const byCat = cats.map((c) => {
     const items = list.filter((e) => (e.cat || 'Custom') === c);
     if (!items.length) return '';
-    return `<div class="sub-head">${esc(c)}</div>` + items.map((e) => `
-      <div class="row static">
-        <button class="row-main link-row" data-act="${xp.onPick ? 'xp-pick' : 'ex-info'}" data-id="${e.id}"><span class="row-name">${esc(e.name)}</span><span class="row-sub">${esc(sub(e))}</span></button>
+    return `<div class="sub-head">${esc(c)}</div>` + items.map((e) => {
+      const k = xp.sel.indexOf(e.id);
+      return `
+      <div class="row static ${k >= 0 ? 'xp-on' : ''}">
+        <button class="row-main link-row" data-act="${xp.onPick ? 'xp-toggle' : 'ex-info'}" data-id="${e.id}" ${xp.onPick ? `aria-pressed="${k >= 0}"` : ''}><span class="row-name">${esc(e.name)}</span><span class="row-sub">${esc(sub(e))}</span></button>
         ${ranks[e.id] ? `<span class="xp-rank" title="${esc(ranks[e.id].rank.name)}">${badge(ranks[e.id].rank, 22)}</span>` : ''}
-        <span class="row-btns">${xp.onPick ? btn('Add', 'xp-pick', { data: `data-id="${e.id}"`, cls: 'primary' }) : ''}${btn('?', 'ex-info', { data: `data-id="${e.id}"`, cls: 'sq' })}</span>
-      </div>`).join('');
+        <span class="row-btns">${xp.onPick ? `<button class="btn sq xp-tick ${k >= 0 ? 'on' : ''}" data-act="xp-toggle" data-id="${e.id}" aria-label="${k >= 0 ? 'Picked' : 'Pick'} ${esc(e.name)}">${k >= 0 ? k + 1 : '+'}</button>` : ''}${btn('?', 'ex-info', { data: `data-id="${e.id}"`, cls: 'sq' })}</span>
+      </div>`;
+    }).join('');
   }).join('');
   return byCat || '<p class="empty">No exercises match.</p>';
 }
@@ -548,6 +561,7 @@ function renderExPicker() {
     </div>
     <div class="list" id="xp-list">${xpList()}</div>
     <div class="btn-row">${btn('+ Create exercise', 'xp-create')}</div>
+    ${xp.onPick ? `<div class="xp-bar" id="xp-bar">${xpBar()}</div>` : ''}
   `, { cls: 'full-win', close: 'modal-close', ico: 'book' });
 }
 // Typing only refreshes the list - the search box is never redrawn, so fast typing can't drop letters
@@ -563,7 +577,15 @@ on({
   },
   'xp-cat': (el) => { xp.cat = el.value; refreshXp(); },
   'xp-mus': (el) => { xp.mus = el.value; refreshXp(); },
-  'xp-pick': (el) => xp.onPick && xp.onPick(el.dataset.id),
+  'xp-toggle': (el) => {
+    const id = el.dataset.id; const k = xp.sel.indexOf(id);
+    if (k >= 0) xp.sel.splice(k, 1); else xp.sel.push(id);
+    buzz(HAPTIC.press);
+    refreshXp();
+    const bar = document.getElementById('xp-bar'); if (bar) bar.innerHTML = xpBar();
+  },
+  'xp-clear': () => { xp.sel = []; refreshXp(); const bar = document.getElementById('xp-bar'); if (bar) bar.innerHTML = xpBar(); },
+  'xp-add': () => { if (xp.onPick && xp.sel.length) { const ids = xp.sel.slice(); xp.sel = []; xp.onPick(ids); } },
   'xp-create': () => openModal(() => win('Create Exercise', `
     <form id="xc" onsubmit="return false">
       ${field('Name', '<input class="inp" name="name" placeholder="e.g. Sumo Deadlift">')}
@@ -706,12 +728,16 @@ function renderTplEditor() {
     <div class="te-list">
       ${te.items.map((it, i) => `
         <div class="te-row">
-          <span class="te-name">${esc(getEx(it.ex).name)}</span>
-          <input class="inp te-sets" type="number" inputmode="numeric" value="${it.sets}" data-change="te-val" data-i="${i}" data-k="sets" aria-label="Sets">
-          <span>x</span>
-          <input class="inp te-reps" type="text" value="${esc(it.reps)}" data-change="te-val" data-i="${i}" data-k="reps" aria-label="Reps">
-          <button class="btn sq" data-act="te-up" data-i="${i}" ${i === 0 ? 'disabled' : ''} aria-label="Move up">${icon('up', 10)}</button>
-          <button class="btn sq" data-act="te-del" data-i="${i}" aria-label="Remove">${icon('close', 8)}</button>
+          <span class="te-name">${i + 1}. ${esc(getEx(it.ex).name)}</span>
+          <div class="te-ctl">
+            <input class="inp te-sets" type="number" inputmode="numeric" value="${it.sets}" data-change="te-val" data-i="${i}" data-k="sets" aria-label="Sets">
+            <span>x</span>
+            <input class="inp te-reps" type="text" value="${esc(it.reps)}" data-change="te-val" data-i="${i}" data-k="reps" aria-label="Reps">
+            <span></span>
+            <button class="btn sq" data-act="te-up" data-i="${i}" ${i === 0 ? 'disabled' : ''} aria-label="Move up">${icon('up', 10)}</button>
+            <button class="btn sq" data-act="te-down" data-i="${i}" ${i === te.items.length - 1 ? 'disabled' : ''} aria-label="Move down">${icon('down', 10)}</button>
+            <button class="btn sq" data-act="te-del" data-i="${i}" aria-label="Remove">${icon('close', 8)}</button>
+          </div>
         </div>`).join('') || '<p class="empty">No exercises yet.</p>'}
     </div>
     <div class="btn-row">${btn('+ Add exercise', 'te-add', { cls: 'wide' })}</div>
@@ -722,8 +748,9 @@ on({
   'te-name': (el) => { te.name = el.value; },
   'te-val': (el) => { const it = te.items[el.dataset.i]; it[el.dataset.k] = el.dataset.k === 'sets' ? Math.max(1, Math.min(20, num(el.value, 3))) : el.value; },
   'te-up': (el) => { const i = Number(el.dataset.i); if (i > 0) [te.items[i - 1], te.items[i]] = [te.items[i], te.items[i - 1]]; drawModals(); },
+  'te-down': (el) => { const i = Number(el.dataset.i); if (i < te.items.length - 1) [te.items[i + 1], te.items[i]] = [te.items[i], te.items[i + 1]]; drawModals(); },
   'te-del': (el) => { te.items.splice(Number(el.dataset.i), 1); drawModals(); },
-  'te-add': () => openExPicker((id) => { te.items.push({ ex: id, sets: 3, reps: '8' }); closeModal(); drawModals(); }),
+  'te-add': () => openExPicker((ids) => { for (const id of ids) te.items.push({ ex: id, sets: 3, reps: '8' }); closeModal(); drawModals(); }),
   'te-save': () => {
     const n = document.getElementById('te-name'); if (n) te.name = n.value.trim() || te.name;
     S.templates = S.templates.map((t) => (t.id === te.id ? te : t));
