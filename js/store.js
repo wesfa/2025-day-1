@@ -37,7 +37,7 @@ export const DEFAULT_REMINDERS = () => [
 // Weekend reminders: plan Saturday on Friday night, must-dos first thing, one block after lunch, Sunday check-in
 export function FOCUS_REMINDERS() {
   return [
-    { id: 'wkplan', kind: 'focus', label: 'Plan your Saturday', msg: 'Pick 1-3 must-dos for tomorrow and when your break starts. Takes a minute.', time: '20:30', days: [5], on: true, prefer: 'before' },
+    { id: 'wkplan', kind: 'focus', label: 'Plan your Saturday', msg: 'List your must-dos for tomorrow and when your break starts. Takes a minute.', time: '20:30', days: [5], on: true, prefer: 'before' },
     { id: 'wkam', kind: 'focus', label: 'Must-dos first', msg: 'Knock out your first must-do before the phone. Then the day is yours.', time: '10:00', days: [0, 6], on: true, prefer: 'after' },
     { id: 'wkpm', kind: 'focus', label: 'After-lunch block', msg: 'After lunch is when the day slips. One 25-minute block, then your break.', time: '13:30', days: [0, 6], on: true, prefer: 'after' },
     { id: 'wkcheck', kind: 'focus', label: 'Weekend check-in', msg: 'How did the weekend go? Two quick taps in Macros.', time: '19:30', days: [0], on: true, prefer: 'before' },
@@ -206,6 +206,9 @@ function migrate(s) {
   if (!Array.isArray(s.schedule.dates)) s.schedule.dates = [];
   // v1.3: renamed to Macros - update the app name inside saved reminder text
   for (const r of s.reminders || []) if (typeof r.msg === 'string') r.msg = r.msg.replace(/\bTrenches\b/g, 'Macros');
+  // weekend plans have no task limit now - update the Friday push if it still has the old default text
+  const wkplan = (s.reminders || []).find((r) => r.id === 'wkplan');
+  if (wkplan && wkplan.msg === 'Pick 1-3 must-dos for tomorrow and when your break starts. Takes a minute.') wkplan.msg = 'List your must-dos for tomorrow and when your break starts. Takes a minute.';
   return s;
 }
 

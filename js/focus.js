@@ -1,4 +1,4 @@
-// Focus & weekends: a plan for the day (1-3 must-dos + when your break starts), a focus timer, a break bank that
+// Focus & weekends: a plan for the day (your must-dos, as many as you need, + when your break starts), a focus timer, a break bank that
 // fills as you work, a Sunday check-in and a private quit streak.
 //
 // The idea: rest you planned feels earned; rest that just happens feels wasted. So the weekend gets a tiny plan,
@@ -6,7 +6,7 @@
 import { S, save, plannedLift } from './store.js';
 import { setLiftDay } from './lift.js';
 import { dayKey, addDays, parseDay, fmtTime, toMin, esc, uid, buzz, HAPTIC, DOW, prettyDay } from './util.js';
-import { win, group, btn, field, on, openModal, closeModal, rerender, toast, confirmBox, go, beep } from './ui.js';
+import { win, group, btn, field, on, openModal, closeModal, drawModals, rerender, toast, confirmBox, go, beep } from './ui.js';
 import { icon } from './icons.js';
 
 const EARN_BLOCK = 15;   // minutes of guilt-free break per finished focus block
@@ -66,7 +66,8 @@ export function planCard() {
   const dayName = today ? 'Today' : DOW[dow] === 'Sat' ? 'Saturday' : 'Sunday';
   let body;
   if (!p || !p.tasks.length) {
-    body = `<p>${today ? 'Weekend day with no plan yet.' : `Plan ${dayName.toLowerCase()} before it starts.`} Pick 1-3 must-dos and when your break starts - then the rest is yours, guilt-free.</p>
+    body = `<p>${today ? 'Weekend day with no plan yet.' : `Plan ${dayName.toLowerCase()} before it starts.`} List your must-dos (as many as you need) and when your break starts - then the rest is yours, guilt-free.</p>
+      ${quickAdd(k)}
       <div class="btn-row">${btn(`Plan ${dayName.toLowerCase()}`, 'fp-edit', { cls: 'primary grow', ico: 'calendar', data: `data-k="${k}"` })}</div>`;
   } else {
     const b = bank(k);
@@ -86,22 +87,47 @@ export function planCard() {
 
 function taskList(k, p) {
   return `<div class="fp-tasks">${p.tasks.map((t) => `
-    <label class="check fp-task ${t.done ? 'done' : ''}"><input type="checkbox" data-change="fp-done" data-k="${k}" data-id="${t.id}" ${t.done ? 'checked' : ''}><span>${esc(t.text)}</span></label>`).join('')}</div>`;
+    <label class="check fp-task ${t.done ? 'done' : ''}"><input type="checkbox" data-change="fp-done" data-k="${k}" data-id="${t.id}" ${t.done ? 'checked' : ''}><span>${esc(t.text)}</span></label>`).join('')}</div>
+    ${quickAdd(k)}`;
+}
+// Add a task straight from the card - no limit on how many
+function quickAdd(k) {
+  return `<form class="fp-add" onsubmit="return false">
+    <input class="inp" id="fp-new-${k}" maxlength="60" placeholder="Add a task" autocomplete="off" aria-label="New task">
+    ${btn('+ Add', 'fp-add-task', { type: 'submit', data: `data-k="${k}"` })}
+  </form>`;
 }
 
 // ---------------- plan editor ----------------
+// the editor works on a draft so "+ Add task" can redraw without losing what's typed
+const fpd = { k: null, rows: [], breakAt: '14:00', lift: '' };
+const HINTS = ['e.g. Finish history reading', 'e.g. 30-min lift or run', 'e.g. Clean room', 'e.g. Text coach back', 'e.g. Laundry'];
+function syncDraft() {
+  const f = document.getElementById('fp-f'); if (!f) return;
+  fpd.rows = [...f.querySelectorAll('input[name="task"]')].map((el) => el.value);
+  fpd.breakAt = f.elements.breakAt.value; fpd.lift = f.elements.lift.value;
+}
 function openPlan(k) {
   const p = planFor(k) || { tasks: [], breakAt: '14:00' };
-  const vals = [0, 1, 2].map((i) => (p.tasks[i] ? p.tasks[i].text : ''));
-  openModal(() => win(`Plan ${esc(prettyDay(k))}`, `
+  fpd.k = k; fpd.breakAt = p.breakAt || '14:00'; fpd.lift = plannedLift(k) || '';
+  fpd.rows = p.tasks.map((t) => t.text);
+  while (fpd.rows.length < 3) fpd.rows.push('');
+  openModal(renderPlanEditor);
+}
+function renderPlanEditor() {
+  const k = fpd.k;
+  return win(`Plan ${esc(prettyDay(k))}`, `
     <form id="fp-f" onsubmit="return false">
-      <p class="muted small">1-3 things that make the day a win: homework, a workout, a chore. Small and specific ("finish history reading") beats big and vague ("do homework").</p>
-      ${vals.map((v, i) => field(`Must-do ${i + 1}${i ? ' <span class="muted">(optional)</span>' : ''}`, `<input class="inp" name="t${i}" value="${esc(v)}" maxlength="60" placeholder="${['e.g. Finish history reading', 'e.g. 30-min lift or run', 'e.g. Clean room'][i]}">`)).join('')}
-      ${field('Break starts at', `<input class="inp" type="time" name="breakAt" value="${esc(p.breakAt || '14:00')}">`)}
-      ${field('Lifting? <span class="muted">(leave empty for a rest day)</span>', `<input class="inp" type="time" name="lift" value="${esc(plannedLift(k) || '')}">`)}
+      <p class="muted small">What makes the day a win: homework, a workout, chores. Most important first, and add as many as you need. Small and specific ("finish history reading") beats big and vague ("do homework").</p>
+      <div class="fp-rows">${fpd.rows.map((v, i) => `
+        <div class="fp-row"><span class="fp-n">${i + 1}.</span><input class="inp" name="task" value="${esc(v)}" maxlength="60" placeholder="${HINTS[i % HINTS.length]}" aria-label="Task ${i + 1}">${fpd.rows.length > 1 ? `<button type="button" class="btn sq" data-act="fp-row-del" data-i="${i}" aria-label="Remove task ${i + 1}">${icon('close', 8)}</button>` : ''}</div>`).join('')}
+      </div>
+      <div class="btn-row">${btn('+ Add task', 'fp-row-add', { cls: 'wide' })}</div>
+      ${field('Break starts at', `<input class="inp" type="time" name="breakAt" value="${esc(fpd.breakAt)}">`)}
+      ${field('Lifting? <span class="muted">(leave empty for a rest day)</span>', `<input class="inp" type="time" name="lift" value="${esc(fpd.lift)}">`)}
       <p class="muted small">Before then: must-dos first, phone and games after. Tip: in iPhone Settings → Screen Time, set App Limits on YouTube and games until this time.</p>
       <div class="btn-row">${btn('Save plan', 'fp-save', { cls: 'primary grow', type: 'submit', data: `data-k="${k}"` })}${planFor(k) ? btn('Clear', 'fp-clear', { cls: 'danger', data: `data-k="${k}"` }) : ''}${btn('Cancel', 'modal-close')}</div>
-    </form>`, { cls: 'dialog', close: 'modal-close', ico: 'calendar' }));
+    </form>`, { cls: 'dialog', close: 'modal-close', ico: 'calendar' });
 }
 
 // ---------------- focus timer ----------------
@@ -246,7 +272,7 @@ export function renderFocus() {
   const planHtml = p && p.tasks.length
     ? `${taskList(k, p)}<p class="fp-status">${tasksLeft(p) ? `${tasksLeft(p)} to go${p.breakAt ? ` · break at <b>${fmtTime(p.breakAt)}</b>` : ''}` : `${icon('check', 14)} All done - the rest of today is yours.`}</p>
        <div class="btn-row">${btn('Edit plan', 'fp-edit', { data: `data-k="${k}"` })}</div>`
-    : `<p class="muted small">No plan for today. Weekends work best with 1-3 must-dos and a set break time.</p><div class="btn-row">${btn('Plan today', 'fp-edit', { cls: 'primary', data: `data-k="${k}"` })}</div>`;
+    : `<p class="muted small">No plan for today. Weekends work best with your must-dos written down and a set break time.</p>${quickAdd(k)}<div class="btn-row">${btn('Plan today', 'fp-edit', { cls: 'primary', data: `data-k="${k}"` })}</div>`;
   const tomorrow = addDays(k, 1);
   const nextPlan = isWeekend(tomorrow) && new Date().getHours() >= 15
     ? `<div class="btn-row">${btn(planFor(tomorrow) ? `Edit ${DOW[parseDay(tomorrow).getDay()] === 'Sat' ? 'Saturday' : 'Sunday'}'s plan` : `Plan ${DOW[parseDay(tomorrow).getDay()] === 'Sat' ? 'Saturday' : 'Sunday'}`, 'fp-edit', { ico: 'calendar', data: `data-k="${tomorrow}"` })}</div>` : '';
@@ -270,15 +296,30 @@ on({
     const f = document.getElementById('fp-f');
     const k = el.dataset.k;
     const old = planFor(k);
-    const tasks = [0, 1, 2].map((i) => f.elements[`t${i}`].value.trim()).filter(Boolean)
-      .map((text, i) => { const prev = old && old.tasks.find((t) => t.text === text); return { id: prev ? prev.id : uid(), text, done: prev ? prev.done : false }; });
-    if (!tasks.length) { toast('Add at least one must-do', 'warn'); return; }
+    const tasks = [...f.querySelectorAll('input[name="task"]')].map((x) => x.value.trim()).filter(Boolean)
+      .map((text) => { const prev = old && old.tasks.find((t) => t.text === text); return { id: prev ? prev.id : uid(), text, done: prev ? prev.done : false }; });
+    if (!tasks.length) { toast('Add at least one task', 'warn'); return; }
     F().plans[k] = { tasks, breakAt: f.elements.breakAt.value || '' };
     const lift = f.elements.lift.value || null;
     if (lift !== (plannedLift(k) || null)) setLiftDay(k, lift);   // the lift plan (and its reminders) follow
     save(true); buzz(HAPTIC.success); closeModal();
-    toast(`Plan saved. ${tasks.length} must-do${tasks.length > 1 ? 's' : ''}, then it's yours.`, 'calendar');
+    toast(`Plan saved. ${tasks.length} task${tasks.length > 1 ? 's' : ''}, then it's yours.`, 'calendar');
     rerender();
+  },
+  'fp-row-add': () => {
+    syncDraft(); fpd.rows.push(''); drawModals();
+    const all = document.querySelectorAll('#fp-f input[name="task"]'); if (all.length) all[all.length - 1].focus();
+  },
+  'fp-row-del': (el) => { syncDraft(); fpd.rows.splice(Number(el.dataset.i), 1); if (!fpd.rows.length) fpd.rows.push(''); drawModals(); },
+  'fp-add-task': (el) => {
+    const k = el.dataset.k; const inp = document.getElementById(`fp-new-${k}`);
+    const text = inp ? inp.value.trim() : '';
+    if (!text) { if (inp) inp.focus(); return; }
+    if (!F().plans[k]) F().plans[k] = { tasks: [], breakAt: '14:00' };
+    F().plans[k].tasks.push({ id: uid(), text, done: false });
+    save(true); buzz(HAPTIC.tap);
+    rerender();
+    const next = document.getElementById(`fp-new-${k}`); if (next) next.focus();   // ready for the next one
   },
   'fp-clear': async (el) => {
     if (!(await confirmBox('Clear this plan?', 'Clear plan', 'Clear'))) return;

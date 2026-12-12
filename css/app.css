@@ -1490,3 +1490,12 @@ p, li, .row-sub, .coach-tip, .alert span, .goal-adj span { text-wrap: pretty; }
 .xp-tick.on { background: var(--accent); color: #1a1208; border-color: var(--accent); }
 .xp-bar { position: sticky; bottom: 0; margin: 8px -10px -10px; padding: 8px 10px 10px; background: var(--face); border-top: 1px solid var(--lo); z-index: 2; }
 .xp-sel { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 4px; }
+
+/* weekend plan: any number of tasks */
+.fp-rows { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; }
+.fp-row { display: grid; grid-template-columns: 22px 1fr auto; gap: 6px; align-items: center; }
+.fp-row .fp-n { color: var(--muted); text-align: right; }
+.fp-row .btn.sq { min-width: 40px; min-height: 40px; }
+.fp-add { display: flex; gap: 6px; margin: 6px 0 4px; }
+.fp-add .inp { flex: 1; min-width: 0; }
+.fp-add .btn { flex: none; }
