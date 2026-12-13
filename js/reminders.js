@@ -1,7 +1,7 @@
 // Reminder scheduling around school / work, calendar export, and phone push via ntfy.
 // Two layers: busy blocks repeat every week (school Mon-Fri 8:35-3:25, work shifts...), and
 // dated exceptions change a specific day (no school, early dismissal, out of town).
-import { S, save, peekDay, plannedLift, nextTemplate } from './store.js';
+import { S, save, peekDay, plannedLift, plannedWo, nextTemplate } from './store.js';
 import { toMin, fromMin, fmtTime, dayKey, addDays, parseDay, pad2, uid, isAndroid } from './util.js';
 import { sleepNudge, sleepReady, recoveryBedtime, DEBT_REMS } from './sleep.js';
 
@@ -132,13 +132,14 @@ function mergePlan(items) {
 // Lift notifications come from the lift plan (Gym > Lift plan), not a fixed time: pre-lift fuel a while before and
 // "time to lift" at the start. The Lift day reminder's switch turns them on and off. A lift planned for a specific
 // date ('lift' kind) still notifies while you're away; the usual weekly ones ('gym' kind) pause then.
-export function liftRems(t, dow, explicit = false) {
+export function liftRems(t, dow, explicit = false, key = null) {
   const gym = S.reminders.find((r) => r.id === 'gym');
   if (!t || (gym && !gym.on)) return [];
   const kind = explicit ? 'lift' : 'gym';
-  const next = nextTemplate();
+  const pasted = key && plannedWo(key);   // a workout pasted onto that day wins
+  const next = pasted || nextTemplate();
   const pre = Number((S.lift || {}).pre) || 0;
-  const out = [{ id: 'lift', kind, label: 'Time to lift', msg: `${next ? next.name : 'Your workout'} at ${fmtTime(t)}. Open Macros to start it - the coach has your weights ready.`, time: t, days: [dow], on: true, prefer: 'after' }];
+  const out = [{ id: 'lift', kind, label: 'Time to lift', msg: `${next ? next.name : 'Your workout'} at ${fmtTime(t)}. Open Macros to start it - ${pasted ? 'your copied sets are filled in' : 'the coach has your weights ready'}.`, time: t, days: [dow], on: true, prefer: 'after' }];
   if (pre) out.unshift({ id: 'prelift', kind, label: 'Pre-lift fuel', msg: `Lifting at ${fmtTime(t)}. Eat now: carbs + some protein (bagel + PB, or a banana + a shake) and drink water.`, time: fromMin(Math.max(0, toMin(t) - pre)), days: [dow], on: true, prefer: 'after' });
   return out;
 }
@@ -167,7 +168,7 @@ function planWith(placer, lift = []) {
 export function dayPlan(dow) { return planWith((r) => placeReminder(r, dow), liftRems(((S.lift || {}).week || {})[dow], dow)); }
 export function planFor(key) {
   const explicit = !!(S.lift && S.lift.dates && Object.prototype.hasOwnProperty.call(S.lift.dates, key));
-  return planWith((r) => placeOn(r, key), liftRems(plannedLift(key), parseDay(key).getDay(), explicit));
+  return planWith((r) => placeOn(r, key), liftRems(plannedLift(key), parseDay(key).getDay(), explicit, key));
 }
 
 // ---------- Importing a schedule file ----------

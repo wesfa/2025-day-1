@@ -1499,3 +1499,34 @@ p, li, .row-sub, .coach-tip, .alert span, .goal-adj span { text-wrap: pretty; }
 .fp-add { display: flex; gap: 6px; margin: 6px 0 4px; }
 .fp-add .inp { flex: 1; min-width: 0; }
 .fp-add .btn { flex: none; }
+/* workout calendar (Gym > History) */
+.cal { margin-bottom: 4px; }
+.cal-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.cal-title { flex: 1; text-align: center; font-size: 16px; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.cal-dow { text-align: center; font-size: 11px; color: var(--muted); padding: 2px 0; }
+.cal-c { min-width: 0; min-height: 46px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 3px; padding: 4px 0 3px;
+  background: var(--field); border: 1px solid transparent; color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+.cal-c.blank { background: none; cursor: default; }
+.cal-c.future .cal-n { color: var(--muted); }
+.cal-c.today { border-color: var(--accent); }
+.cal-c.today .cal-n { font-weight: 700; color: var(--accent); }
+.cal-c.src { border: 1px dashed var(--accent); }
+.cal-tag { font-size: 11px; font-weight: 700; line-height: 1; padding: 3px 3px; min-width: 22px; max-width: 100%; overflow: hidden; text-align: center; white-space: nowrap; }
+.cal-c.has .cal-tag { background: var(--accent); color: var(--accent-text); }
+.cal-c.plan .cal-tag { border: 1px dashed var(--accent); color: var(--accent); }
+.cal-dot { width: 6px; height: 6px; margin-top: 4px; background: var(--muted); }
+.cal-sum { margin: 6px 0 2px; }
+.cal-key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 4px; }
+.cal-key span { display: inline-flex; align-items: center; gap: 5px; }
+.ck { display: inline-block; width: 11px; height: 11px; }
+.ck.has { background: var(--accent); }
+.ck.plan { border: 1px dashed var(--accent); }
+.ck.lift { width: 6px; height: 6px; margin: 0 2px; background: var(--muted); }
+.cal-clip { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; padding: 6px 4px 6px 8px; font-size: 14px; background: var(--field); border-left: 2px solid var(--accent); }
+.cal-clip > span { flex: 1; min-width: 0; }
+.cal-sub { margin: 12px 0 4px; font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.cp-what { display: flex; align-items: center; gap: 6px; margin: 0 0 2px; }
+.cp-more { margin-top: 4px; }
+.cp-more > summary { min-height: 40px; display: flex; align-items: center; color: var(--accent); text-decoration: underline; cursor: pointer; list-style: none; }
+.cp-more > summary::-webkit-details-marker { display: none; }

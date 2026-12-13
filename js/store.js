@@ -91,7 +91,7 @@ function defaults() {
     focus: { plans: {}, blocks: {}, active: null, checkins: {}, quit: null, len: 25 },
     // lift plan: start time per weekday of a usual week (no entry = rest), changes for specific dates
     // (time, or null = rest that day), and how long before a lift the pre-lift fuel reminder goes off
-    lift: { week: Object.fromEntries(LIFT_DAYS.map((d) => [d, LIFT_TIME])), dates: {}, pre: 75 },
+    lift: { week: Object.fromEntries(LIFT_DAYS.map((d) => [d, LIFT_TIME])), dates: {}, pre: 75, wo: {} },
     notify: { method: 'none', topic: '', windowH: 48, sent: {}, lastSync: 0, until: 0 },
     settings: { theme: 'dusk', themeV: 4, readAdded: true, remV: 2, dayTargets: true, liftDays: [...LIFT_DAYS], sound: true, lastBackup: 0, restAuto: true, haptics: true, sky: { weather: true }, loc: null, sleepRem: true, focusRem: true, coach: true, trainGoal: 'muscle', groceryStore: 'wegmans' },
   };
@@ -197,6 +197,7 @@ function migrate(s) {
   for (const k of Object.keys(d)) if (s[k] === undefined) s[k] = d[k];
   if (!s.lift.week) s.lift.week = {};
   if (!s.lift.dates) s.lift.dates = {};
+  if (!s.lift.wo) s.lift.wo = {};
   for (const k of Object.keys(d.profile)) if (s.profile[k] === undefined) s.profile[k] = d.profile[k];
   for (const k of Object.keys(d.settings)) if (s.settings[k] === undefined) s.settings[k] = d.settings[k];
   for (const k of Object.keys(d.notify)) if (s.notify[k] === undefined) s.notify[k] = d.notify[k];
@@ -278,6 +279,11 @@ export function mergeInto(into, from) {
     into.lift = into.lift || { week: {}, dates: {}, pre: 75 };
     into.lift.dates = into.lift.dates || {};
     for (const [k, v] of Object.entries(from.lift.dates)) if (!(k in into.lift.dates)) { into.lift.dates[k] = v; n.other++; }
+  }
+  if (from.lift && from.lift.wo) {   // workouts pasted onto future days
+    into.lift = into.lift || { week: {}, dates: {}, pre: 75 };
+    into.lift.wo = into.lift.wo || {};
+    for (const [k, v] of Object.entries(from.lift.wo)) if (!into.lift.wo[k]) { into.lift.wo[k] = copy(v); n.other++; }
   }
   for (const [k, v] of Object.entries(from.measure || {})) {
     into.measure = into.measure || {};
@@ -389,6 +395,8 @@ export function currentWeight() {
 // ---------- Targets ----------
 // When you lift on a day, from the lift plan: a change made for that date wins (null = rest that day), otherwise the
 // usual week. Returns 'HH:MM' or null.
+// A workout pasted onto a future date (Gym > History calendar): that day's workout instead of the next program day
+export const plannedWo = (key = dayKey()) => ((S.lift || {}).wo || {})[key] || null;
 export function plannedLift(key = dayKey()) {
   const L = S.lift || {};
   if (L.dates && Object.prototype.hasOwnProperty.call(L.dates, key)) return L.dates[key] || null;
