@@ -90,7 +90,9 @@ export function headline(left, st, fresh = false) {
 // It describes the set, not each food: a steak can sit next to rice when both protein and carbs are needed.
 export function pickKind(left, st, meal = '') {
   const need = ['c', 'p', 'f'].filter((m) => st[m] === 'need');
-  const lo = ['f', 'c'].filter((m) => st[m] === 'over' || (st[m] === 'done' && need.length));
+  // fat is the scarce one when it's under ~27% of the calories left (it is on most bulking days)
+  const fatTight = st.f === 'need' && left.cal > 0 && (left.f * 9) / left.cal < 0.27;
+  const lo = ['f', 'c'].filter((m) => st[m] === 'over' || (st[m] === 'done' && need.length) || (m === 'f' && fatTight));
   if (!need.length) return '';
   let s = `${meal === 'Breakfast' ? 'Breakfast picks' : 'Picks'} for what's left`;
   if (lo.length) s += `, light on ${lo.map((m) => NAMES[m]).join(' and ')}`;
@@ -137,12 +139,21 @@ export function suggestFoods(left, foods, mine = [], opts = {}) {
       if ((perCat[f.cat] || 0) >= MAX_PER_CAT || !allowed(f, status)) continue;
       // all the picks together stay (about) inside what's left: no list that eats past the fat cap
       if (['p', 'c', 'f'].some((m) => f[m] > Math.max(0, rest[m]) + TOL[m]) || f.cal > Math.max(0, rest.cal) + TOL.cal) continue;
+      // ...and spend fat in proportion: picks worth 20% of the calories left get about 20% of the fat left,
+      // so a ribeye or a burrito can't eat the whole day's fat while 300g of carbs are still to go
+      if (left.cal > 0 && out.total.f + f.f > Math.max(0, left.f) * Math.min(1, (out.total.cal + f.cal) / left.cal) + 6) continue;
+      if (f.f * 9 >= 0.35 * f.cal && out.items.some((it) => it.food.f * 9 >= 0.35 * it.food.cal)) continue;   // one fatty pick at most
       const { useful, score } = fitScore(f, rest, st);
       if (useful < MIN_USEFUL || score <= 0.2) continue;
       // efficient (most calories land where you need them), big enough to matter, and your own foods a little
       // protein comes first for an athlete: while it's still needed, foods that carry some get a nudge
       const pBonus = st.p === 'need' && rest.p >= 20 ? 0.25 * Math.min(1, f.p / 25) : 0;
-      const rank = score * (0.35 + 0.65 * Math.min(1, useful / chunk)) + pBonus + (mineIds.has(f.id) ? 0.05 : 0);
+      // shape: how close the food's protein/carb/fat split is to the split of what's still needed (0 = same)
+      const needK = { p: Math.max(0, rest.p) * 4, c: Math.max(0, rest.c) * 4, f: Math.max(0, rest.f) * 9 };
+      const needSum = needK.p + needK.c + needK.f || 1;
+      const fK = f.p * 4 + f.c * 4 + f.f * 9 || 1;
+      const shapeErr = ['p', 'c', 'f'].reduce((a, m) => a + Math.abs((f[m] * K[m]) / fK - needK[m] / needSum), 0);
+      const rank = (score * (0.35 + 0.65 * Math.min(1, useful / chunk)) + pBonus + (mineIds.has(f.id) ? 0.05 : 0)) * (1 - 0.3 * shapeErr);
       if (!best || rank > best.rank) best = { f, rank };
     }
     if (!best) break;

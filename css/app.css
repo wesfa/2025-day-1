@@ -394,12 +394,20 @@ body:has(.edit-bar) { padding-bottom: calc(var(--tb-h) + env(safe-area-inset-bot
 .toast {
   position: fixed; left: 50%; transform: translate(-50%, 16px); bottom: calc(var(--tb-h) + env(safe-area-inset-bottom) + 10px); z-index: 300;
   background: var(--tip); color: var(--text); border: 2px solid var(--dk); padding: 9px 12px; display: flex; gap: 8px; align-items: center;
-  max-width: calc(100vw - 24px); width: max-content; opacity: 0; pointer-events: none; transition: opacity 0.15s, transform 0.15s;
+  max-width: calc(100vw - 24px); width: max-content; visibility: hidden; pointer-events: none; transition: transform 0.15s;
   box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.35); font-size: 16px;
 }
-.toast.show { opacity: 1; transform: translate(-50%, 0); }
+/* solid on/off: never half see-through (a fading balloon over text reads as a smudge) */
+.toast.show { visibility: visible; transform: translate(-50%, 0); }
 /* never on top of the rest bar or the edit bar */
 body.resting .toast, body:has(.edit-bar) .toast { bottom: calc(var(--tb-h) + env(safe-area-inset-bottom) + 84px); }
+/* while logging, the inputs fill the lower screen: tips drop in from the top instead */
+body:has(.win.workout) .toast { top: calc(env(safe-area-inset-top) + 10px); bottom: auto; transform: translate(-50%, -16px); }
+body:has(.win.workout) .toast.show { transform: translate(-50%, 0); }
+/* a just-added exercise glows for a moment so you can see where it went */
+.ex-block.ex-new { box-shadow: inset 0 0 0 2px var(--accent); transition: box-shadow 0.6s; }
+.ex-block { transition: box-shadow 0.6s; }
+.ex-block { scroll-margin-top: 12px; }
 
 /* ---------- Modals ---------- */
 .modal-wrap {
@@ -1102,8 +1110,9 @@ html[data-theme="dusk"][data-sky="night"] { background: #07080f; }
 [data-theme="dusk"] .tb-ico .px-ico { width: 14px; height: 14px; }
 [data-theme="dusk"] .tb-btn.deco { display: none; }
 [data-theme="dusk"] .tb-btn { width: 30px; height: 26px; background: none; border: 1px solid transparent; }
-/* the close x: a full 44 x 40 tap area that looks the same (negative margins keep the title bar's height) */
-[data-theme="dusk"] .tb-btn:not(.deco) { width: 44px; height: 40px; margin: -7px -6px -7px 0; }
+/* the close x stays a 30 x 26 box; an invisible layer around it makes the tap area 44 x 40 */
+[data-theme="dusk"] .tb-btn:not(.deco) { position: relative; }
+[data-theme="dusk"] .tb-btn:not(.deco)::before { content: ''; position: absolute; top: -7px; bottom: -7px; left: -8px; right: -6px; }
 [data-theme="dusk"] .tb-btn:active { border-color: var(--line); }
 [data-theme="dusk"] .win-body { padding: 12px 12px 12px; }
 [data-theme="dusk"] .modal-back { background: rgba(10, 6, 4, 0.92); }
@@ -1494,6 +1503,7 @@ p, li, .row-sub, .coach-tip, .alert span, .goal-adj span { text-wrap: pretty; }
 .lp-chip.chg span::after { content: '*'; color: var(--accent); }
 .lp-chip b small { font-size: 10px; }
 .lp-chip i { font-style: normal; font-size: 10px; color: var(--muted); line-height: 1; }
+.lp-chip em.lp-wo { font-style: normal; font-size: 10px; line-height: 1; color: var(--accent); letter-spacing: 0.5px; }
 b.acc { color: var(--accent); }
 .lp-week-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0; }
 .lp-week-row .check { flex: 1; }
@@ -1540,8 +1550,8 @@ b.acc { color: var(--accent); }
 .cal-c.plan .cal-tag { border: 1px dashed var(--accent); color: var(--accent); }
 .cal-dot { width: 6px; height: 6px; margin-top: 4px; background: var(--muted); }
 .cal-sum { margin: 6px 0 2px; }
-.cal-key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 4px; }
-.cal-key span { display: inline-flex; align-items: center; gap: 5px; }
+.cal-key { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 4px; }
+.cal-key span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .ck { display: inline-block; width: 11px; height: 11px; }
 .ck.has { background: var(--accent); }
 .ck.plan { border: 1px dashed var(--accent); }
@@ -1574,6 +1584,7 @@ b.acc { color: var(--accent); }
   background: var(--field); border: 0; border-left: 3px solid var(--accent); color: inherit; font: inherit; cursor: pointer; }
 .wd-ex-name { font-size: 17px; font-weight: 700; }
 .wd-ex-mus { font-size: 12px; color: var(--muted); }
+.wd-ex-help { font-size: 11px; }   /* helpers: smaller, same contrast */
 .wd-pr { margin-left: auto; display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 700; color: var(--accent); }
 .wd-sets { width: 100%; border-collapse: collapse; margin-top: 4px; table-layout: fixed; }
 .wd-sets th:nth-child(2), .wd-sets td:nth-child(2) { width: 30%; }

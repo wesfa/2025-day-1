@@ -6,7 +6,7 @@ import { dayKey, addDays, parseDay, prettyDay, esc, r0, num, fmt, uid, fmtDurati
 import { win, group, btn, field, select, on, actions, openModal, closeModal, closeAllModals, rerender, drawModals, toast, confirmBox, msgBox, beep, unlockAudio, formData, go } from './ui.js';
 import { icon } from './icons.js';
 import { MUSCLES, EQUIPMENT, EX_META, isAssist } from './exlib.js';
-import { exerciseRanks, isRanked, workoutMuscles, mainMuscles } from './strength.js';
+import { exerciseRanks, isRanked, workoutMuscles, mainMuscles, helperMuscles } from './strength.js';
 import { bodySvg, radarSvg, HEAT } from './bodymap.js';
 import { badge, openRankDetail } from './ranks.js';
 import { coach, RPE_LEFT, rangeText, fmtSet } from './coach.js';
@@ -164,7 +164,9 @@ export function renderWorkout() {
     let [l1, l2] = SET_LABELS[ex.type] || SET_LABELS.weight;
     if (ex.type === 'weight' && EX_META[e.ex] && EX_META[e.ex].db) l1 = 'lb each';   // weight of ONE dumbbell
     if (isAssist(e.ex)) l1 = 'assist';   // assist machine: the help, less = harder
-    const noLoad = ex.type === 'body' && ex.cat === 'Power';   // jumps: no added weight
+    // jumps: no added weight. Editing a timed/distance drill that was logged with no weight (hand fighting,
+    // sprints): leave the lb column blank instead of a row of empty boxes
+    const noLoad = (ex.type === 'body' && ex.cat === 'Power') || (!!w.edit && (ex.type === 'time' || ex.type === 'dist') && !e.sets.some((s) => num(s.w)));
     if (noLoad) l1 = '';
     const last = lastSetsFor(e.ex, w.id, w.start);
     const co = w.edit ? null : coach(w, i);   // editing a finished workout: no live coaching, just the numbers
@@ -311,7 +313,14 @@ on({
   'wo-add-ex': () => openExPicker((ids) => {
     const w = activeWorkout(); for (const id of ids) w.ex.push(makeExEntry(id, 1, ''));
     save(); closeAllModals(); rerender();
-    toast(`Added ${ids.length} exercise${ids.length > 1 ? 's' : ''}`, 'dumbbell');
+    // no toast (it would sit on the new inputs): bring the first new exercise into view and flash it
+    const blocks = document.querySelectorAll('.ex-block');
+    const first = blocks[blocks.length - ids.length];
+    if (first) {
+      first.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      for (const b of [...blocks].slice(-ids.length)) b.classList.add('ex-new');
+      setTimeout(() => document.querySelectorAll('.ex-new').forEach((b) => b.classList.remove('ex-new')), 1600);
+    }
   }),
   'wo-notes': (el) => { const w = activeWorkout(); if (w) { w.notes = el.value; save(); } },
   'wo-cancel-edit': () => {
@@ -747,10 +756,11 @@ function renderWorkoutDetail() {
     const best = prs.has(ex.name) ? done.reduce((b, s) => (setE1(e.ex, s) > setE1(e.ex, b) ? s : b), done[0]) : null;
     if (best) anyPR = true;
     const mus = mainMuscles(e.ex);
+    const help = helperMuscles(e.ex).filter((m) => !mus.includes(m)).slice(0, Math.max(0, 4 - Math.min(3, mus.length)));
     return `<section class="wd-ex">
       <button class="wd-ex-head" data-act="ex-info" data-id="${esc(e.ex)}">
         <span class="wd-ex-name">${esc(ex.name)}</span>
-        ${mus.length ? `<span class="wd-ex-mus">${esc(mus.slice(0, 3).join(' · '))}</span>` : ''}
+        ${mus.length ? `<span class="wd-ex-mus">${esc(mus.slice(0, 3).join(' · '))}${help.length ? `<span class="wd-ex-help"> + ${esc(help.join(', '))}</span>` : ''}</span>` : ''}
         ${best ? `<span class="wd-pr">${icon('trophy', 12)} PR</span>` : ''}
       </button>
       <table class="wd-sets"><thead><tr><th>Set</th><th>${esc(l1)}</th><th>${esc(l2)}</th><th>RPE</th></tr></thead><tbody>

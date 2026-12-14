@@ -86,10 +86,18 @@ export function fmtDuration(ms) {
 // "170 x 3 or 165 x 4" without a line break inside either pair
 export const nwPairs = (label) => String(label).split(' or ').map((p) => `<span class="nw">${esc(p)}</span>`).join(' or ');
 
-// A length of time in words: "45 min", "1h 10m"
+// "Day 2 - Upper Strength" -> "D2", "Bonus - Neck & Grip" -> "BN": fits in a calendar square
+export function abbr(name) {
+  const m = String(name || '').match(/\bday\s*(\d+)/i);
+  if (m) return `D${m[1]}`;
+  const words = String(name || '').replace(/[^A-Za-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean);
+  return (words.slice(0, 2).map((w) => w[0]).join('') || 'W').toUpperCase();
+}
+// A length of time in words: "45 min", "1h", "1h 10m"
 export function fmtLength(ms) {
   const m = Math.max(0, Math.round(ms / 60000));
-  return m >= 60 ? `${Math.floor(m / 60)}h ${pad2(m % 60)}m` : `${m} min`;
+  if (m < 60) return `${m} min`;
+  return m % 60 ? `${Math.floor(m / 60)}h ${pad2(m % 60)}m` : `${m / 60}h`;
 }
 
 // Save/share a file. Uses the share sheet on phones when possible, else a download.

@@ -304,6 +304,7 @@ function renderFF() {
       <div class="ff-head">${n === 0 ? '<span class="tag">Best fit</span>' : `<span class="muted small">Option ${n + 1}</span>`}<b class="vt">${fmt(o.cal)}</b><span class="muted small">kcal</span></div>
       <ul class="ff-items">${o.items.map((x) => `<li>${itemLine(x)}</li>`).join('')}</ul>
       <div class="ff-mac"><span class="c-p">P ${r0(o.p)}g</span> · <span class="c-c">C ${r0(o.c)}g</span> · <span class="c-f">F ${r0(o.f)}g</span> · <span class="c-na">Na ${fmt(o.na)}mg</span></div>
+      ${left.cal > 0 ? `<p class="muted small ff-leaves">${o.cal <= left.cal ? `Leaves <b>${fmt(left.cal - o.cal)}</b> kcal for the rest of today` : `Goes <b>${fmt(o.cal - left.cal)}</b> kcal past today's goal`}</p>` : ''}
       ${o.why ? `<p class="muted small ff-why">${esc(o.why)}</p>` : ''}
       ${btn(`Log it to ${ff.meal}`, 'ff-log', { cls: n === 0 ? 'primary wide' : 'wide', data: `data-n="${n}"`, ico: 'check' })}
     </div>`).join('');
@@ -317,7 +318,6 @@ function renderFF() {
     <div class="ff-budget">
       <span class="muted small">This meal:</span>
       <div class="chips">${[auto, ...opts.filter((v) => Math.abs(v - auto) >= 100)].sort((a, b) => a - b).map((v) => `<button class="btn chip ${v === budget ? 'on' : ''}" data-act="ff-budget" data-v="${v}">${fmt(v)}${v === auto ? ' <small>suggested</small>' : ''}</button>`).join('')}</div>
-      ${left.cal > auto + 50 ? `<p class="muted small ff-auto">${fmt(auto)} leaves ${fmt(left.cal - auto)} kcal for the rest of today.</p>` : ''}
       ${select('meal', MEALS.map((m) => [m, m]), ff.meal, { data: 'data-change="ff-meal"' })}
     </div>
     ${limited.length ? `<p class="muted small ff-note">Nothing here is low in ${limited.map((k) => NAMES[k]).join(' or ')} - these are the leanest picks ${esc(ff.chain)} has.</p>` : ''}

@@ -40,7 +40,7 @@ NEON2 = {'_t': (('#3ae0d0', '#b8fff4'), ('#5a7a78', '#6e8e8a')), '_p': (('#ff4a7
 # The pyramid sits in the sky haze, only a little darker than the sky behind it: face, shade face, rim, glow bands
 PYR = {
     'dawn': ('#4c2b4e', '#412542', '#5e3a5c', '#e08a5a'),
-    'day': ('#5e88b5', '#5279a3', '#7ea6d0', '#dbe8f3'),
+    'day': ('#5e88b5', '#5279a3', '#7ea6d0', '#a9c3de'),
     'golden': ('#7e6e7e', '#b08a6a', '#94848e', '#ffd08a'),
     'dusk': ('#3d2718', '#332011', '#4d321e', '#d07a2e'),
     'night': ('#13172b', '#0f1222', '#1c2138', '#c8842e'),

@@ -2,7 +2,8 @@
 // Copy a workout and paste it onto another day: a past day logs it (same sets), today starts it with the weights and
 // reps filled in, and a future day plans it as that day's workout (and makes it a lift day in the lift plan).
 import { S, save, getEx, activeWorkout, doneWorkouts, plannedLift, plannedWo, nextTemplate } from './store.js';
-import { dayKey, parseDay, prettyDay, esc, fmt, uid, fmtTime, fmtLength, buzz, HAPTIC } from './util.js';
+import { dayKey, parseDay, prettyDay, esc, fmt, uid, fmtTime, fmtLength, buzz, HAPTIC, abbr } from './util.js';
+export { abbr };
 import { win, group, btn, field, select, on, openModal, closeAllModals, drawModals, rerender, toast, go } from './ui.js';
 import { icon } from './icons.js';
 import { setLiftDay, usualLift } from './lift.js';
@@ -20,13 +21,6 @@ const keyOf = (y, m, d) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).p
 const setCount = (w) => w.ex.reduce((a, e) => a + e.sets.filter((s) => s.done).length, 0);
 const anyLiftTime = () => Object.values((S.lift || {}).week || {}).find(Boolean) || '15:45';
 
-// "Day 2 - Upper Strength" -> "D2", "Bonus - Neck & Grip" -> "BN": fits in a calendar square
-export function abbr(name) {
-  const m = String(name || '').match(/\bday\s*(\d+)/i);
-  if (m) return `D${m[1]}`;
-  const words = String(name || '').replace(/[^A-Za-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean);
-  return (words.slice(0, 2).map((w) => w[0]).join('') || 'W').toUpperCase();
-}
 // "Back Squat · Bench Press · RDL +3 more"
 export function snapLine(snap) {
   const names = snap.ex.map((e) => getEx(e.ex).name);
@@ -95,7 +89,7 @@ export function calendarGroup() {
     </div>
     <div class="cal-grid">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((x) => `<span class="cal-dow">${x}</span>`).join('')}${cells}</div>
     <p class="cal-sum small">${all.length ? `<b>${all.length}</b> workout${all.length > 1 ? 's' : ''} · <b>${sets}</b> sets · <b>${fmt(vol)}</b> lb` : '<span class="muted">No workouts logged this month.</span>'}</p>
-    <p class="cal-key muted small"><span><i class="ck has"></i>trained (muscles lit up)</span><span><i class="ck plan"></i>planned</span><span><i class="ck lift"></i>lift day</span>${clip ? '<span><i class="ck src"></i>copied</span>' : ''}</p>
+    <p class="cal-key muted small"><span><i class="ck has"></i>trained</span><span><i class="ck plan"></i>planned</span><span><i class="ck lift"></i>lift day</span>${clip ? '<span><i class="ck src"></i>copied</span>' : ''}</p>
     ${clip ? '' : '<p class="muted small">Tap a day to open its workout - <b>Edit</b> to change sets, <b>Copy</b> to reuse it on another day.</p>'}
   </div>`;
 }

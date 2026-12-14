@@ -350,7 +350,7 @@ export function applySky() {
   s.setProperty('--stars', ((W.night + W.dawn * 0.25) * clear).toFixed(3));
   s.setProperty('--embers', ((W.dusk + W.golden * 0.3) * (wet ? 0 : 1)).toFixed(3));
   // light beams and lines belong to the evening: barely there by day
-  s.setProperty('--beams', (W.dusk * 0.9 + W.night + W.dawn * 0.45 + W.golden * 0.3 + W.day * 0.08).toFixed(3));
+  s.setProperty('--beams', (W.dusk * 0.9 + W.night + W.dawn * 0.45 + W.golden * 0.3 + W.day * 0.03).toFixed(3));
   s.setProperty('--birds', ((W.day + W.golden) * (wet || st.kind === 'fog' ? 0 : 1)).toFixed(3));
   // clouds: how many of the six puffs show, plus a solid deck and a grey veil when it's overcast
   const puffs = overcast >= 1 ? 6 : Math.round(clamp(st.cloud / 100, 0, 1) * 6);

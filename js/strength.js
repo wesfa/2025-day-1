@@ -221,6 +221,12 @@ export function mainMuscles(exId) {
   return meta ? meta.m.map((m) => MUSCLES[m] && MUSCLES[m].name).filter(Boolean) : [];
 }
 
+// Helper muscles (worked, but not the main mover), for a dimmer second label
+export function helperMuscles(exId) {
+  const meta = metaFor(exId) || customMeta(exId);
+  return meta ? (meta.s || []).map((m) => MUSCLES[m] && MUSCLES[m].name).filter(Boolean) : [];
+}
+
 function customMeta(id) {
   const c = (S.customEx || []).find((x) => x.id === id);
   return c && c.muscle ? { m: [c.muscle], s: [], std: null } : null;
