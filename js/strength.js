@@ -132,7 +132,7 @@ export function nextTarget(exId, best, bw) {
 function sessions(excludeId) {
   const out = doneWorkouts().filter((w) => w.id !== excludeId).map((w) => ({ key: w.date || dayKey(new Date(w.start)), start: w.start, ex: w.ex }));
   const act = activeWorkout();
-  if (act && act.id !== excludeId) out.push({ key: act.date || dayKey(), start: act.start, ex: act.ex, live: true });
+  if (act && act.id !== excludeId && !act.end) out.push({ key: act.date || dayKey(), start: act.start, ex: act.ex, live: true });
   return out.sort((a, b) => a.start - b.start);
 }
 

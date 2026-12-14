@@ -6,7 +6,7 @@ import { dayKey, parseDay, prettyDay, esc, fmt, uid, fmtTime, fmtLength, buzz, H
 import { win, group, btn, field, select, on, openModal, closeAllModals, drawModals, rerender, toast, go } from './ui.js';
 import { icon } from './icons.js';
 import { setLiftDay, usualLift } from './lift.js';
-import { startWorkout, openPast, volume, hhmmOf, atTime, LENGTHS } from './gym.js';
+import { startWorkout, openWorkoutDetail, volume, hhmmOf, atTime, LENGTHS } from './gym.js';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const cal = { y: null, m: null };   // the month on screen (null = this month)
@@ -90,7 +90,7 @@ export function calendarGroup() {
     <div class="cal-grid">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((x) => `<span class="cal-dow">${x}</span>`).join('')}${cells}</div>
     <p class="cal-sum small">${all.length ? `<b>${all.length}</b> workout${all.length > 1 ? 's' : ''} · <b>${sets}</b> sets · <b>${fmt(vol)}</b> lb` : '<span class="muted">No workouts logged this month.</span>'}</p>
     <p class="cal-key muted small"><span><i class="ck has"></i>logged</span><span><i class="ck plan"></i>planned</span><span><i class="ck lift"></i>lift day</span></p>
-    ${clip ? '' : '<p class="muted small">Tap a day to see the workout. Open one and tap <b>Copy workout</b> to reuse it on another day.</p>'}
+    ${clip ? '' : '<p class="muted small">Tap a day to open its workout - <b>Edit</b> to change sets, <b>Copy</b> to reuse it on another day.</p>'}
   </div>`;
 }
 
@@ -109,14 +109,14 @@ function renderDay() {
       <button class="row" data-act="view-workout" data-id="${w.id}">
         <span class="row-main"><span class="row-name">${esc(w.name)}</span><span class="row-sub">${fmtTime(hhmmOf(w.start))} · ${fmtLength(w.end - w.start)} · ${setCount(w)} sets</span></span>
         <span class="row-num">${fmt(volume(w))}<small> lb</small></span>
-      </button>`).join('')}</div><p class="muted small">Tap it to see every set - and copy it from there.</p>`) : '';
+      </button>`).join('')}</div><p class="muted small">Tap one to see every set, edit it or copy it.</p>`) : '';
   const planned = plan ? group('Planned', `<p><b>${esc(plan.name)}</b> <span class="muted small">(copy of ${esc(prettyDay(plan.from, { short: true }))})</span></p>
       <p class="muted small">${esc(snapLine(plan))}</p>
       <div class="btn-row">${k === today && !act ? btn('Start it', 'start-planned', { cls: 'primary grow', ico: 'dumbbell', data: `data-k="${k}"` }) : ''}${btn('Remove', 'plan-del', { cls: 'danger', data: `data-k="${k}"` })}</div>`) : '';
   const status = k >= today ? `<p class="muted small">${t ? `${icon('dumbbell', 12)} Lift day at ${fmtTime(t)} in your lift plan.` : 'Rest day in your lift plan.'}</p>` : '';
   const empty = !ws.length && !plan ? `<p class="empty">${k > today ? 'Nothing planned yet.' : 'No workout logged.'}</p>` : '';
   const paste = clip ? pasteBox(k, clip, act)
-    : k < today && !act ? `<div class="btn-row">${btn('Log a workout for this day', 'past-open', { ico: 'dumbbell', cls: 'grow', data: `data-k="${k}"` })}</div>` : '';
+    : k < today && !act && !ws.length ? `<div class="btn-row">${btn('Log a workout for this day', 'past-open', { ico: 'dumbbell', cls: 'grow', data: `data-k="${k}"` })}</div>` : '';
   return win(esc(prettyDay(k)), `${status}${empty}${logged}${planned}${paste}
     <div class="btn-row">${btn('Close', 'modal-close', { cls: 'grow' })}</div>`, { cls: 'dialog', close: 'modal-close', ico: 'calendar' });
 }
@@ -164,7 +164,13 @@ on({
     if (!d) { cal.y = null; shown(); } else { const t = new Date(shown().y, cal.m + d, 1); cal.y = t.getFullYear(); cal.m = t.getMonth(); }
     rerender();
   },
-  'cal-day': (el) => openDay(el.dataset.k),
+  // a day with one workout opens it straight away (its exercises and sets, with Edit and Copy);
+  // while something's copied, a day opens the paste options instead
+  'cal-day': (el) => {
+    const k = el.dataset.k;
+    const ws = doneWorkouts().filter((w) => w.date === k);
+    if (!S.woClip && ws.length === 1) openWorkoutDetail(ws[0].id); else openDay(k);
+  },
   'wo-copy': (el) => {
     const w = S.workouts.find((x) => x.id === el.dataset.id); if (!w) return;
     S.woClip = snapshot(w); save();

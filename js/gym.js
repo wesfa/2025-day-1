@@ -23,6 +23,7 @@ function plannedSets(w, i) {
 }
 // After a set is checked off, the next row appears by itself (its grey numbers come from the coach once you rate it)
 function addNextRow(w, i) {
+  if (w.edit) return;   // editing a finished workout: add sets yourself with + Add set
   const e = w.ex[i];
   if (e.sets.some((s) => !s.done)) return;
   const done = e.sets.filter((s) => s.done).length;
@@ -44,7 +45,8 @@ export function renderGym() {
 
   const planned = plannedWo(dayKey());
   const top = act
-    ? group('Workout in progress', `<p><b>${esc(act.name)}</b> - ${act.past ? `logging it for ${esc(prettyDay(act.date))}` : `started ${fmtLength(Date.now() - act.start)} ago`}</p>${btn(act.past ? 'Keep logging' : 'Resume workout', 'go-workout', { cls: 'primary wide' })}`)
+    ? act.edit ? group('Editing a workout', `<p><b>${esc(act.name)}</b> - ${esc(prettyDay(act.date))}</p>${btn('Keep editing', 'go-workout', { cls: 'primary wide' })}`)
+    : group('Workout in progress', `<p><b>${esc(act.name)}</b> - ${act.past ? `logging it for ${esc(prettyDay(act.date))}` : `started ${fmtLength(Date.now() - act.start)} ago`}</p>${btn(act.past ? 'Keep logging' : 'Resume workout', 'go-workout', { cls: 'primary wide' })}`)
     : group('Next up', `
         ${todayDone.length ? `<p class="ok-line">${icon('check', 16)} Already trained today: ${esc(todayDone.map((w) => w.name).join(', '))}</p>` : ''}
         ${planned ? `<p class="next-name">${esc(planned.name)}</p><p class="muted small">${icon('copy', 12)} Pasted for today · ${esc(snapLine(planned))}</p>
@@ -162,8 +164,8 @@ export function renderWorkout() {
     const noLoad = ex.type === 'body' && ex.cat === 'Power';   // jumps: no added weight
     if (noLoad) l1 = '';
     const last = lastSetsFor(e.ex, w.id, w.start);
-    const co = coach(w, i);
-    const sug = co ? null : overload(ex, e, last);
+    const co = w.edit ? null : coach(w, i);   // editing a finished workout: no live coaching, just the numbers
+    const sug = co || w.edit ? null : overload(ex, e, last);
     const lastDone = e.sets.reduce((a, s, j) => (s.done ? j : a), -1);
     const rating = co && rpeAsk && rpeAsk.i === i && rpeAsk.j === lastDone && !e.sets[lastDone].rpe;
     const ghost = co && co.next && !co.enough && !rating ? co.next : null;
@@ -196,7 +198,7 @@ export function renderWorkout() {
       <div class="ex-head"><button class="ex-name" data-act="ex-info" data-id="${e.ex}">${esc(ex.name)}</button>
         ${co && (co.setNo || rating) ? `<span class="ex-setno">set ${rating ? lastDone + 1 : co.setNo}/${co.sets}</span>` : ''}
         <button class="ex-more" data-act="ex-menu" data-i="${i}" aria-label="More for ${esc(ex.name)}">&middot;&middot;&middot;</button></div>
-      ${(e.target && !co) || !(last || co) ? `<div class="ex-meta">${e.target && !co ? `<span class="tag">Goal ${esc(e.target)}</span>` : ''}${last || co ? '' : '<span class="muted small">First time - start light, own the form</span>'}</div>` : ''}
+      ${!w.edit && ((e.target && !co) || !(last || co)) ? `<div class="ex-meta">${e.target && !co ? `<span class="tag">Goal ${esc(e.target)}</span>` : ''}${last || co ? '' : '<span class="muted small">First time - start light, own the form</span>'}</div>` : ''}
       ${rk ? `<button class="wo-rank" data-act="rk-open" data-id="${esc(e.ex)}">${badge(rk.rank, 20)}<b style="color:${rk.rank.color}">${esc(rk.rank.name)}</b>${rk.next && rk.rank.tier < 6 ? `<span class="muted">· rank up at ${nwPairs(rk.next.label)}</span>` : ''}</button>` : ''}
       ${coachLine}
       ${sug ? `<div class="coach-tip ${sug.up ? 'up' : ''}">${sug.up ? icon('up', 10) : ''} ${esc(sug.msg)}</div>` : ''}
@@ -207,18 +209,20 @@ export function renderWorkout() {
   }).join('');
 
   const doneSets = w.ex.reduce((a, e) => a + e.sets.filter((s) => s.done).length, 0);
-  const allSets = w.ex.reduce((a, e, i) => a + Math.max(e.sets.length, plannedSets(w, i)), 0);
+  const allSets = w.ex.reduce((a, e, i) => a + (w.edit ? e.sets.length : Math.max(e.sets.length, plannedSets(w, i))), 0);
   return win(esc(w.name), `
-    ${w.past ? `<div class="wo-past">${icon('calendar', 14)}<span>Logging for <b>${esc(prettyDay(w.date))}</b>, ${fmtTime(hhmmOf(w.start))} · ${w.past.len} min</span><button class="link-btn" data-act="past-edit" data-id="${w.id}">change</button></div>` : ''}
+    ${w.edit ? `<div class="wo-past">${icon('calendar', 14)}<span>Editing <b>${esc(prettyDay(w.date))}</b>, ${fmtTime(hhmmOf(w.start))} · ${fmtLength(w.end - w.start)}</span><button class="link-btn" data-act="past-edit" data-id="${w.id}">change</button></div>`
+      : w.past ? `<div class="wo-past">${icon('calendar', 14)}<span>Logging for <b>${esc(prettyDay(w.date))}</b>, ${fmtTime(hhmmOf(w.start))} · ${w.past.len} min</span><button class="link-btn" data-act="past-edit" data-id="${w.id}">change</button></div>` : ''}
     <div class="wo-head panel sunken">
-      ${w.past ? '' : `<span>${icon('hourglass', 16)} <b class="vt" id="wo-clock">${fmtDuration(Date.now() - w.start)}</b></span>`}
+      ${w.past || w.edit ? '' : `<span>${icon('hourglass', 16)} <b class="vt" id="wo-clock">${fmtDuration(Date.now() - w.start)}</b></span>`}
       <span>Sets <b class="vt">${doneSets}/${allSets}</b></span>
       <span>Vol <b class="vt">${fmt(volume(w))}</b></span>
     </div>
     ${blocks || '<p class="empty">Add an exercise to get started.</p>'}
     <div class="btn-row">${btn('+ Add exercise', 'wo-add-ex', { cls: 'wide' })}</div>
     ${field('Notes', `<textarea class="inp" rows="2" data-change="wo-notes" placeholder="How did it feel? Anything hurt?">${esc(w.notes)}</textarea>`)}
-    <div class="btn-row">${btn('Finish workout', 'wo-finish', { cls: 'primary grow', ico: 'check' })}${btn('Discard', 'wo-discard', { cls: 'danger' })}</div>
+    <div class="btn-row">${w.edit ? `${btn('Save changes', 'wo-finish', { cls: 'primary grow', ico: 'check' })}${btn('Cancel', 'wo-cancel-edit')}`
+      : `${btn('Finish workout', 'wo-finish', { cls: 'primary grow', ico: 'check' })}${btn('Discard', 'wo-discard', { cls: 'danger' })}`}</div>
   `, { ico: 'dumbbell', cls: 'workout' });
 }
 
@@ -242,9 +246,9 @@ on({
       if (s.r === '') { toast('Enter your reps first', 'warn'); inR.focus(); return; }
       s.done = true;
       buzz(HAPTIC.press);
-      rpeAsk = coach(w, i) ? { i, j } : null;
+      rpeAsk = !w.edit && coach(w, i) ? { i, j } : null;   // editing: tap the RPE box to change it
       addNextRow(w, i);
-      if (S.settings.restAuto && !w.past) startRest(getEx(e.ex).rest || 90);   // no rest timer for a session already done
+      if (S.settings.restAuto && !w.past && !w.edit) startRest(getEx(e.ex).rest || 90);   // no rest timer for a session already done
     } else {
       s.done = false;
       if (rpeAsk && rpeAsk.i === i && rpeAsk.j === j) rpeAsk = null;
@@ -258,7 +262,7 @@ on({
     const rowInputs = document.querySelectorAll(`[data-change="set-val"][data-i="${i}"]`);
     rowInputs.forEach((inp) => { e.sets[inp.dataset.j][inp.dataset.k] = inp.value; });
     const last = e.sets[e.sets.length - 1] || { w: '', r: '' };
-    const co = last.done ? coach(w, i) : null;
+    const co = last.done && !w.edit ? coach(w, i) : null;   // editing a past workout: just copy the last set
     if (co && co.next) {
       e.sets.push({ w: co.next.w, r: String(co.next.r), done: false });
       if (co.next.w !== last.w || String(co.next.r) !== String(last.r)) toast(`Next set: ${fmtSet(co.next, getEx(e.ex).type === 'body')}${co.next.why ? ` - ${co.next.why}` : ''}`, 'dumbbell');
@@ -305,6 +309,14 @@ on({
     toast(`Added ${ids.length} exercise${ids.length > 1 ? 's' : ''}`, 'dumbbell');
   }),
   'wo-notes': (el) => { const w = activeWorkout(); if (w) { w.notes = el.value; save(); } },
+  'wo-cancel-edit': () => {
+    const w = activeWorkout(); if (!w || !w.edit) return;
+    const i = S.workouts.findIndex((x) => x.id === w.id);
+    if (i >= 0) S.workouts[i] = w.edit.orig;
+    S.activeId = null; rpeAsk = null; save(true); stopRest();
+    go('#/gym'); openWorkoutDetail(w.id);
+    toast('No changes made', 'check');
+  },
   'wo-discard': async () => {
     if (!(await confirmBox('Throw away this workout? Nothing will be saved.', 'Discard workout', 'Discard'))) return;
     S.workouts = S.workouts.filter((x) => x.id !== S.activeId);
@@ -315,6 +327,23 @@ on({
     // capture any typed-but-not-blurred values
     document.querySelectorAll('[data-change="set-val"]').forEach((inp) => { w.ex[inp.dataset.i].sets[inp.dataset.j][inp.dataset.k] = inp.value; });
     const doneSets = w.ex.reduce((a, e) => a + e.sets.filter((s) => s.done).length, 0);
+    if (w.edit) {   // editing a finished workout: keep its date, time and length; unchecked sets drop out
+      if (!doneSets) {
+        if (await confirmBox('No sets are checked off. Delete this workout?', 'Save changes', 'Delete')) {
+          S.workouts = S.workouts.filter((x) => x.id !== w.id); S.activeId = null; rpeAsk = null; save(true); go('#/gym');
+          toast('Workout deleted', 'trash');
+        }
+        return;
+      }
+      w.ex.forEach((e) => { e.sets = e.sets.filter((s) => s.done); });
+      w.ex = w.ex.filter((e) => e.sets.length);
+      delete w.edit;
+      S.activeId = null; rpeAsk = null;
+      save(true); stopRest(); buzz(HAPTIC.success);
+      go('#/gym'); openWorkoutDetail(w.id);
+      toast('Changes saved', 'check');
+      return;
+    }
     if (!doneSets) {
       if (await confirmBox('No sets are checked off. Discard this workout?', 'Finish', 'Discard')) {
         S.workouts = S.workouts.filter((x) => x.id !== w.id); S.activeId = null; save(true); go('#/gym');
@@ -668,10 +697,22 @@ export function openWorkoutDetail(id) {
     <p class="muted">${esc(prettyDay(w.date))} · ${fmtLength(w.end - w.start)} · ${fmt(volume(w))} lb</p>
     ${w.ex.map((e) => `<div class="hist-line"><span>${esc(getEx(e.ex).name)}</span><span>${e.sets.map((x) => setTxt(x, e.ex)).join(', ')}</span></div>`).join('')}
     ${w.notes ? `<p class="why">"${esc(w.notes)}"</p>` : ''}
-    <div class="btn-row">${btn('Copy workout', 'wo-copy', { cls: 'primary grow', ico: 'copy', data: `data-id="${w.id}"` })}</div>
+    <div class="btn-row">${btn(w.edit ? 'Keep editing' : 'Edit workout', 'wo-edit', { cls: 'primary grow', ico: 'dumbbell', data: `data-id="${w.id}"` })}${btn('Copy', 'wo-copy', { ico: 'copy', data: `data-id="${w.id}"` })}</div>
     <div class="btn-row">${btn('Change date', 'past-edit', { ico: 'calendar', data: `data-id="${w.id}"` })}${btn('Delete', 'wd-del', { cls: 'danger', data: `data-id="${w.id}"` })}${btn('Close', 'modal-close', { cls: 'grow' })}</div>
   `, { cls: 'dialog', close: 'modal-close', ico: 'dumbbell' }));
 }
+// ---- editing a finished workout ----
+// Opens it in the logger (same set rows) with Save changes / Cancel; the original is kept until you save.
+function editWorkout(id) {
+  const act = activeWorkout();
+  if (act && act.id !== id) { toast('Finish or discard the workout you have going first', 'warn'); go('#/workout'); return; }
+  const w = S.workouts.find((x) => x.id === id); if (!w || !w.end) return;
+  if (!w.edit) w.edit = { orig: JSON.parse(JSON.stringify(w)) };
+  S.activeId = w.id; rpeAsk = null;
+  save(true); go('#/workout');
+}
+on({ 'wo-edit': (el) => editWorkout(el.dataset.id) });
+
 // ---- logging a past workout / moving one to another day ----
 export const hhmmOf = (ts) => { const d = new Date(ts); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 export const atTime = (key, hhmm) => { const d = parseDay(key); const m = toMin(hhmm || '15:45'); d.setHours(Math.floor(m / 60), m % 60, 0, 0); return d.getTime(); };
