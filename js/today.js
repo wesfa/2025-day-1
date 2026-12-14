@@ -7,7 +7,7 @@ import { win, group, bar, btn, on, rerender, toast } from './ui.js';
 import { icon } from './icons.js';
 import { openAddFood, openFoodDetail, mealForNow, microStrip } from './food.js';
 import { logWeight, weightStats, goalSuggestion, goalSuggestionBox } from './weight.js';
-import { planCard, planDay } from './focus.js';
+import { planCard, planDay, weekCard } from './focus.js';
 import { dueNow, dateRule, DATE_KINDS } from './reminders.js';
 import { liftToday, liftLine } from './lift.js';
 import './ai.js';
@@ -71,6 +71,7 @@ export function renderToday() {
   const sleep = sleepCard();
   // weekend plan: first thing on Saturday/Sunday (that's when the day slips); Friday-night planning goes lower down
   const plan = planCard();
+  const week = weekCard();   // this week's to-dos (weekend leftovers move in on Monday)
   const planTop = plan && planDay() === k && [0, 6].includes(new Date().getDay());
   const DAY = 86400000;
   const showInstall = !isStandalone() && !(S.settings.hideInstallUntil > Date.now());
@@ -134,6 +135,7 @@ export function renderToday() {
 
   ${win('Training', train, { ico: 'dumbbell' })}
   ${plan && !planTop ? plan : ''}
+  ${week}
 
   ${sleep ? win('Sleep', sleep, { ico: 'moon' }) : ''}
 

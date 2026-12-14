@@ -6,6 +6,8 @@ import { dayKey, parseDay, prettyDay, esc, fmt, uid, fmtTime, fmtLength, buzz, H
 import { win, group, btn, field, select, on, openModal, closeAllModals, drawModals, rerender, toast, go } from './ui.js';
 import { icon } from './icons.js';
 import { setLiftDay, usualLift } from './lift.js';
+import { workoutMuscles } from './strength.js';
+import { miniBodySvg } from './bodymap.js';
 import { startWorkout, openWorkoutDetail, volume, hhmmOf, atTime, LENGTHS } from './gym.js';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -70,7 +72,10 @@ export function calendarGroup() {
     const plan = k >= today ? plannedWo(k) : null;
     const lift = k >= today && !ws.length && !plan && plannedLift(k);
     const cls = ['cal-c', ws.length ? 'has' : '', plan ? 'plan' : '', lift ? 'lift' : '', k === today ? 'today' : '', k > today ? 'future' : '', clip && clip.from === k ? 'src' : ''].filter(Boolean).join(' ');
-    const tag = ws.length ? `<b class="cal-tag">${esc(abbr(ws[0].name))}${ws.length > 1 ? '+' : ''}</b>` : plan ? `<b class="cal-tag">${esc(abbr(plan.name))}</b>` : lift ? '<i class="cal-dot"></i>' : '';
+    // a trained day shows a tiny front + back body with the muscles it hit lit up
+    const mv = ws.length ? workoutMuscles(...ws) : null;
+    const tag = mv && mv.sets ? `<span class="cal-bodies">${miniBodySvg('front', mv.vol)}${miniBodySvg('back', mv.vol)}</span>${ws.length > 1 ? '<b class="cal-x2">x2</b>' : ''}`
+      : ws.length ? `<b class="cal-tag">${esc(abbr(ws[0].name))}</b>` : plan ? `<b class="cal-tag">${esc(abbr(plan.name))}</b>` : lift ? '<i class="cal-dot"></i>' : '';
     const label = `${prettyDay(k)}${ws.length ? `: ${ws.map((w) => w.name).join(', ')}` : plan ? `: planned ${plan.name}` : lift ? ': lift day' : ''}`;
     cells += `<button class="${cls}" data-act="cal-day" data-k="${k}" aria-label="${esc(label)}"><span class="cal-n">${d}</span>${tag}</button>`;
   }
@@ -89,7 +94,7 @@ export function calendarGroup() {
     </div>
     <div class="cal-grid">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((x) => `<span class="cal-dow">${x}</span>`).join('')}${cells}</div>
     <p class="cal-sum small">${all.length ? `<b>${all.length}</b> workout${all.length > 1 ? 's' : ''} · <b>${sets}</b> sets · <b>${fmt(vol)}</b> lb` : '<span class="muted">No workouts logged this month.</span>'}</p>
-    <p class="cal-key muted small"><span><i class="ck has"></i>logged</span><span><i class="ck plan"></i>planned</span><span><i class="ck lift"></i>lift day</span></p>
+    <p class="cal-key muted small"><span><i class="ck has"></i>trained (muscles lit up)</span><span><i class="ck plan"></i>planned</span><span><i class="ck lift"></i>lift day</span></p>
     ${clip ? '' : '<p class="muted small">Tap a day to open its workout - <b>Edit</b> to change sets, <b>Copy</b> to reuse it on another day.</p>'}
   </div>`;
 }

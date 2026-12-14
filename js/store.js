@@ -274,6 +274,11 @@ export function mergeInto(into, from) {
       for (const [k, v] of Object.entries(from.focus[part] || {})) if (!into.focus[part][k]) { into.focus[part][k] = copy(v); n.other++; }
     }
     if (!into.focus.quit && from.focus.quit) into.focus.quit = copy(from.focus.quit);
+    if (Array.isArray(from.focus.todo)) {   // this week's tasks
+      into.focus.todo = into.focus.todo || [];
+      const have = new Set(into.focus.todo.map((t) => t.id));
+      for (const t of from.focus.todo) if (!have.has(t.id)) { into.focus.todo.push(copy(t)); n.other++; }
+    }
   }
   if (from.lift && from.lift.dates) {
     into.lift = into.lift || { week: {}, dates: {}, pre: 75 };

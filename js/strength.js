@@ -183,20 +183,40 @@ export function muscleVolume(days = 7, endKey = dayKey()) {
   let sets = 0;
   for (const s of sessions()) {
     if (s.key < from || s.key > endKey) continue;
-    for (const e of s.ex) {
-      const meta = metaFor(e.ex) || customMeta(e.ex);
-      if (!meta || meta.stretch) continue;
-      const k = meta.cardio || meta.warm ? 0.5 : 1;
-      const n = e.sets.filter((x) => x.done).length;
-      if (!n) continue;
-      sets += n;
-      for (const m of meta.m) if (vol[m] != null) vol[m] += n * k;
-      for (const m of meta.s) if (vol[m] != null) vol[m] += n * k * 0.5;
-    }
+    sets += addSets(vol, s.ex);
   }
+  return { vol, regions: regionsOf(vol), sets, from, to: endKey };
+}
+// The same, for one workout (or a few on one day): which muscles it hit and how hard
+export function workoutMuscles(...ws) {
+  const vol = Object.fromEntries(Object.keys(MUSCLES).map((k) => [k, 0]));
+  let sets = 0;
+  for (const w of ws) sets += addSets(vol, w.ex);
+  return { vol, regions: regionsOf(vol), sets };
+}
+function addSets(vol, exList) {
+  let sets = 0;
+  for (const e of exList) {
+    const meta = metaFor(e.ex) || customMeta(e.ex);
+    if (!meta || meta.stretch) continue;
+    const k = meta.cardio || meta.warm ? 0.5 : 1;
+    const n = e.sets.filter((x) => x.done).length;
+    if (!n) continue;
+    sets += n;
+    for (const m of meta.m) if (vol[m] != null) vol[m] += n * k;
+    for (const m of meta.s) if (vol[m] != null) vol[m] += n * k * 0.5;
+  }
+  return sets;
+}
+function regionsOf(vol) {
   const regions = Object.fromEntries(REGIONS.map((r) => [r, 0]));
   for (const [k, v] of Object.entries(vol)) regions[MUSCLES[k].region] += v;
-  return { vol, regions, sets, from, to: endKey };
+  return regions;
+}
+// Main muscles of an exercise, for labels ("Quads · Glutes")
+export function mainMuscles(exId) {
+  const meta = metaFor(exId) || customMeta(exId);
+  return meta ? meta.m.map((m) => MUSCLES[m] && MUSCLES[m].name).filter(Boolean) : [];
 }
 
 function customMeta(id) {

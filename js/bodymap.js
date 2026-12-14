@@ -92,4 +92,44 @@ export function radarSvg(regions, size = 260) {
   return `<svg class="radar-svg" viewBox="0 0 ${VW} ${size}" width="100%" style="max-width:${VW + 20}px" role="img" aria-label="Body regions worked">${rings}${spokes}${shape}${labels}</svg>`;
 }
 
+// Tiny body for a calendar square: half resolution, a plain dim silhouette with the worked muscles lit up.
+// Cached, since a month of days repeats the same few patterns.
+const MINI_BODY = '#666c84';
+const miniCache = {};
+export function miniBodySvg(view, vol) {
+  const rows = view === 'back' ? BODY_BACK : BODY_FRONT;
+  const lv = Object.fromEntries(Object.entries(LETTER).map(([ch, m]) => [ch, heatOf(vol[m] || 0)]));
+  const key = view + Object.values(lv).join('');
+  if (miniCache[key]) return miniCache[key];
+  const W = Math.ceil(BODY_W / 2);
+  const H = BODY_H / 2;
+  const cell = (cx, cy) => {   // the 2x2 block: a muscle wins over skin, the most common muscle wins
+    const n = {};
+    let any = false;
+    for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+      const x = cx * 2 + dx; const y = cy * 2 + dy;
+      const ch = x < BODY_W && y < BODY_H ? rows[y][x].toUpperCase() : '.';
+      if (ch === '.') continue;
+      any = true;
+      if (LETTER[ch]) n[ch] = (n[ch] || 0) + 1;
+    }
+    if (!any) return null;
+    const top = Object.entries(n).sort((a, b) => b[1] - a[1])[0];
+    return top && lv[top[0]] ? HEAT[lv[top[0]]].color : MINI_BODY;
+  };
+  let rects = '';
+  for (let y = 0; y < H; y++) {
+    let x = 0;
+    while (x < W) {
+      const fill = cell(x, y);
+      if (!fill) { x++; continue; }
+      let run = 1;
+      while (x + run < W && cell(x + run, y) === fill) run++;
+      rects += `<rect x="${x}" y="${y}" width="${run}" height="1" fill="${fill}"/>`;
+      x += run;
+    }
+  }
+  return (miniCache[key] = `<svg class="mini-body" viewBox="0 0 ${W} ${H}" shape-rendering="crispEdges" aria-hidden="true">${rects}</svg>`);
+}
+
 export { MUSCLES, REGIONS };

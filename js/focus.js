@@ -17,7 +17,7 @@ const DID = ['None', 'Some', 'Most', 'All'];
 const URGE_MIN = 10;
 
 export const F = () => {
-  if (!S.focus) S.focus = { plans: {}, blocks: {}, active: null, checkins: {}, quit: null, len: 25 };
+  if (!S.focus) S.focus = { plans: {}, blocks: {}, active: null, checkins: {}, quit: null, len: 25, todo: [] };
   return S.focus;
 };
 const isWeekend = (key) => [0, 6].includes(parseDay(key).getDay());
@@ -96,6 +96,53 @@ function quickAdd(k) {
     <input class="inp" id="fp-new-${k}" maxlength="60" placeholder="Add a task" autocomplete="off" aria-label="New task">
     ${btn('+ Add', 'fp-add-task', { type: 'submit', data: `data-k="${k}"` })}
   </form>`;
+}
+
+// ---------------- this week's tasks ----------------
+// General to-dos for the week (Mon-Sun): add as many as you like, check them off, remove them. Weekend must-dos
+// you didn't get to move in on Monday so they don't vanish; finished ones clear out when a new week starts.
+const weekStart = (key = dayKey()) => addDays(key, -((parseDay(key).getDay() + 6) % 7));
+const WT = () => { if (!Array.isArray(F().todo)) F().todo = []; return F().todo; };
+export function syncWeek(now = new Date()) {
+  const k = dayKey(now);
+  const mon = weekStart(k);
+  let changed = false;
+  const start = parseDay(mon).getTime();
+  const keep = WT().filter((t) => !(t.done && (t.doneAt || 0) < start));
+  if (keep.length !== WT().length) { F().todo = keep; changed = true; }
+  if (!isWeekend(k)) {   // Mon-Fri: last weekend's leftovers (once each)
+    for (const wk of [addDays(mon, -2), addDays(mon, -1)]) {
+      const p = planFor(wk); if (!p) continue;
+      for (const t of p.tasks) {
+        if (t.done || t.moved) continue;
+        t.moved = true; changed = true;
+        if (WT().some((x) => !x.done && x.text.toLowerCase() === t.text.toLowerCase())) continue;
+        WT().push({ id: uid(), text: t.text, done: false, from: wk });
+      }
+    }
+  }
+  if (changed) save();
+}
+const weekLeft = () => WT().filter((t) => !t.done).length;
+function weekList() {
+  const list = WT();
+  const left = weekLeft();
+  return `<div class="fp-tasks wk-tasks">${list.map((t) => `
+    <div class="wk-task">
+      <label class="check fp-task ${t.done ? 'done' : ''}"><input type="checkbox" data-change="wk-done" data-id="${t.id}" ${t.done ? 'checked' : ''}><span>${esc(t.text)}${t.from ? ` <small class="wk-from">from ${DOW[parseDay(t.from).getDay()]}</small>` : ''}</span></label>
+      <button type="button" class="btn sq" data-act="wk-del" data-id="${t.id}" aria-label="Remove ${esc(t.text)}">${icon('close', 8)}</button>
+    </div>`).join('')}</div>
+    <form class="fp-add" onsubmit="return false">
+      <input class="inp" id="wk-new" maxlength="60" placeholder="Add a task for this week" autocomplete="off" aria-label="New task for this week">
+      ${btn('+ Add', 'wk-add', { type: 'submit' })}
+    </form>
+    <p class="fp-status">${list.length ? (left ? `${left} to go this week` : `${icon('check', 14)} All done for the week.`) : '<span class="muted">Anything to get done this week - homework, forms, errands. Weekend must-dos you don\'t finish land here on Monday.</span>'}</p>`;
+}
+// Today: every weekday; on the weekend (the day's plan comes first) only while something's left
+export function weekCard() {
+  syncWeek();
+  if (isWeekend(dayKey()) && !weekLeft()) return '';
+  return win('This week', weekList(), { ico: 'check', cls: 'wk-win' });
 }
 
 // ---------------- plan editor ----------------
@@ -255,6 +302,7 @@ export function weekFocus(endKey = dayKey()) {
 
 // ---------------- the Focus screen ----------------
 export function renderFocus() {
+  syncWeek();
   const k = dayKey();
   const a = F().active;
   const p = planFor(k);
@@ -282,6 +330,7 @@ export function renderFocus() {
     ${group('Break bank', `<p class="fp-bank">${icon('hourglass', 14)} ${b.free ? '<b>Free day unlocked</b> - must-dos are done.' : `<b>${breakText(b.mins)}</b> of guilt-free break earned today`}</p>
       <p class="muted small">${b.blocks} block${b.blocks === 1 ? '' : 's'} today · ${wf.blocks} this week, incl. today. Spend it on YouTube, games, whatever - it's earned.</p>`)}
     ${group("Today's plan", planHtml + nextPlan)}
+    ${group('This week', weekList())}
     ${quitGroup()}
     ${group('Weekend check-in', `${wf.checkin ? `<p>Last one (${esc(prettyDay(wf.checkin.key))}): did <b>${esc(wf.checkin.did.toLowerCase())}</b> of the must-dos, felt <b>${esc(wf.checkin.feel.toLowerCase())}</b>.</p>` : '<p class="muted small">Sunday evening: 2 quick questions about the weekend.</p>'}
       <div class="btn-row">${btn('Check in', 'fc-open')}</div>`)}
@@ -333,6 +382,22 @@ on({
     if (el.checked) toast(tasksLeft(p) ? `+${EARN_TASK} min of break. ${tasksLeft(p)} to go.` : 'All must-dos done - the rest of the day is yours!', 'check');
     rerender();
   },
+  'wk-add': () => {
+    const inp = document.getElementById('wk-new');
+    const text = inp ? inp.value.trim() : '';
+    if (!text) { if (inp) inp.focus(); return; }
+    WT().push({ id: uid(), text, done: false });
+    save(true); buzz(HAPTIC.tap); rerender();
+    const next = document.getElementById('wk-new'); if (next) next.focus();
+  },
+  'wk-done': (el) => {
+    const t = WT().find((x) => x.id === el.dataset.id); if (!t) return;
+    t.done = el.checked; t.doneAt = el.checked ? Date.now() : 0;
+    save(); buzz(el.checked ? HAPTIC.success : HAPTIC.tap);
+    if (el.checked) toast(weekLeft() ? `Done. ${weekLeft()} left this week.` : 'Everything for the week is done!', 'check');
+    rerender();
+  },
+  'wk-del': (el) => { F().todo = WT().filter((x) => x.id !== el.dataset.id); save(); rerender(); },
   'fx-len': (el) => { F().len = Number(el.dataset.m); save(); rerender(); },
   'fx-start': (el) => {
     if (F().active) { go('#/focus'); return; }

@@ -1505,7 +1505,7 @@ p, li, .row-sub, .coach-tip, .alert span, .goal-adj span { text-wrap: pretty; }
 .cal-title { flex: 1; text-align: center; font-size: 16px; }
 .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
 .cal-dow { text-align: center; font-size: 11px; color: var(--muted); padding: 2px 0; }
-.cal-c { min-width: 0; min-height: 46px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 3px; padding: 4px 0 3px;
+.cal-c { min-width: 0; min-height: 62px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 3px; padding: 4px 0 3px;
   background: var(--field); border: 1px solid transparent; color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
 .cal-c.blank { background: none; cursor: default; }
 .cal-c.future .cal-n { color: var(--muted); }
@@ -1530,3 +1530,36 @@ p, li, .row-sub, .coach-tip, .alert span, .goal-adj span { text-wrap: pretty; }
 .cp-more { margin-top: 4px; }
 .cp-more > summary { min-height: 40px; display: flex; align-items: center; color: var(--accent); text-decoration: underline; cursor: pointer; list-style: none; }
 .cp-more > summary::-webkit-details-marker { display: none; }
+/* calendar: trained days show a tiny front + back body */
+.cal-c.has { border-color: var(--lo); }
+.cal-bodies { display: flex; gap: 1px; margin-top: 1px; }
+.mini-body { display: block; width: 21px; height: 36.5px; image-rendering: pixelated; }
+.cal-x2 { font-size: 10px; line-height: 1; color: var(--accent); }
+.cal-c.has .cal-n { font-weight: 700; }
+/* workout details (full screen) */
+.wd-head { margin-bottom: 10px; }
+.wd-when { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin: 0 0 8px; }
+.wd-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(62px, 1fr)); gap: 6px; }
+.wd-stat { padding: 6px 8px; background: var(--field); }
+.wd-stat span { display: block; font-size: 12px; color: var(--muted); }
+.wd-stat b { display: inline-flex; align-items: center; gap: 3px; font-family: 'VT323', monospace; font-size: 24px; font-weight: 400; line-height: 1.1; }
+.wd-stat small { font-size: 15px; color: var(--muted); }
+.wd-bodies { margin-top: 2px; }
+.wd-h { margin: 16px 0 8px; font-size: 14px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 0.05em; }
+.wd-ex { margin-bottom: 12px; }
+.wd-ex-head { width: 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding: 10px 12px; text-align: left;
+  background: var(--field); border: 0; border-left: 3px solid var(--accent); color: inherit; font: inherit; cursor: pointer; }
+.wd-ex-name { font-size: 17px; font-weight: 700; }
+.wd-ex-mus { font-size: 12px; color: var(--muted); }
+.wd-pr { margin-left: auto; display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 700; color: var(--accent); }
+.wd-sets { width: 100%; border-collapse: collapse; margin-top: 4px; }
+.wd-sets th { padding: 4px 12px 2px; font-size: 12px; font-weight: 400; text-align: left; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.wd-sets td { padding: 2px 12px; font-family: 'VT323', monospace; font-size: 22px; line-height: 1.15; }
+.wd-sets th:first-child, .wd-sets td:first-child { width: 48px; }
+.wd-sets tr.pr td { color: var(--accent); }
+.wd-radar { margin-bottom: 6px; }
+/* this week's tasks */
+.wk-task { display: flex; align-items: center; gap: 6px; }
+.wk-task .fp-task { flex: 1; min-width: 0; }
+.wk-task .btn.sq { min-width: 36px; min-height: 36px; padding: 4px; }
+.wk-from { font-size: 11px; color: var(--muted); }

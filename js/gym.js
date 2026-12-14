@@ -6,7 +6,8 @@ import { dayKey, addDays, parseDay, prettyDay, esc, r0, num, fmt, uid, fmtDurati
 import { win, group, btn, field, select, on, actions, openModal, closeModal, closeAllModals, rerender, drawModals, toast, confirmBox, msgBox, beep, unlockAudio, formData, go } from './ui.js';
 import { icon } from './icons.js';
 import { MUSCLES, EQUIPMENT, EX_META, isAssist } from './exlib.js';
-import { exerciseRanks, isRanked } from './strength.js';
+import { exerciseRanks, isRanked, workoutMuscles, mainMuscles } from './strength.js';
+import { bodySvg, radarSvg, HEAT } from './bodymap.js';
 import { badge, openRankDetail } from './ranks.js';
 import { coach, RPE_LEFT, rangeText, fmtSet } from './coach.js';
 import { liftPlanGroup } from './lift.js';
@@ -689,17 +690,91 @@ function openPRs() {
     <div class="btn-row">${btn('Close', 'modal-close', { cls: 'grow' })}</div>`, { cls: 'dialog', close: 'modal-close', ico: 'trophy' }));
 }
 
-// ================= Workout detail (history) =================
+// ================= Workout details (history, calendar) =================
+// Full screen: when + stats, the muscles it hit (front/back map), each exercise as a card with its sets,
+// muscle focus by body region, then Edit / Copy / Change date / Delete.
+const agoText = (key) => {
+  const n = Math.round((parseDay(dayKey()) - parseDay(key)) / 864e5);
+  if (n <= 0) return 'today';
+  if (n === 1) return 'yesterday';
+  if (n < 7) return `${n} days ago`;
+  if (n < 30) return `${Math.floor(n / 7)} week${n < 14 ? '' : 's'} ago`;
+  if (n < 365) return `${Math.floor(n / 30)} month${n < 60 ? '' : 's'} ago`;
+  return `${Math.floor(n / 365)} year${n < 730 ? '' : 's'} ago`;
+};
+// Weeks in a row (Mon-Sun) with at least one workout, up to the week of this one
+const weekOf = (key) => addDays(key, -((parseDay(key).getDay() + 6) % 7));
+function weekStreak(key) {
+  const weeks = new Set(doneWorkouts().map((w) => weekOf(w.date)));
+  let n = 0;
+  for (let wk = weekOf(key); weeks.has(wk); wk = addDays(wk, -7)) n++;
+  return n;
+}
+function setCols(exId) {
+  const ex = getEx(exId);
+  let [l1, l2] = SET_LABELS[ex.type] || SET_LABELS.weight;
+  if (ex.type === 'weight' && EX_META[exId] && EX_META[exId].db) l1 = 'lb each';
+  if (isAssist(exId)) l1 = 'assist';
+  if (ex.type === 'body' && ex.cat === 'Power') l1 = '';
+  return [l1, l2];
+}
+let detId = null;
 export function openWorkoutDetail(id) {
-  const w = S.workouts.find((x) => x.id === id);
-  if (!w) return;
-  openModal(() => win(esc(w.name), `
-    <p class="muted">${esc(prettyDay(w.date))} · ${fmtLength(w.end - w.start)} · ${fmt(volume(w))} lb</p>
-    ${w.ex.map((e) => `<div class="hist-line"><span>${esc(getEx(e.ex).name)}</span><span>${e.sets.map((x) => setTxt(x, e.ex)).join(', ')}</span></div>`).join('')}
-    ${w.notes ? `<p class="why">"${esc(w.notes)}"</p>` : ''}
+  if (!S.workouts.some((x) => x.id === id)) return;
+  detId = id;
+  openModal(renderWorkoutDetail, { full: true });
+}
+function renderWorkoutDetail() {
+  const w = S.workouts.find((x) => x.id === detId);
+  if (!w) return win('Workout', '<p class="empty">This workout was deleted.</p>', { close: 'modal-close', ico: 'dumbbell' });
+  const mv = workoutMuscles(w);
+  const sets = w.ex.reduce((a, e) => a + e.sets.filter((s) => s.done).length, 0);
+  const yds = w.ex.reduce((a, e) => a + (getEx(e.ex).type === 'dist' ? e.sets.filter((s) => s.done).reduce((b, s) => b + num(s.r), 0) : 0), 0);
+  const streak = weekStreak(w.date);
+  const prs = new Set(findPRs(w).map((p) => p.name));
+  const stat = (label, value) => `<div class="wd-stat"><span>${label}</span><b>${value}</b></div>`;
+  const cards = w.ex.map((e) => {
+    const ex = getEx(e.ex);
+    const done = e.sets.filter((s) => s.done);
+    if (!done.length) return '';
+    const [l1, l2] = setCols(e.ex);
+    const best = prs.has(ex.name) ? done.reduce((b, s) => (setE1(e.ex, s) > setE1(e.ex, b) ? s : b), done[0]) : null;
+    const mus = mainMuscles(e.ex);
+    return `<section class="wd-ex">
+      <button class="wd-ex-head" data-act="ex-info" data-id="${esc(e.ex)}">
+        <span class="wd-ex-name">${esc(ex.name)}</span>
+        ${mus.length ? `<span class="wd-ex-mus">${esc(mus.slice(0, 3).join(' · '))}</span>` : ''}
+        ${best ? `<span class="wd-pr">${icon('trophy', 12)} PR</span>` : ''}
+      </button>
+      <table class="wd-sets"><thead><tr><th>Set</th>${l1 ? `<th>${esc(l1)}</th>` : ''}<th>${esc(l2)}</th><th>RPE</th></tr></thead><tbody>
+        ${done.map((s, j) => `<tr class="${s === best ? 'pr' : ''}"><td>${j + 1}</td>${l1 ? `<td>${num(s.w) ? esc(s.w) : ex.type === 'body' ? 'BW' : '-'}</td>` : ''}<td>${esc(s.r)}</td><td>${s.rpe ? esc(s.rpe) : '-'}</td></tr>`).join('')}
+      </tbody></table>
+    </section>`;
+  }).join('');
+  return win(esc(w.name), `
+    <div class="wd-head">
+      <p class="wd-when">${icon('calendar', 14)} <b>${esc(prettyDay(w.date))}</b>${/^(Today|Yesterday)$/.test(prettyDay(w.date)) ? '' : ` <span class="muted">· ${agoText(w.date)}</span>`} <span class="muted">· ${fmtTime(hhmmOf(w.start))}</span></p>
+      <div class="wd-stats">
+        ${stat('Duration', fmtLength(w.end - w.start))}
+        ${stat('Volume', `${fmt(volume(w))}<small> lb</small>`)}
+        ${stat('Sets', sets)}
+        ${yds ? stat('Distance', `${fmt(yds)}<small> yd</small>`) : ''}
+        ${stat('Streak', `${icon('flame', 14)}${streak}<small> wk</small>`)}
+      </div>
+    </div>
+    <div class="mu-bodies wd-bodies">
+      <figure>${bodySvg('front', mv.vol, 2.6)}<figcaption>Front</figcaption></figure>
+      <figure>${bodySvg('back', mv.vol, 2.6)}<figcaption>Back</figcaption></figure>
+    </div>
+    <div class="mu-legend">${HEAT.slice(1).map((h) => `<span><i style="background:${h.color}"></i>${h.label}</span>`).join('')}<span class="muted">sets</span></div>
     <div class="btn-row">${btn(w.edit ? 'Keep editing' : 'Edit workout', 'wo-edit', { cls: 'primary grow', ico: 'dumbbell', data: `data-id="${w.id}"` })}${btn('Copy', 'wo-copy', { ico: 'copy', data: `data-id="${w.id}"` })}</div>
+    <h3 class="wd-h">Exercises</h3>
+    ${cards || '<p class="empty">No sets were checked off.</p>'}
+    ${w.notes ? `<p class="why">"${esc(w.notes)}"</p>` : ''}
+    <h3 class="wd-h">Muscle focus</h3>
+    <div class="mu-radar wd-radar">${radarSvg(mv.regions, 230)}</div>
     <div class="btn-row">${btn('Change date', 'past-edit', { ico: 'calendar', data: `data-id="${w.id}"` })}${btn('Delete', 'wd-del', { cls: 'danger', data: `data-id="${w.id}"` })}${btn('Close', 'modal-close', { cls: 'grow' })}</div>
-  `, { cls: 'dialog', close: 'modal-close', ico: 'dumbbell' }));
+  `, { cls: 'wd-win', close: 'modal-close', ico: 'dumbbell' });
 }
 // ---- editing a finished workout ----
 // Opens it in the logger (same set rows) with Save changes / Cancel; the original is kept until you save.
