@@ -65,7 +65,7 @@ export function renderGym() {
   const histRows = hist.length ? hist.map((w) => `
     <button class="row" data-act="view-workout" data-id="${w.id}">
       <span class="row-main"><span class="row-name">${esc(w.name)}</span><span class="row-sub">${esc(prettyDay(w.date))} · ${fmtLength(w.end - w.start)} · ${w.ex.reduce((a, e) => a + e.sets.filter((s) => s.done).length, 0)} sets</span></span>
-      <span class="row-num">${fmt(volume(w))}<small> lb</small></span>
+      <span class="row-num">${volCell(w)}</span>
     </button>`).join('') : '<p class="empty">Finished workouts show up here.</p>';
 
   return win('Gym - D-Line Program', `
@@ -96,6 +96,8 @@ export function volume(w) {
   }
   return v;
 }
+// The number at the right of a workout row: pounds moved, or "no weights" for a conditioning/bodyweight session
+export const volCell = (w) => (volume(w) ? `${fmt(volume(w))}<small> lb</small>` : '<small class="muted">no weights</small>');
 
 function makeExEntry(exId, sets = 3, reps = '') {
   return { ex: exId, target: reps ? `${sets} x ${reps}` : '', sets: Array.from({ length: sets }, () => ({ w: '', r: '', done: false })), tr: reps };
@@ -128,7 +130,7 @@ on({
     const v = readPast(); if (!v) return;
     closeModal();
     startWorkout(v.tid === 'empty' ? null : S.templates.find((t) => t.id === v.tid) || null, v);
-    toast(`Logging a workout for ${prettyDay(v.date)}`, 'calendar');
+    // (no toast: the logger's own banner says which day)
   },
   'past-update': (el) => {   // change the date / time / length of a workout (one being logged, or one in history)
     const w = S.workouts.find((x) => x.id === el.dataset.id); const v = readPast(); if (!w || !v) return;
@@ -200,7 +202,7 @@ export function renderWorkout() {
         ${co && (co.setNo || rating) ? `<span class="ex-setno">set ${rating ? lastDone + 1 : co.setNo}/${co.sets}</span>` : ''}
         <button class="ex-more" data-act="ex-menu" data-i="${i}" aria-label="More for ${esc(ex.name)}">&middot;&middot;&middot;</button></div>
       ${!w.edit && ((e.target && !co) || !(last || co)) ? `<div class="ex-meta">${e.target && !co ? `<span class="tag">Goal ${esc(e.target)}</span>` : ''}${last || co ? '' : '<span class="muted small">First time - start light, own the form</span>'}</div>` : ''}
-      ${rk ? `<button class="wo-rank" data-act="rk-open" data-id="${esc(e.ex)}">${badge(rk.rank, 20)}<b style="color:${rk.rank.color}">${esc(rk.rank.name)}</b>${rk.next && rk.rank.tier < 6 ? `<span class="muted">· rank up at ${nwPairs(rk.next.label)}</span>` : ''}</button>` : ''}
+      ${rk && !w.edit ? `<button class="wo-rank" data-act="rk-open" data-id="${esc(e.ex)}">${badge(rk.rank, 20)}<b style="color:${rk.rank.color}">${esc(rk.rank.name)}</b>${rk.next && rk.rank.tier < 6 ? `<span class="muted">· rank up at ${nwPairs(rk.next.label)}</span>` : ''}</button>` : ''}
       ${coachLine}
       ${sug ? `<div class="coach-tip ${sug.up ? 'up' : ''}">${sug.up ? icon('up', 10) : ''} ${esc(sug.msg)}</div>` : ''}
       <div class="set set-head"><span class="set-n">Set</span><span>Prev</span><span>${l1}</span><span>${l2}</span><span>RPE</span><span></span></div>
@@ -213,7 +215,7 @@ export function renderWorkout() {
   const allSets = w.ex.reduce((a, e, i) => a + (w.edit ? e.sets.length : Math.max(e.sets.length, plannedSets(w, i))), 0);
   return win(esc(w.name), `
     ${w.edit ? `<div class="wo-past">${icon('calendar', 14)}<span>Editing <b>${esc(prettyDay(w.date))}</b>, ${fmtTime(hhmmOf(w.start))} · ${fmtLength(w.end - w.start)}</span><button class="link-btn" data-act="past-edit" data-id="${w.id}">change</button></div>`
-      : w.past ? `<div class="wo-past">${icon('calendar', 14)}<span>Logging for <b>${esc(prettyDay(w.date))}</b>, ${fmtTime(hhmmOf(w.start))} · ${w.past.len} min</span><button class="link-btn" data-act="past-edit" data-id="${w.id}">change</button></div>` : ''}
+      : w.past ? `<div class="wo-past">${icon('calendar', 14)}<span>Logging for <b>${esc(prettyDay(w.date))}</b>, ${fmtTime(hhmmOf(w.start))} · ${fmtLength(w.past.len * 60000)}</span><button class="link-btn" data-act="past-edit" data-id="${w.id}">change</button></div>` : ''}
     <div class="wo-head panel sunken">
       ${w.past || w.edit ? '' : `<span>${icon('hourglass', 16)} <b class="vt" id="wo-clock">${fmtDuration(Date.now() - w.start)}</b></span>`}
       <span>Sets <b class="vt">${doneSets}/${allSets}</b></span>
@@ -222,9 +224,10 @@ export function renderWorkout() {
     ${blocks || '<p class="empty">Add an exercise to get started.</p>'}
     <div class="btn-row">${btn('+ Add exercise', 'wo-add-ex', { cls: 'wide' })}</div>
     ${field('Notes', `<textarea class="inp" rows="2" data-change="wo-notes" placeholder="How did it feel? Anything hurt?">${esc(w.notes)}</textarea>`)}
-    <div class="btn-row">${w.edit ? `${btn('Save changes', 'wo-finish', { cls: 'primary grow', ico: 'check' })}${btn('Cancel', 'wo-cancel-edit')}`
-      : `${btn('Finish workout', 'wo-finish', { cls: 'primary grow', ico: 'check' })}${btn('Discard', 'wo-discard', { cls: 'danger' })}`}</div>
-  `, { ico: 'dumbbell', cls: 'workout' });
+    ${w.edit ? '' : `<div class="btn-row">${btn('Finish workout', 'wo-finish', { cls: 'primary grow', ico: 'check' })}${btn('Discard', 'wo-discard', { cls: 'danger' })}</div>`}
+  `, { ico: 'dumbbell', cls: 'workout' })
+    // editing: Save changes / Cancel stay pinned above the taskbar (outside the window: its blur would trap a fixed bar)
+    + (w.edit ? `<div class="btn-row edit-bar">${btn('Save changes', 'wo-finish', { cls: 'primary grow', ico: 'check' })}${btn('Cancel', 'wo-cancel-edit')}</div>` : '');
 }
 
 on({
@@ -286,9 +289,10 @@ on({
   'ex-menu': async (el) => {
     const w = activeWorkout(); const i = Number(el.dataset.i); const e = w.ex[i];
     const ex = getEx(e.ex);
+    const bar = ex.type === 'weight' && EX_META[e.ex] && EX_META[e.ex].eq === 'barbell';   // plates only make sense on a bar
     const pick = await msgBox({
-      title: ex.name, ico: 'dumbbell', text: '<p>Swipe a set left to delete it.</p>',
-      buttons: [...(ex.type === 'weight' ? [['Plate calculator', 'plates']] : []), ...(i > 0 ? [['Move up', 'up']] : []), ...(i < w.ex.length - 1 ? [['Move down', 'down']] : []), ['Remove exercise', 'remove'], ['Cancel', false]],
+      title: ex.name, ico: 'dumbbell', text: '<p class="muted small">Tip: swipe a set left to delete it.</p>', stack: true,
+      buttons: [...(i > 0 ? [['↑ Move up', 'up']] : []), ...(i < w.ex.length - 1 ? [['↓ Move down', 'down']] : []), ...(bar ? [['Plate calculator', 'plates']] : []), ['Remove exercise', 'remove', 'danger'], ['Cancel', false]],
     });
     if (pick === 'plates') actions['plate-calc-ex'](el);
     else if (pick === 'up') { [w.ex[i - 1], w.ex[i]] = [w.ex[i], w.ex[i - 1]]; rpeAsk = null; save(); rerender(); }
@@ -549,8 +553,8 @@ export function openExPicker(onPick) {
 }
 function xpBar() {
   const n = xp.sel.length;
-  const names = xp.sel.map((id) => getEx(id).name);
-  return `<div class="xp-sel muted small">${n ? esc(names.join(', ')) : 'Tap exercises to pick one or several'}</div>
+  const names = xp.sel.map((id, i) => `${i + 1}. ${getEx(id).name.replace(/\s*\([^)]*\)/g, '')}`);   // "Assisted Dip (machine)" -> "Assisted Dip"
+  return `<div class="xp-sel small">${n ? `<b>${n} picked:</b> ${esc(names.join(', '))}` : '<span class="muted">Tap exercises to pick one or several</span>'}</div>
     <div class="btn-row">${btn(n ? `Add ${n} exercise${n > 1 ? 's' : ''}` : 'Add', 'xp-add', { cls: 'primary grow', disabled: !n })}${n ? btn('Clear', 'xp-clear') : ''}</div>`;
 }
 // Search matches every word in any order, so "overhead db triceps extension" finds "Dumbbell Overhead Tricep
@@ -733,12 +737,15 @@ function renderWorkoutDetail() {
   const streak = weekStreak(w.date);
   const prs = new Set(findPRs(w).map((p) => p.name));
   const stat = (label, value) => `<div class="wd-stat"><span>${label}</span><b>${value}</b></div>`;
+  let anyPR = false;
   const cards = w.ex.map((e) => {
     const ex = getEx(e.ex);
     const done = e.sets.filter((s) => s.done);
     if (!done.length) return '';
-    const [l1, l2] = setCols(e.ex);
+    let [l1, l2] = setCols(e.ex);
+    if (l1 && ex.type !== 'body' && !done.some((s) => num(s.w))) l1 = '';   // nothing in that column (hand fighting, carries without weight)
     const best = prs.has(ex.name) ? done.reduce((b, s) => (setE1(e.ex, s) > setE1(e.ex, b) ? s : b), done[0]) : null;
+    if (best) anyPR = true;
     const mus = mainMuscles(e.ex);
     return `<section class="wd-ex">
       <button class="wd-ex-head" data-act="ex-info" data-id="${esc(e.ex)}">
@@ -746,8 +753,8 @@ function renderWorkoutDetail() {
         ${mus.length ? `<span class="wd-ex-mus">${esc(mus.slice(0, 3).join(' · '))}</span>` : ''}
         ${best ? `<span class="wd-pr">${icon('trophy', 12)} PR</span>` : ''}
       </button>
-      <table class="wd-sets"><thead><tr><th>Set</th>${l1 ? `<th>${esc(l1)}</th>` : ''}<th>${esc(l2)}</th><th>RPE</th></tr></thead><tbody>
-        ${done.map((s, j) => `<tr class="${s === best ? 'pr' : ''}"><td>${j + 1}</td>${l1 ? `<td>${num(s.w) ? esc(s.w) : ex.type === 'body' ? 'BW' : '-'}</td>` : ''}<td>${esc(s.r)}</td><td>${s.rpe ? esc(s.rpe) : '-'}</td></tr>`).join('')}
+      <table class="wd-sets"><thead><tr><th>Set</th><th>${esc(l1)}</th><th>${esc(l2)}</th><th>RPE</th></tr></thead><tbody>
+        ${done.map((s, j) => `<tr class="${s === best ? 'pr' : ''}"><td>${j + 1}${s === best ? '<span class="wd-star" aria-label="best set">★</span>' : ''}</td><td>${l1 ? (num(s.w) ? esc(s.w) : ex.type === 'body' ? 'BW' : '-') : ''}</td><td>${esc(s.r)}</td><td>${s.rpe ? esc(s.rpe) : '-'}</td></tr>`).join('')}
       </tbody></table>
     </section>`;
   }).join('');
@@ -756,7 +763,7 @@ function renderWorkoutDetail() {
       <p class="wd-when">${icon('calendar', 14)} <b>${esc(prettyDay(w.date))}</b>${/^(Today|Yesterday)$/.test(prettyDay(w.date)) ? '' : ` <span class="muted">· ${agoText(w.date)}</span>`} <span class="muted">· ${fmtTime(hhmmOf(w.start))}</span></p>
       <div class="wd-stats">
         ${stat('Duration', fmtLength(w.end - w.start))}
-        ${stat('Volume', `${fmt(volume(w))}<small> lb</small>`)}
+        ${stat('Volume', volume(w) ? `${fmt(volume(w))}<small> lb</small>` : '<small>no weights</small>')}
         ${stat('Sets', sets)}
         ${yds ? stat('Distance', `${fmt(yds)}<small> yd</small>`) : ''}
         ${stat('Streak', `${icon('flame', 14)}${streak}<small> wk</small>`)}
@@ -770,9 +777,11 @@ function renderWorkoutDetail() {
     <div class="btn-row">${btn(w.edit ? 'Keep editing' : 'Edit workout', 'wo-edit', { cls: 'primary grow', ico: 'dumbbell', data: `data-id="${w.id}"` })}${btn('Copy', 'wo-copy', { ico: 'copy', data: `data-id="${w.id}"` })}</div>
     <h3 class="wd-h">Exercises</h3>
     ${cards || '<p class="empty">No sets were checked off.</p>'}
+    ${anyPR ? '<p class="muted small wd-key"><span class="wd-star">★</span> best set · PR = a new best for that lift</p>' : ''}
     ${w.notes ? `<p class="why">"${esc(w.notes)}"</p>` : ''}
     <h3 class="wd-h">Muscle focus</h3>
     <div class="mu-radar wd-radar">${radarSvg(mv.regions, 230)}</div>
+    <p class="muted small wd-key">Sets per area: a set counts once for each area it works - 1 if it's a main muscle there, ½ if it only helps.</p>
     <div class="btn-row">${btn('Change date', 'past-edit', { ico: 'calendar', data: `data-id="${w.id}"` })}${btn('Delete', 'wd-del', { cls: 'danger', data: `data-id="${w.id}"` })}${btn('Close', 'modal-close', { cls: 'grow' })}</div>
   `, { cls: 'wd-win', close: 'modal-close', ico: 'dumbbell' });
 }
@@ -791,16 +800,21 @@ on({ 'wo-edit': (el) => editWorkout(el.dataset.id) });
 // ---- logging a past workout / moving one to another day ----
 export const hhmmOf = (ts) => { const d = new Date(ts); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 export const atTime = (key, hhmm) => { const d = parseDay(key); const m = toMin(hhmm || '15:45'); d.setHours(Math.floor(m / 60), m % 60, 0, 0); return d.getTime(); };
-export const LENGTHS = [[20, '20 min'], [30, '30 min'], [45, '45 min'], [60, '1 hour'], [75, '1 h 15'], [90, '1 h 30'], [105, '1 h 45'], [120, '2 hours']];
+// one duration format everywhere: "45 min", "1h 15m" (same as fmtLength)
+export const LENGTHS = [20, 30, 45, 60, 75, 90, 105, 120].map((m) => [m, fmtLength(m * 60000)]);
+export const lenOptions = (len) => (LENGTHS.some(([v]) => v === len) ? LENGTHS : [...LENGTHS, [len, fmtLength(len * 60000)]].sort((a, b) => a[0] - b[0]));
 
+// "Sun, Dec 13 (yesterday)" - the picked day in words, since the date box shows it as numbers
+const dayHint = (k) => { const p = prettyDay(k); return /^(Today|Yesterday)$/.test(p) ? `${prettyDay(k, { abs: true })} (${p.toLowerCase()})` : p; };
+on({ 'past-date': (el) => { const h = document.getElementById('past-hint'); if (h && el.value) h.textContent = dayHint(el.value); } });
 function pastForm({ date, time, len, tid, withTpl }) {
   const next = nextTemplate();
   return `<form id="past-f" onsubmit="return false">
-    ${field('Day', `<input class="inp" type="date" name="date" value="${date}" max="${dayKey()}">`, { hint: 'Yesterday, last weekend - any day up to today' })}
+    ${field('Day', `<input class="inp" type="date" name="date" value="${date}" max="${dayKey()}" data-change="past-date">`, { hint: `<span id="past-hint">${esc(dayHint(date))}</span>` })}
     ${withTpl ? field('Workout', select('tid', [...S.templates.map((t) => [t.id, t.name]), ['empty', 'Empty workout (add exercises)']], tid || (next ? next.id : 'empty'))) : ''}
     <div class="grid2">
       ${field('Started at', `<input class="inp" type="time" name="time" value="${time}">`)}
-      ${field('Took about', select('len', LENGTHS.some(([v]) => v === len) ? LENGTHS : [...LENGTHS, [len, `${len} min`]].sort((a, b) => a[0] - b[0]), len))}
+      ${field('Took about', select('len', lenOptions(len), len))}
     </div>
   </form>`;
 }

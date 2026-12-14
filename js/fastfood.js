@@ -284,6 +284,8 @@ export function openFastFood(meal) {
   ff.chain = S.settings.ffChain && MENUS[S.settings.ffChain] ? S.settings.ffChain : CHAINS[0];
   ff.budget = 0;
   ff.meal = meal || mealForNow();
+  // a fast-food order is a meal, not a snack: at snack time it goes to lunch (before 3) or dinner
+  if (ff.meal === 'Snacks') ff.meal = new Date().getHours() < 15 ? 'Lunch' : 'Dinner';
   openModal(renderFF, { full: true });
 }
 
@@ -314,7 +316,8 @@ function renderFF() {
     </div>
     <div class="ff-budget">
       <span class="muted small">This meal:</span>
-      <div class="chips">${[auto, ...opts.filter((v) => Math.abs(v - auto) >= 100)].sort((a, b) => a - b).map((v) => `<button class="btn chip ${v === budget ? 'on' : ''}" data-act="ff-budget" data-v="${v}">${fmt(v)}${v === auto ? ' <small>fits today</small>' : ''}</button>`).join('')}</div>
+      <div class="chips">${[auto, ...opts.filter((v) => Math.abs(v - auto) >= 100)].sort((a, b) => a - b).map((v) => `<button class="btn chip ${v === budget ? 'on' : ''}" data-act="ff-budget" data-v="${v}">${fmt(v)}${v === auto ? ' <small>suggested</small>' : ''}</button>`).join('')}</div>
+      ${left.cal > auto + 50 ? `<p class="muted small ff-auto">${fmt(auto)} leaves ${fmt(left.cal - auto)} kcal for the rest of today.</p>` : ''}
       ${select('meal', MEALS.map((m) => [m, m]), ff.meal, { data: 'data-change="ff-meal"' })}
     </div>
     ${limited.length ? `<p class="muted small ff-note">Nothing here is low in ${limited.map((k) => NAMES[k]).join(' or ')} - these are the leanest picks ${esc(ff.chain)} has.</p>` : ''}

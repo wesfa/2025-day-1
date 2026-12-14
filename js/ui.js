@@ -123,7 +123,8 @@ export function drawModals() {
 on({ 'modal-close': () => closeModal() });
 
 // Win95 message box. Returns a promise of the clicked button value.
-export function msgBox({ title = 'Macros', text = '', ico = 'warn', buttons = [['OK', true]] }) {
+// stack: one full-width button per row (a menu); a button can carry a class: ['Remove', 'remove', 'danger']
+export function msgBox({ title = 'Macros', text = '', ico = 'warn', buttons = [['OK', true]], stack = false }) {
   return new Promise((resolve) => {
     const id = 'mb' + Math.random().toString(36).slice(2, 7);
     on({
@@ -132,7 +133,7 @@ export function msgBox({ title = 'Macros', text = '', ico = 'warn', buttons = [[
     });
     openModal(() => win(esc(title), `
       <div class="msgbox"><div class="msgbox-ico">${icon(ico, 32)}</div><div class="msgbox-text">${text}</div></div>
-      <div class="btn-row center">${buttons.map(([l, v]) => `<button class="btn" data-act="${id}" data-v="${v}">${l}</button>`).join('')}</div>`,
+      <div class="btn-row ${stack ? 'mb-stack' : 'center'}">${buttons.map(([l, v, c]) => `<button class="btn ${c || ''}" data-act="${id}" data-v="${v}">${l}</button>`).join('')}</div>`,
     { cls: 'dialog', close: 'modal-close' }), { sticky: true, onClose: () => resolve(false) });
   });
 }
@@ -164,7 +165,7 @@ export function toast(text, ico = 'check') {
   el.innerHTML = `${icon(ico, 16)}<span>${text}</span>`;
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2000);
 }
 
 // ---------- Sound ----------

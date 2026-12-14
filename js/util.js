@@ -22,8 +22,10 @@ export const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export const DOW1 = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-export function prettyDay(key, { short = false } = {}) {
+// abs: always the date ("Sun, Dec 13"), never Today/Yesterday/Tomorrow
+export function prettyDay(key, { short = false, abs = false } = {}) {
   const today = dayKey();
+  if (abs) { const d = parseDay(key); return `${DOW[d.getDay()]}, ${MON[d.getMonth()]} ${d.getDate()}`; }
   if (key === today) return 'Today';
   if (key === addDays(today, -1)) return 'Yesterday';
   if (key === addDays(today, 1)) return 'Tomorrow';

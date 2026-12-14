@@ -16,6 +16,12 @@ const JUNK = /\b(soda|cola|candy|syrup|sugar|honey|jelly|jam|cream cheese|sour c
 const MIN_USEFUL = 40;                          // a pick must put at least this many kcal toward what you need
 const MAX_PICKS = 4;
 const MAX_PER_CAT = 2;
+// The picks together may go only this far past what's left of a macro (fat is the one that's easy to blow past)
+const TOL = { p: 20, c: 20, f: 4, cal: 150 };
+// Before ~10:30 the next meal is breakfast: only breakfast-type foods (no steak or pasta at 7 AM)
+const BREAKFAST_CATS = new Set(['Dairy', 'Fruit', 'Shakes & Bars']);
+const BREAKFAST = /\b(eggs?|egg whites|omelet|oat|oatmeal|cereal|granola|bagel|toast|bread|waffles?|pancakes?|french toast|english muffin|muffin|yogurt|milk|smoothie|shake|banana|berr|fruit|apple|orange|peanut butter|cottage|string cheese|juice|sausage|bacon|breakfast|overnight)\b/i;
+const forBreakfast = (f) => BREAKFAST_CATS.has(f.cat) || (f.cat === 'Drinks' && OK_DRINK.test(f.name)) || BREAKFAST.test(f.name);
 
 const n = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 const valid = (f) => f && f.id && f.name && n(f.cal) >= 30 && ['p', 'c', 'f'].every((m) => typeof f[m] === 'number');
@@ -60,7 +66,9 @@ function whyText(f, st, overall) {
 }
 
 // One line for the top of the list, e.g. "Carbs are low (180g to go) and fat is over by 12g."
-export function headline(left, st) {
+// Nothing eaten yet today: just what the day needs, no "low" (it's 7 AM, of course it's low)
+export function headline(left, st, fresh = false) {
+  if (fresh) return `Today: ${Math.round(left.p)}g protein · ${Math.round(left.c)}g carbs · ${Math.round(left.f)}g fat to go.`;
   const need = ['p', 'c', 'f'].filter((m) => st[m] === 'need');
   const over = ['p', 'c', 'f'].filter((m) => st[m] === 'over');
   const cap = (s) => s[0].toUpperCase() + s.slice(1);
@@ -78,26 +86,25 @@ export function headline(left, st) {
   return cap(parts.join(need.length && over.length ? ', and ' : ', ')) + '.';
 }
 
-// What kind of food fits, e.g. "High-carb, low-fat picks with some protein"
-export function pickKind(left, st) {
-  const hi = ['c', 'p', 'f'].filter((m) => st[m] === 'need').sort((a, b) => left[b] * K[b] - left[a] * K[a]);
-  const lo = ['f', 'c', 'p'].filter((m) => st[m] === 'over');
-  if (!hi.length) return '';
-  const label = { p: 'protein', c: 'carb', f: 'fat' };
-  let s = `High-${label[hi[0]]}`;
-  if (lo.length) s += `, low-${lo.map((m) => label[m]).join(', low-')}`;
-  s += ' picks';
-  if (hi.length > 1) s += ` with some ${hi.slice(1).map((m) => NAMES[m]).join(' and ')}`;
+// What the list is, e.g. "Picks for what's left, light on fat" / "Breakfast picks for what's left".
+// It describes the set, not each food: a steak can sit next to rice when both protein and carbs are needed.
+export function pickKind(left, st, meal = '') {
+  const need = ['c', 'p', 'f'].filter((m) => st[m] === 'need');
+  const lo = ['f', 'c'].filter((m) => st[m] === 'over' || (st[m] === 'done' && need.length));
+  if (!need.length) return '';
+  let s = `${meal === 'Breakfast' ? 'Breakfast picks' : 'Picks'} for what's left`;
+  if (lo.length) s += `, light on ${lo.map((m) => NAMES[m]).join(' and ')}`;
   return s;
 }
 
 // left: { cal, p, c, f } still to eat today (negative = over)
 // foods: built-in foods; mine: favorites / recents / custom foods (listed first, small preference)
+// opts: { meal: the next meal ('Breakfast' limits the list to breakfast foods), fresh: nothing eaten yet today }
 // Returns { status, headline, kind, items: [{ food, why }], total: { cal, p, c, f } }
-export function suggestFoods(left, foods, mine = []) {
+export function suggestFoods(left, foods, mine = [], opts = {}) {
   left = { cal: n(left.cal), p: n(left.p), c: n(left.c), f: n(left.f) };
   const status = macroStatus(left);
-  const out = { status, headline: headline(left, status), kind: pickKind(left, status), items: [], total: { cal: 0, p: 0, c: 0, f: 0 } };
+  const out = { status, headline: headline(left, status, opts.fresh), kind: pickKind(left, status, opts.meal), items: [], total: { cal: 0, p: 0, c: 0, f: 0 } };
   if (!Object.values(status).includes('need')) return out;
 
   const seen = new Set();
@@ -107,6 +114,7 @@ export function suggestFoods(left, foods, mine = []) {
     for (const f of list) {
       if (!valid(f)) continue;
       if (!isMine && (SKIP_CATS.has(f.cat) || JUNK.test(f.name) || (f.cat === 'Drinks' && !OK_DRINK.test(f.name)))) continue;
+      if (opts.meal === 'Breakfast' && !forBreakfast(f)) continue;
       const key = f.name.toLowerCase();
       if (seen.has(f.id) || seen.has(key)) continue;   // one serving size per food
       seen.add(f.id); seen.add(key);
@@ -127,6 +135,8 @@ export function suggestFoods(left, foods, mine = []) {
     for (const f of pool) {
       if (out.items.some((it) => it.food.id === f.id)) continue;
       if ((perCat[f.cat] || 0) >= MAX_PER_CAT || !allowed(f, status)) continue;
+      // all the picks together stay (about) inside what's left: no list that eats past the fat cap
+      if (['p', 'c', 'f'].some((m) => f[m] > Math.max(0, rest[m]) + TOL[m]) || f.cal > Math.max(0, rest.cal) + TOL.cal) continue;
       const { useful, score } = fitScore(f, rest, st);
       if (useful < MIN_USEFUL || score <= 0.2) continue;
       // efficient (most calories land where you need them), big enough to matter, and your own foods a little

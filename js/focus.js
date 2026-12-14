@@ -161,18 +161,23 @@ function openPlan(k) {
   while (fpd.rows.length < 3) fpd.rows.push('');
   openModal(renderPlanEditor);
 }
+// an example for an empty row that isn't already one of the tasks ("e.g. Laundry" under a row that says Laundry)
+function hintFor(i) {
+  const have = new Set(fpd.rows.map((r) => r.trim().toLowerCase()));
+  const free = HINTS.filter((h) => !have.has(h.replace(/^e\.g\.\s*/i, '').toLowerCase()));
+  return (free.length ? free : HINTS)[i % (free.length || HINTS.length)];
+}
 function renderPlanEditor() {
   const k = fpd.k;
   return win(`Plan ${esc(prettyDay(k))}`, `
     <form id="fp-f" onsubmit="return false">
       <p class="muted small">What makes the day a win: homework, a workout, chores. Most important first, and add as many as you need. Small and specific ("finish history reading") beats big and vague ("do homework").</p>
       <div class="fp-rows">${fpd.rows.map((v, i) => `
-        <div class="fp-row"><span class="fp-n">${i + 1}.</span><input class="inp" name="task" value="${esc(v)}" maxlength="60" placeholder="${HINTS[i % HINTS.length]}" aria-label="Task ${i + 1}">${fpd.rows.length > 1 ? `<button type="button" class="btn sq" data-act="fp-row-del" data-i="${i}" aria-label="Remove task ${i + 1}">${icon('close', 8)}</button>` : ''}</div>`).join('')}
+        <div class="fp-row"><span class="fp-n">${i + 1}.</span><input class="inp" name="task" value="${esc(v)}" maxlength="60" placeholder="${v ? '' : hintFor(i)}" aria-label="Task ${i + 1}">${fpd.rows.length > 1 ? `<button type="button" class="btn sq" data-act="fp-row-del" data-i="${i}" aria-label="Remove task ${i + 1}">${icon('close', 8)}</button>` : ''}</div>`).join('')}
       </div>
       <div class="btn-row">${btn('+ Add task', 'fp-row-add', { cls: 'wide' })}</div>
-      ${field('Break starts at', `<input class="inp" type="time" name="breakAt" value="${esc(fpd.breakAt)}">`)}
+      ${field('Break starts at', `<input class="inp" type="time" name="breakAt" value="${esc(fpd.breakAt)}">`, { hint: 'Before then: must-dos first, phone and games after. Tip: in iPhone Settings → Screen Time, set App Limits on YouTube and games until this time.' })}
       ${field('Lifting? <span class="muted">(leave empty for a rest day)</span>', `<input class="inp" type="time" name="lift" value="${esc(fpd.lift)}">`)}
-      <p class="muted small">Before then: must-dos first, phone and games after. Tip: in iPhone Settings → Screen Time, set App Limits on YouTube and games until this time.</p>
       <div class="btn-row">${btn('Save plan', 'fp-save', { cls: 'primary grow', type: 'submit', data: `data-k="${k}"` })}${planFor(k) ? btn('Clear', 'fp-clear', { cls: 'danger', data: `data-k="${k}"` }) : ''}${btn('Cancel', 'modal-close')}</div>
     </form>`, { cls: 'dialog', close: 'modal-close', ico: 'calendar' });
 }
@@ -320,7 +325,9 @@ export function renderFocus() {
   const planHtml = p && p.tasks.length
     ? `${taskList(k, p)}<p class="fp-status">${tasksLeft(p) ? `${tasksLeft(p)} to go${p.breakAt ? ` · break at <b>${fmtTime(p.breakAt)}</b>` : ''}` : `${icon('check', 14)} All done - the rest of today is yours.`}</p>
        <div class="btn-row">${btn('Edit plan', 'fp-edit', { data: `data-k="${k}"` })}</div>`
-    : `<p class="muted small">No plan for today. Weekends work best with your must-dos written down and a set break time.</p>${quickAdd(k)}<div class="btn-row">${btn('Plan today', 'fp-edit', { cls: 'primary', data: `data-k="${k}"` })}</div>`;
+    : isWeekend(k) ? `<p class="muted small">No plan for today. Weekends work best with your must-dos written down and a set break time.</p>${quickAdd(k)}<div class="btn-row">${btn('Plan today', 'fp-edit', { cls: 'primary', data: `data-k="${k}"` })}</div>`
+    // weekdays: everyday to-dos go in This week below, so just the button (no second "Add a task" box)
+    : `<p class="muted small">A must-do list and a break time - mostly for weekends. Everyday to-dos go in This week.</p><div class="btn-row">${btn('Plan today', 'fp-edit', { data: `data-k="${k}"` })}</div>`;
   const tomorrow = addDays(k, 1);
   const nextPlan = isWeekend(tomorrow) && new Date().getHours() >= 15
     ? `<div class="btn-row">${btn(planFor(tomorrow) ? `Edit ${DOW[parseDay(tomorrow).getDay()] === 'Sat' ? 'Saturday' : 'Sunday'}'s plan` : `Plan ${DOW[parseDay(tomorrow).getDay()] === 'Sat' ? 'Saturday' : 'Sunday'}`, 'fp-edit', { ico: 'calendar', data: `data-k="${tomorrow}"` })}</div>` : '';

@@ -14,7 +14,24 @@ test('carbs low and fat over: high-carb, low-fat picks that include some protein
   assert.ok(r.items.some(({ food }) => food.p >= 10), 'no pick brings protein');
   assert.match(r.headline, /carbs/i);
   assert.match(r.headline, /fat is over by 12g/);
-  assert.match(r.kind, /^High-carb, low-fat/);
+  assert.match(r.kind, /^Picks for what's left, light on fat/);
+});
+
+test('the picks together never go past the fat or carbs left (small slack)', () => {
+  for (const left of [{ cal: 2427, p: 128, c: 330, f: 67 }, { cal: 3915, p: 230, c: 525, f: 100 }, { cal: 1400, p: 90, c: 150, f: 30 }]) {
+    const r = run(left);
+    assert.ok(r.total.f <= left.f + 4, `${r.total.f}g fat for ${left.f} left`);
+    assert.ok(r.total.c <= left.c + 20, `${r.total.c}g carbs for ${left.c} left`);
+  }
+});
+
+test('breakfast: only breakfast foods, and nothing eaten yet says what the day needs', () => {
+  const r = suggestFoods({ cal: 3915, p: 230, c: 525, f: 100 }, FOODS, [], { meal: 'Breakfast', fresh: true });
+  assert.ok(r.items.length >= 2);
+  for (const { food } of r.items) assert.ok(!/steak|alfredo|pasta|spaghetti|burrito bowl|chicken breast/i.test(food.name), food.name);
+  assert.match(r.headline, /^Today: 230g protein/);
+  assert.doesNotMatch(r.headline, /low/);
+  assert.match(r.kind, /^Breakfast picks/);
 });
 
 test('only protein low: lean protein, no big carb or fat loads', () => {

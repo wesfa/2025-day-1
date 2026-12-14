@@ -40,7 +40,7 @@ NEON2 = {'_t': (('#3ae0d0', '#b8fff4'), ('#5a7a78', '#6e8e8a')), '_p': (('#ff4a7
 # The pyramid sits in the sky haze, only a little darker than the sky behind it: face, shade face, rim, glow bands
 PYR = {
     'dawn': ('#4c2b4e', '#412542', '#5e3a5c', '#e08a5a'),
-    'day': ('#6c98c6', '#6189b6', '#80aad4', '#dbe8f3'),
+    'day': ('#5e88b5', '#5279a3', '#7ea6d0', '#dbe8f3'),
     'golden': ('#7e6e7e', '#b08a6a', '#94848e', '#ffd08a'),
     'dusk': ('#3d2718', '#332011', '#4d321e', '#d07a2e'),
     'night': ('#13172b', '#0f1222', '#1c2138', '#c8842e'),
@@ -1081,12 +1081,24 @@ def pyramid(seed=9, W=400, H=176):
             R.put(x, y, 'b' if x < cx else 's')
         R.put(cx - half, y, 'e')
     R.rect(cx - 2, 0, 4, 2, 'e')
+    # stepped tiers: a light ledge with a dark band under it every 16 rows, so it reads as a built structure
+    for y in range(18, H - 4, 16):
+        half = int((y + 1) * (W / 2) / H)
+        for x in range(cx - half + 1, cx + half):
+            R.put(x, y, 'e' if x < cx else 's')
+            R.put(x, y + 1, 'd')
+    # a darker base (the lower third sits deeper in the city's haze)
+    for y in range(int(H * 0.68), H):
+        half = int((y + 1) * (W / 2) / H)
+        for x in range(cx - half + 1, cx + half):
+            if R.get(x, y) in ('b', 's'):
+                R.put(x, y, 'B' if x < cx else 'S')
     for frac, inset in ((0.2, 3), (0.58, 4)):
         y = int(H * frac)
         half = int((y + 1) * (W / 2) / H)
         for x in range(cx - half + inset, cx + half - inset):
             R.put(x, y, ('l', 0.0))
-    for _ in range(140):
+    for _ in range(300):
         y = rnd.randint(14, H - 2)
         half = int((y + 1) * (W / 2) / H) - 3
         if half > 2:
@@ -1134,7 +1146,8 @@ def painter(phase, depth):
                 if r[0] == 'l':
                     return glow
                 return win if r[1] < 0.22 * WIN_LIT[phase] else (face if x < 200 else shade_f)
-            return {'b': face, 's': shade_f, 'e': rim, 'k': beacon}.get(r, face)
+            return {'b': face, 's': shade_f, 'e': rim, 'k': beacon, 'd': mix(shade_f, '#000000', 0.22),
+                    'B': mix(face, '#000000', 0.16), 'S': mix(shade_f, '#000000', 0.2)}.get(r, face)
         return pfn
     k, dim, share = DEPTH[depth]
     body = mix(B['dark'], B['hz'], k)

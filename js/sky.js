@@ -290,8 +290,8 @@ function build() {
 
 const lerp = (a, b, t) => a + (b - a) * t;
 // Clouds are drawn white-grey and tinted per time of day: [sepia, hue-rotate deg, saturate, brightness]
-const CLOUD_TINT = { dawn: [0.55, -32, 1.7, 0.92], day: [0, 0, 1, 1], golden: [0.6, -12, 1.6, 1.0], dusk: [0.9, 0, 1.45, 0.72], night: [0.15, 190, 0.7, 0.3] };
-const DIM = { dawn: [90, 70, 95], day: [150, 160, 175], golden: [150, 120, 110], dusk: [70, 45, 32], night: [14, 16, 24] };
+const CLOUD_TINT = { dawn: [0.55, -32, 1.7, 0.92], day: [0, 0, 1, 1], golden: [0.6, -12, 1.6, 1.0], dusk: [0.45, -38, 1.15, 0.64], night: [0.15, 190, 0.7, 0.3] };
+const DIM = { dawn: [90, 70, 95], day: [150, 160, 175], golden: [150, 120, 110], dusk: [58, 50, 68], night: [14, 16, 24] };
 const TOP = { dawn: '#1f1c3a', day: '#3a73c4', golden: '#36558f', dusk: '#1c1410', night: '#07080f' };
 const DEEP = { dawn: '#1c1f3b', day: '#275177', golden: '#3b4863', dusk: '#0c1118', night: '#05080e' };
 const FILL = { sky: TOP, water: DEEP };
@@ -349,7 +349,8 @@ export function applySky() {
   s.setProperty('--holo', (W.dusk + W.night + W.dawn * 0.75 + (W.day + W.golden) * 0.18).toFixed(3));
   s.setProperty('--stars', ((W.night + W.dawn * 0.25) * clear).toFixed(3));
   s.setProperty('--embers', ((W.dusk + W.golden * 0.3) * (wet ? 0 : 1)).toFixed(3));
-  s.setProperty('--beams', (W.dusk * 0.9 + W.night + W.dawn * 0.5 + W.golden * 0.4 + W.day * 0.28).toFixed(3));
+  // light beams and lines belong to the evening: barely there by day
+  s.setProperty('--beams', (W.dusk * 0.9 + W.night + W.dawn * 0.45 + W.golden * 0.3 + W.day * 0.08).toFixed(3));
   s.setProperty('--birds', ((W.day + W.golden) * (wet || st.kind === 'fog' ? 0 : 1)).toFixed(3));
   // clouds: how many of the six puffs show, plus a solid deck and a grey veil when it's overcast
   const puffs = overcast >= 1 ? 6 : Math.round(clamp(st.cloud / 100, 0, 1) * 6);

@@ -396,7 +396,11 @@ function refreshAmt(skip) {   // update the amount line, servings box, amount bo
 function renderFoodDetail() {
   const f = fd.food;
   const q = fd.qty;
-  const main = mainAmount(f.serving);
+  const main0 = mainAmount(f.serving);
+  // "1 bar", "1 cup": a serving IS one of the unit, so the chip sub-lines and the amount box would only repeat it
+  const one = main0 && main0.n === 1;
+  const main = one ? null : main0;
+  const unitWord = one ? main0.short(2).replace(/^[\d.\/\s]+/, '') : 'servings';
   const fav = S.favs.includes(f.id);
   const canGram = f.g > 0;
   const qtyVal = fd.unit === 'g' ? r0(q * f.g) : Math.round(q * 100) / 100;
@@ -409,7 +413,7 @@ function renderFoodDetail() {
       <button class="btn sq big" data-act="fd-step" data-d="-1">-</button>
       <input id="fd-qty" class="inp qty" type="number" inputmode="decimal" step="any" value="${qtyVal}" data-input="fd-qty">
       <button class="btn sq big" data-act="fd-step" data-d="1">+</button>
-      ${canGram ? `<button class="btn" data-act="fd-unit">${fd.unit === 'g' ? 'grams' : 'servings'}</button>` : '<span class="unit">servings</span>'}
+      ${canGram ? `<button class="btn" data-act="fd-unit">${fd.unit === 'g' ? 'grams' : esc(unitWord)}</button>` : `<span class="unit">${esc(unitWord)}</span>`}
     </div>
     <div class="chips fd-chips">${[0.5, 1, 1.5, 2, 3].map((v) => `<button class="btn chip ${q === v ? 'on' : ''}" data-act="fd-set" data-v="${v}"><b>${v === 0.5 ? '1/2' : v === 1.5 ? '1 1/2' : v}</b>${main ? `<small>${esc(main.short(v))}</small>` : ''}</button>`).join('')}</div>
     ${main ? `<div class="qty-row amt-row">

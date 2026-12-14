@@ -180,21 +180,26 @@ export function overallRank(list = exerciseRanks()) {
 export function muscleVolume(days = 7, endKey = dayKey()) {
   const from = addDays(endKey, -(days - 1));
   const vol = Object.fromEntries(Object.keys(MUSCLES).map((k) => [k, 0]));
+  const regions = Object.fromEntries(REGIONS.map((r) => [r, 0]));
   let sets = 0;
   for (const s of sessions()) {
     if (s.key < from || s.key > endKey) continue;
-    sets += addSets(vol, s.ex);
+    sets += addSets(vol, s.ex, regions);
   }
-  return { vol, regions: regionsOf(vol), sets, from, to: endKey };
+  return { vol, regions, sets, from, to: endKey };
 }
 // The same, for one workout (or a few on one day): which muscles it hit and how hard
 export function workoutMuscles(...ws) {
   const vol = Object.fromEntries(Object.keys(MUSCLES).map((k) => [k, 0]));
+  const regions = Object.fromEntries(REGIONS.map((r) => [r, 0]));
   let sets = 0;
-  for (const w of ws) sets += addSets(vol, w.ex);
-  return { vol, regions: regionsOf(vol), sets };
+  for (const w of ws) sets += addSets(vol, w.ex, regions);
+  return { vol, regions, sets };
 }
-function addSets(vol, exList) {
+// vol: per muscle (a main muscle gets 1 per set, a helper ½). regions: per area, each set counted ONCE per area
+// (1 if a main muscle is there, else ½) - so a curl-and-press set doesn't count as 2 sets of "Arms", and an area
+// can never show more sets than the workout had.
+function addSets(vol, exList, regions) {
   let sets = 0;
   for (const e of exList) {
     const meta = metaFor(e.ex) || customMeta(e.ex);
@@ -203,15 +208,12 @@ function addSets(vol, exList) {
     const n = e.sets.filter((x) => x.done).length;
     if (!n) continue;
     sets += n;
-    for (const m of meta.m) if (vol[m] != null) vol[m] += n * k;
-    for (const m of meta.s) if (vol[m] != null) vol[m] += n * k * 0.5;
+    const area = {};
+    for (const m of meta.m) if (vol[m] != null) { vol[m] += n * k; area[MUSCLES[m].region] = 1; }
+    for (const m of meta.s) if (vol[m] != null) { vol[m] += n * k * 0.5; area[MUSCLES[m].region] = area[MUSCLES[m].region] || 0.5; }
+    if (regions) for (const [r, f] of Object.entries(area)) regions[r] += n * k * f;
   }
   return sets;
-}
-function regionsOf(vol) {
-  const regions = Object.fromEntries(REGIONS.map((r) => [r, 0]));
-  for (const [k, v] of Object.entries(vol)) regions[MUSCLES[k].region] += v;
-  return regions;
 }
 // Main muscles of an exercise, for labels ("Quads · Glutes")
 export function mainMuscles(exId) {

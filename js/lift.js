@@ -43,16 +43,21 @@ function setWeek(dow, t) {
 }
 
 // The next 7 days at a glance (Gym screen)
+// A row of day chips: "Tue / 3:45 PM", "Thu* / rest" (* = changed for that date only)
+function chipStrip(k0, n) {
+  const chips = Array.from({ length: n }, (_, i) => addDays(k0, i)).map((k) => {
+    const t = plannedLift(k);
+    const tm = t ? fmtTime(t).replace(':00 ', ' ') : '';
+    const lbl = `${k === dayKey() ? 'Today' : DOW[parseDay(k).getDay()]}`;
+    return `<button class="lp-chip ${t ? 'on' : ''} ${isChanged(k) ? 'chg' : ''}" data-act="lp-day" data-k="${k}" aria-label="${esc(dayLabel(k))}: ${t ? `lift ${fmtTime(t)}` : 'rest'}${isChanged(k) ? ' (changed)' : ''}">
+      <span>${lbl}</span><b>${t ? `${tm.split(' ')[0]}<small> ${tm.split(' ')[1]}</small>` : 'rest'}</b>${n > 7 ? `<i>${parseDay(k).getDate()}</i>` : ''}</button>`;
+  }).join('');
+  return `<div class="lp-strip">${chips}</div>`;
+}
 export function liftPlanGroup() {
   const k0 = dayKey();
-  const days = [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(k0, i));
-  const chips = days.map((k) => {
-    const t = plannedLift(k);
-    return `<button class="lp-chip ${t ? 'on' : ''} ${isChanged(k) ? 'chg' : ''}" data-act="lp-day" data-k="${k}">
-      <span>${k === k0 ? 'Today' : DOW[parseDay(k).getDay()]}</span><b>${t ? fmtTime(t).replace(/:00 /, ' ').replace(' ', '') : 'rest'}</b></button>`;
-  }).join('');
-  return group('Lift plan', `<div class="lp-strip">${chips}</div>
-    <p class="muted small">Tap a day to change it. Lift days get the training-day calories; you get a pre-lift fuel reminder and a "time to lift" push.</p>
+  return group('Lift plan', chipStrip(k0, 7)
+    + `<p class="muted small">Tap a day to change it (<b class="acc">*</b> = changed for that day only). Lift days get training-day calories, a pre-lift fuel reminder and a "time to lift" push.</p>
     <div class="btn-row">${btn('Plan my lifts', 'lp-open', { ico: 'calendar', cls: 'grow' })}</div>`);
 }
 
@@ -65,13 +70,14 @@ export function liftLine(key = dayKey()) {
 export function openLiftPlan() {
   openModal(() => {
     const k0 = dayKey();
-    const rows = Array.from({ length: 14 }, (_, i) => addDays(k0, i)).map((k) => {
+    // only the dates that differ from the usual week (a Saturday lift, a skipped day)
+    const rows = Object.keys(L().dates).filter((k) => k >= k0).sort().map((k) => {
       const t = plannedLift(k);
       const usual = usualLift(parseDay(k).getDay());
       return `<button class="row lp-row" data-act="lp-day" data-k="${k}">
         <span class="row-main"><span class="row-name">${esc(dayLabel(k))}</span>
-        <span class="row-sub">${isChanged(k) ? `changed${usual ? ` (usually ${fmtTime(usual)})` : ' (usually rest)'}` : 'usual'}</span></span>
-        <span class="tag ${t ? 'dt-train' : 'dt-rest'}">${t ? `Lift ${fmtTime(t)}` : 'Rest'}</span>
+        <span class="row-sub">${usual ? `usually ${fmtTime(usual)}` : 'usually rest'}</span></span>
+        <span class="tag ${t ? 'dt-train' : 'dt-rest'}">${t ? `Lift ${fmtTime(t)}` : 'Skipped'}</span>
       </button>`;
     }).join('');
     const week = [1, 2, 3, 4, 5, 6, 0].map((dow) => {
@@ -83,11 +89,13 @@ export function openLiftPlan() {
     }).join('');
     const pre = Number(L().pre) || 0;
     return win('Lift Plan', `
-      ${group('Next two weeks', `<div class="list">${rows}</div>`)}
-      ${group('Usual week', `${week}<p class="muted small">Days you normally lift and when. Changes for one date (a Saturday lift, a skipped day) go above.</p>`)}
+      ${group('Usual week', `<p class="muted small">Days you normally lift and when.</p>${week}`)}
+      ${group('Changed days', `${rows ? `<div class="list">${rows}</div>` : '<p class="muted small">None - every day follows your usual week.</p>'}
+        <p class="muted small">To change one date (a Saturday lift, a skipped day), tap it:</p>${chipStrip(k0, 14)}`)}
       ${group('Notifications', `${field('Pre-lift fuel', select('lpPre', [[0, 'Off'], [45, '45 min before'], [60, '1 hour before'], [75, '75 min before'], [90, '1.5 hours before'], [120, '2 hours before']], pre, { data: 'data-change="lp-pre"' }))}
-        <p class="muted small">Then "Time to lift" when you start. If the fuel reminder lands in class it waits for the bell (and is skipped if that's right before you lift). Lift notifications are turned on and off with the Lift day reminder.</p>`)}
-      <div class="btn-row">${btn('Done', 'modal-close', { cls: 'primary grow' })}</div>
+        <p class="muted small">Then a "Time to lift" push at your lift time. If the fuel reminder lands in class it waits for the bell (and is skipped if that's right before you lift). Both are part of the <button class="link-btn" data-act="nav" data-to="#/reminders">Lift day reminder</button>.</p>`)}
+      <div class="btn-row">${btn('Save', 'modal-close', { cls: 'primary grow', ico: 'check' })}</div>
+      <p class="muted small center">Changes save as you make them.</p>
     `, { cls: 'full-win', close: 'modal-close', ico: 'dumbbell' });
   }, { full: true });
 }

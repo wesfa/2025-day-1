@@ -15,10 +15,10 @@ import { sleepCard } from './sleep.js';
 
 // "Coach says": foods for the rest of the day that fill what you're under without adding to what you're over.
 // Favorites and your own custom foods come first; recents next; then the built-in list.
-function suggestions(left) {
+function suggestions(left, opts) {
   const mine = [...S.favs.map(getFood), ...S.customFoods].filter(Boolean);
   const recent = S.recent.map(getFood).filter(Boolean);
-  return suggestFoods(left, [...recent, ...FOODS], mine);
+  return suggestFoods(left, [...recent, ...FOODS], mine, opts);
 }
 
 const macroChips = (x) => `<span class="c-p">${r0(x.p)}g P</span> <span class="c-c">${r0(x.c)}g C</span> <span class="c-f">${r0(x.f)}g F</span>`;
@@ -67,7 +67,7 @@ export function renderToday() {
   // while a "goal too high" suggestion is pending, plan food against the new goal (same rule as fast food mode),
   // so Coach says doesn't push more carbs/fat right under a card saying to eat less
   const newTg = gsug && gsug.pc.status === 'fast' ? gsug.then : null;
-  const sug = suggestions(newTg ? { cal: newTg.cal - t.cal, p: newTg.p - t.p, c: newTg.c - t.c, f: newTg.f - t.f } : left);
+  const sug = suggestions(newTg ? { cal: newTg.cal - t.cal, p: newTg.p - t.p, c: newTg.c - t.c, f: newTg.f - t.f } : left, { meal: mealForNow(), fresh: !d.food.length });
   const sleep = sleepCard();
   // weekend plan: first thing on Saturday/Sunday (that's when the day slips); Friday-night planning goes lower down
   const plan = planCard();
@@ -124,10 +124,10 @@ export function renderToday() {
 
   ${win('Log Food', `
     ${btn('Snap a photo - AI logs it', 'ai-open', { cls: 'primary wide ai-cta', ico: 'camera', data: `data-meal="${mealForNow()}"` })}
-    <div class="meal-btns">${MEALS.map((m) => `<button class="btn meal-btn ${m === mealForNow() ? 'now' : ''}" data-act="open-add" data-meal="${m}"><span>${m}${m === mealForNow() ? '<em class="mb-next">next</em>' : ''}</span><small>${fmt(d.food.filter((e) => e.meal === m).reduce((a, e) => a + e.cal * e.qty, 0))} kcal</small></button>`).join('')}</div>
+    <div class="meal-btns">${MEALS.map((m) => `<button class="btn meal-btn ${m === mealForNow() ? 'now' : ''}" data-act="open-add" data-meal="${m}" ${m === mealForNow() ? `aria-label="${m} (next meal)"` : ''}><span>${m === mealForNow() ? '<i class="mb-dot" aria-hidden="true"></i>' : ''}${m}</span><small>${fmt(d.food.filter((e) => e.meal === m).reduce((a, e) => a + e.cal * e.qty, 0))} kcal</small></button>`).join('')}</div>
     ${sug.items.length ? `<div class="sub-head">Coach says: <span class="sug-why">${esc(sug.headline)}</span></div>
       ${sug.kind ? `<p class="muted small sug-kind">${esc(sug.kind)}:</p>` : ''}
-      <div class="sug-list">${sug.items.map(({ food: f, why }) => `<button class="sug" data-act="sug-add" data-fid="${esc(f.id)}" title="${esc(why)}"><span>${esc(f.name)}</span><small>${esc(f.serving)} · ${fmt(f.cal)} kcal · ${macroChips(f)}</small><b>+</b></button>`).join('')}</div>
+      <div class="sug-list">${sug.items.map(({ food: f, why }) => `<button class="sug" data-act="sug-add" data-fid="${esc(f.id)}" title="${esc(why)}"><span>${esc(f.name)}</span><small>${esc(f.serving)} · ${fmt(f.cal)} kcal</small><small class="sug-mac">${macroChips(f)}</small><b>+</b></button>`).join('')}</div>
       ${sug.items.length > 1 ? `<p class="muted small sug-total">All ${sug.items.length}: +${fmt(sug.total.cal)} kcal · ${macroChips(sug.total)}</p>` : ''}` : ''}
     ${left.cal < -300 && tg.dir < 0 ? '<p class="muted small">Over today. No stress - one day doesn\'t matter, the weekly average does.</p>' : ''}
     <div class="btn-row">${btn('Eating out? Fast food mode', 'ff-open', { ico: 'burger', cls: 'wide', data: `data-meal="${mealForNow()}"` })}</div>

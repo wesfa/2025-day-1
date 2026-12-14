@@ -1,14 +1,14 @@
 // Workout calendar (Gym > History): every logged workout on a month grid. Tap a day to see what you did there.
 // Copy a workout and paste it onto another day: a past day logs it (same sets), today starts it with the weights and
 // reps filled in, and a future day plans it as that day's workout (and makes it a lift day in the lift plan).
-import { S, save, getEx, activeWorkout, doneWorkouts, plannedLift, plannedWo } from './store.js';
+import { S, save, getEx, activeWorkout, doneWorkouts, plannedLift, plannedWo, nextTemplate } from './store.js';
 import { dayKey, parseDay, prettyDay, esc, fmt, uid, fmtTime, fmtLength, buzz, HAPTIC } from './util.js';
 import { win, group, btn, field, select, on, openModal, closeAllModals, drawModals, rerender, toast, go } from './ui.js';
 import { icon } from './icons.js';
 import { setLiftDay, usualLift } from './lift.js';
 import { workoutMuscles } from './strength.js';
 import { miniBodySvg } from './bodymap.js';
-import { startWorkout, openWorkoutDetail, volume, hhmmOf, atTime, LENGTHS } from './gym.js';
+import { startWorkout, openWorkoutDetail, volume, volCell, hhmmOf, atTime, LENGTHS, lenOptions } from './gym.js';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const cal = { y: null, m: null };   // the month on screen (null = this month)
@@ -52,7 +52,7 @@ function entries(snap, done) {
     sets: e.sets.map((s) => ({ w: s.w, r: s.r, ...(done && s.rpe ? { rpe: s.rpe } : {}), done })),
   }));
 }
-const lens = (len) => (LENGTHS.some(([v]) => v === len) ? LENGTHS : [...LENGTHS, [len, `${len} min`]].sort((a, b) => a[0] - b[0]));
+const lens = (len) => lenOptions(len);
 
 // ---- the month grid ----
 export function calendarGroup() {
@@ -76,12 +76,13 @@ export function calendarGroup() {
     const mv = ws.length ? workoutMuscles(...ws) : null;
     const tag = mv && mv.sets ? `<span class="cal-bodies">${miniBodySvg('front', mv.vol)}${miniBodySvg('back', mv.vol)}</span>${ws.length > 1 ? '<b class="cal-x2">x2</b>' : ''}`
       : ws.length ? `<b class="cal-tag">${esc(abbr(ws[0].name))}</b>` : plan ? `<b class="cal-tag">${esc(abbr(plan.name))}</b>` : lift ? '<i class="cal-dot"></i>' : '';
-    const label = `${prettyDay(k)}${ws.length ? `: ${ws.map((w) => w.name).join(', ')}` : plan ? `: planned ${plan.name}` : lift ? ': lift day' : ''}`;
-    cells += `<button class="${cls}" data-act="cal-day" data-k="${k}" aria-label="${esc(label)}"><span class="cal-n">${d}</span>${tag}</button>`;
+    const src = clip && clip.from === k;   // the day the copy came from: solid amber + a copy mark (dashed = planned)
+    const label = `${prettyDay(k)}${ws.length ? `: ${ws.map((w) => w.name).join(', ')}` : plan ? `: planned ${plan.name}` : lift ? ': lift day' : ''}${src ? ' (copied)' : ''}`;
+    cells += `<button class="${cls}" data-act="cal-day" data-k="${k}" aria-label="${esc(label)}">${src ? `<i class="cal-srcico">${icon('copy', 10)}</i>` : ''}<span class="cal-n">${d}</span>${tag}</button>`;
   }
   const all = Object.values(by).flat();
   const sets = all.reduce((a, w) => a + setCount(w), 0);
-  const vol = all.reduce((a, w) => a + volume(w), 0);
+  const vol = all.reduce((a, w) => a + Math.round(volume(w)), 0);   // same rounding as each workout's own number
   const now = new Date();
   const isNow = y === now.getFullYear() && m === now.getMonth();
   return `<div class="cal" id="wo-cal">
@@ -94,7 +95,7 @@ export function calendarGroup() {
     </div>
     <div class="cal-grid">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((x) => `<span class="cal-dow">${x}</span>`).join('')}${cells}</div>
     <p class="cal-sum small">${all.length ? `<b>${all.length}</b> workout${all.length > 1 ? 's' : ''} · <b>${sets}</b> sets · <b>${fmt(vol)}</b> lb` : '<span class="muted">No workouts logged this month.</span>'}</p>
-    <p class="cal-key muted small"><span><i class="ck has"></i>trained (muscles lit up)</span><span><i class="ck plan"></i>planned</span><span><i class="ck lift"></i>lift day</span></p>
+    <p class="cal-key muted small"><span><i class="ck has"></i>trained (muscles lit up)</span><span><i class="ck plan"></i>planned</span><span><i class="ck lift"></i>lift day</span>${clip ? '<span><i class="ck src"></i>copied</span>' : ''}</p>
     ${clip ? '' : '<p class="muted small">Tap a day to open its workout - <b>Edit</b> to change sets, <b>Copy</b> to reuse it on another day.</p>'}
   </div>`;
 }
@@ -113,13 +114,13 @@ function renderDay() {
   const logged = ws.length ? group(ws.length > 1 ? `Logged (${ws.length})` : 'Logged', `<div class="list">${ws.map((w) => `
       <button class="row" data-act="view-workout" data-id="${w.id}">
         <span class="row-main"><span class="row-name">${esc(w.name)}</span><span class="row-sub">${fmtTime(hhmmOf(w.start))} · ${fmtLength(w.end - w.start)} · ${setCount(w)} sets</span></span>
-        <span class="row-num">${fmt(volume(w))}<small> lb</small></span>
+        <span class="row-num">${volCell(w)}</span>
       </button>`).join('')}</div><p class="muted small">Tap one to see every set, edit it or copy it.</p>`) : '';
   const planned = plan ? group('Planned', `<p><b>${esc(plan.name)}</b> <span class="muted small">(copy of ${esc(prettyDay(plan.from, { short: true }))})</span></p>
       <p class="muted small">${esc(snapLine(plan))}</p>
       <div class="btn-row">${k === today && !act ? btn('Start it', 'start-planned', { cls: 'primary grow', ico: 'dumbbell', data: `data-k="${k}"` }) : ''}${btn('Remove', 'plan-del', { cls: 'danger', data: `data-k="${k}"` })}</div>`) : '';
   const status = k >= today ? `<p class="muted small">${t ? `${icon('dumbbell', 12)} Lift day at ${fmtTime(t)} in your lift plan.` : 'Rest day in your lift plan.'}</p>` : '';
-  const empty = !ws.length && !plan ? `<p class="empty">${k > today ? 'Nothing planned yet.' : 'No workout logged.'}</p>` : '';
+  const empty = !ws.length && !plan ? `<p class="empty">${k > today ? (t ? 'No workout picked for this lift yet.' : 'Nothing planned.') : k === today ? 'No workout logged yet.' : 'No workout logged.'}</p>` : '';
   const paste = clip ? pasteBox(k, clip, act)
     : k < today && !act && !ws.length ? `<div class="btn-row">${btn('Log a workout for this day', 'past-open', { ico: 'dumbbell', cls: 'grow', data: `data-k="${k}"` })}</div>` : '';
   return win(esc(prettyDay(k)), `${status}${empty}${logged}${planned}${paste}
@@ -142,11 +143,13 @@ function pasteBox(k, c, act) {
       <div class="btn-row">${btn('Plan it', 'cp-plan', { cls: 'primary grow', ico: 'calendar', data: `data-k="${k}"` })}</div>`);
   }
   if (k === today) {
+    const pw = plannedWo(k); const nt = nextTemplate();
+    const replaces = act ? '' : pw ? pw.name : plannedLift(k) && nt && nt.name !== c.name ? nt.name : '';   // what Gym would have started
     const st = Math.max(parseDay(today).getTime(), Date.now() - c.len * 60000);
     const earlier = hhmmOf(st);
     return group('Paste here', `${what}
       <div class="btn-row">${act ? btn('Add to my workout', 'cp-append', { cls: 'primary grow', ico: 'dumbbell' }) : btn('Start it now', 'cp-start', { cls: 'primary grow', ico: 'dumbbell' })}</div>
-      <p class="muted small">${act ? `Adds these exercises to ${esc(act.name)}, with the sets filled in.` : 'Same weights and reps filled in - check sets off as you go (change any number first).'}</p>
+      <p class="muted small">${act ? `Adds these exercises to ${esc(act.name)}, with the sets filled in.` : `Same weights and reps filled in - check sets off as you go (change any number first).${replaces ? ` Replaces <b>${esc(replaces)}</b> today.` : ''}`}</p>
       ${act ? '' : `<details class="cp-more"><summary>Already did it today? Log it</summary>${timeForm(c.time <= earlier ? c.time : earlier)}
         <div class="btn-row">${btn('Log it as done', 'cp-log', { cls: 'grow', ico: 'check', data: `data-k="${k}"` })}</div></details>`}`);
   }
@@ -182,7 +185,7 @@ on({
     buzz(HAPTIC.success); closeAllModals();
     if (location.hash !== '#/gym') go('#/gym'); else rerender();
     setTimeout(() => { const c = document.getElementById('wo-cal'); if (c) c.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 80);
-    toast(`Copied ${esc(w.name)}. Tap a day to paste it.`, 'copy');
+    // (no toast: the banner over the calendar says what's copied and what to do)
   },
   'clip-clear': () => { S.woClip = null; save(); rerender(); drawModals(); },
   // past day (or earlier today): logged as done with the same sets

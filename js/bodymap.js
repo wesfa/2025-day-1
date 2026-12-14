@@ -11,7 +11,7 @@ const LETTER = {
 // sets per week -> heat level
 export const HEAT = [
   { min: 0, color: '#3f4b7c', label: 'none' },
-  { min: 0.5, color: '#f3e08c', label: '1-2' },
+  { min: 0.5, color: '#9ad7b5', label: '1-2' },   // cool mint so a light touch reads apart from 3-5
   { min: 3, color: '#ffc14d', label: '3-5' },
   { min: 6, color: '#ff9a3c', label: '6-9' },
   { min: 10, color: '#ff6a3c', label: '10-14' },
