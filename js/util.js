@@ -86,6 +86,10 @@ export function fmtDuration(ms) {
 // "170 x 3 or 165 x 4" without a line break inside either pair
 export const nwPairs = (label) => String(label).split(' or ').map((p) => `<span class="nw">${esc(p)}</span>`).join(' or ');
 
+// "Today"/"Yesterday" in the middle of a sentence: "Logging for yesterday"
+export const inSentence = (day) => (/^(Today|Yesterday|Tomorrow)$/.test(day) ? day.toLowerCase() : day);
+// a workout name in running text: "Day 1" stays on one line (no-break space)
+export const keepDay = (name) => String(name || '').replace(/\b(Day|Week)\s+(\d+)/g, '$1\u00a0$2');
 // "Day 2 - Upper Strength" -> "D2", "Bonus - Neck & Grip" -> "BN": fits in a calendar square
 export function abbr(name) {
   const m = String(name || '').match(/\bday\s*(\d+)/i);

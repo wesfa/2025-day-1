@@ -2,7 +2,7 @@
 import { S, save, getEx, allExercises, activeWorkout, doneWorkouts, lastSetsFor, nextTemplate, plannedLift, plannedWo, currentWeight } from './store.js';
 import { EX_CATS, SET_LABELS, DEFAULT_TEMPLATES } from './program.js';
 import { e1rm, platesFor } from './calc.js';
-import { dayKey, addDays, parseDay, prettyDay, esc, r0, num, fmt, uid, fmtDuration, fmtLength, nwPairs, buzz, HAPTIC, toMin, fmtTime } from './util.js';
+import { dayKey, addDays, parseDay, prettyDay, esc, r0, num, fmt, uid, fmtDuration, fmtLength, nwPairs, buzz, HAPTIC, toMin, fmtTime, inSentence } from './util.js';
 import { win, group, btn, field, select, on, actions, openModal, closeModal, closeAllModals, rerender, drawModals, toast, confirmBox, msgBox, beep, unlockAudio, formData, go } from './ui.js';
 import { icon } from './icons.js';
 import { MUSCLES, EQUIPMENT, EX_META, isAssist } from './exlib.js';
@@ -216,8 +216,8 @@ export function renderWorkout() {
   const doneSets = w.ex.reduce((a, e) => a + e.sets.filter((s) => s.done).length, 0);
   const allSets = w.ex.reduce((a, e, i) => a + (w.edit ? e.sets.length : Math.max(e.sets.length, plannedSets(w, i))), 0);
   return win(esc(w.name), `
-    ${w.edit ? `<div class="wo-past">${icon('calendar', 14)}<span>Editing <b>${esc(prettyDay(w.date))}</b>, ${fmtTime(hhmmOf(w.start))} · ${fmtLength(w.end - w.start)}</span><button class="link-btn" data-act="past-edit" data-id="${w.id}">change</button></div>`
-      : w.past ? `<div class="wo-past">${icon('calendar', 14)}<span>Logging for <b>${esc(prettyDay(w.date))}</b>, ${fmtTime(hhmmOf(w.start))} · ${fmtLength(w.past.len * 60000)}</span><button class="link-btn" data-act="past-edit" data-id="${w.id}">change</button></div>` : ''}
+    ${w.edit ? `<div class="wo-past">${icon('calendar', 14)}<span>Editing <b>${esc(inSentence(prettyDay(w.date)))}</b>, ${fmtTime(hhmmOf(w.start))} · ${fmtLength(w.end - w.start)} <button class="link-btn" data-act="past-edit" data-id="${w.id}">change</button></span></div>`
+      : w.past ? `<div class="wo-past">${icon('calendar', 14)}<span>Logging for <b>${esc(inSentence(prettyDay(w.date)))}</b>, ${fmtTime(hhmmOf(w.start))} · ${fmtLength(w.past.len * 60000)} <button class="link-btn" data-act="past-edit" data-id="${w.id}">change</button></span></div>` : ''}
     <div class="wo-head panel sunken">
       ${w.past || w.edit ? '' : `<span>${icon('hourglass', 16)} <b class="vt" id="wo-clock">${fmtDuration(Date.now() - w.start)}</b></span>`}
       <span>Sets <b class="vt">${doneSets}/${allSets}</b></span>
@@ -756,7 +756,7 @@ function renderWorkoutDetail() {
     const best = prs.has(ex.name) ? done.reduce((b, s) => (setE1(e.ex, s) > setE1(e.ex, b) ? s : b), done[0]) : null;
     if (best) anyPR = true;
     const mus = mainMuscles(e.ex);
-    const help = helperMuscles(e.ex).filter((m) => !mus.includes(m)).slice(0, Math.max(0, 4 - Math.min(3, mus.length)));
+    const help = helperMuscles(e.ex).filter((m) => !mus.includes(m));
     return `<section class="wd-ex">
       <button class="wd-ex-head" data-act="ex-info" data-id="${esc(e.ex)}">
         <span class="wd-ex-name">${esc(ex.name)}</span>

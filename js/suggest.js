@@ -74,6 +74,7 @@ export function headline(left, st, fresh = false) {
   const cap = (s) => s[0].toUpperCase() + s.slice(1);
   const verb = (m) => (m === 'c' ? 'are' : 'is');
   const parts = [];
+  if (need.length > 1 && !over.length) return `Still to go: ${need.map((m) => `${Math.round(left[m])}g ${NAMES[m]}`).join(' · ')}.`;
   if (need.length) {
     const list = need.map((m) => `${NAMES[m]} (${Math.round(left[m])}g to go)`);
     parts.push(need.length === 1 ? `${list[0]} ${verb(need[0])} low` : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]} are low`);

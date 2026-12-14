@@ -2,7 +2,7 @@
 // Copy a workout and paste it onto another day: a past day logs it (same sets), today starts it with the weights and
 // reps filled in, and a future day plans it as that day's workout (and makes it a lift day in the lift plan).
 import { S, save, getEx, activeWorkout, doneWorkouts, plannedLift, plannedWo, nextTemplate } from './store.js';
-import { dayKey, parseDay, prettyDay, esc, fmt, uid, fmtTime, fmtLength, buzz, HAPTIC, abbr } from './util.js';
+import { dayKey, parseDay, prettyDay, esc, fmt, uid, fmtTime, fmtLength, buzz, HAPTIC, abbr, keepDay } from './util.js';
 export { abbr };
 import { win, group, btn, field, select, on, openModal, closeAllModals, drawModals, rerender, toast, go } from './ui.js';
 import { icon } from './icons.js';
@@ -133,7 +133,7 @@ function pasteBox(k, c, act) {
     const old = plannedWo(k);
     return group('Paste here', `${what}
       <form id="cp-f" onsubmit="return false">${field('Lift at', `<input class="inp" type="time" name="time" value="${t}">`)}</form>
-      <p class="muted small">It becomes that day's workout on Gym and Today, with the same weights and reps filled in${plannedLift(k) ? '' : ', and makes it a lift day'}.${old ? ` Replaces ${esc(old.name)}.` : ''}</p>
+      <p class="muted small">It becomes that day's workout on Gym and Today, with the same weights and reps filled in${plannedLift(k) ? '' : ', and makes it a lift day'}.${old ? ` Replaces ${esc(keepDay(old.name))}.` : ''}</p>
       <div class="btn-row">${btn('Plan it', 'cp-plan', { cls: 'primary grow', ico: 'calendar', data: `data-k="${k}"` })}</div>`);
   }
   if (k === today) {
@@ -143,7 +143,7 @@ function pasteBox(k, c, act) {
     const earlier = hhmmOf(st);
     return group('Paste here', `${what}
       <div class="btn-row">${act ? btn('Add to my workout', 'cp-append', { cls: 'primary grow', ico: 'dumbbell' }) : btn('Start it now', 'cp-start', { cls: 'primary grow', ico: 'dumbbell' })}</div>
-      <p class="muted small">${act ? `Adds these exercises to ${esc(act.name)}, with the sets filled in.` : `Same weights and reps filled in - check sets off as you go (change any number first).${replaces ? ` Replaces <b>${esc(replaces)}</b> today.` : ''}`}</p>
+      <p class="muted small">${act ? `Adds these exercises to ${esc(keepDay(act.name))}, with the sets filled in.` : `Same weights and reps filled in - check sets off as you go (change any number first).${replaces ? ` Replaces <b>${esc(keepDay(replaces))}</b> today.` : ''}`}</p>
       ${act ? '' : `<details class="cp-more"><summary>Already did it today? Log it</summary>${timeForm(c.time <= earlier ? c.time : earlier)}
         <div class="btn-row">${btn('Log it as done', 'cp-log', { cls: 'grow', ico: 'check', data: `data-k="${k}"` })}</div></details>`}`);
   }
