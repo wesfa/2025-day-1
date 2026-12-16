@@ -12,6 +12,7 @@ import { badge, openRankDetail } from './ranks.js';
 import { coach, RPE_LEFT, rangeText, fmtSet } from './coach.js';
 import { liftPlanGroup } from './lift.js';
 import { calendarGroup, snapLine } from './wocal.js';
+import './swipe.js';
 
 // After a set is checked off, a one-tap "how hard was that?" row opens under it
 let rpeAsk = null;   // { i, j }
@@ -181,9 +182,9 @@ export function renderWorkout() {
       const prev = ls ? (num(ls.w) ? `${ls.w} x ${ls.r}` : `${ls.r}`) : '-';
       const ph = !s.done && ghost ? ghost : null;
       const asking = rpeAsk && rpeAsk.i === i && rpeAsk.j === j && s.done;
-      return `<div class="set-swipe" data-i="${i}" data-j="${j}">
-        <button class="set-trash" data-act="set-del" data-i="${i}" data-j="${j}" aria-label="Delete set ${j + 1}">${icon('trash', 20)}</button>
-        <div class="set ${s.done ? 'done' : ''}">
+      return `<div class="set-swipe swipe-row" data-i="${i}" data-j="${j}">
+        <button class="set-trash swipe-trash" data-act="set-del" data-i="${i}" data-j="${j}" aria-label="Delete set ${j + 1}">${icon('trash', 20)}</button>
+        <div class="set swipe-front ${s.done ? 'done' : ''}">
           <span class="set-n">${j + 1}</span>
           <span class="set-prev">${esc(prev)}</span>
           <input class="inp ${noLoad ? 'no-load' : ''}" type="number" inputmode="decimal" step="any" value="${esc(s.w)}" ${ph && ph.w !== '' ? `placeholder="${esc(ph.w)}"` : ''} data-change="set-val" data-i="${i}" data-j="${j}" data-k="w" aria-label="${l1 || 'added weight'}" ${noLoad ? 'tabindex="-1" aria-hidden="true"' : ''}>
@@ -407,54 +408,7 @@ function deleteSet(i, j) {
   save(); rerender();
 }
 
-// ---------- swipe a set row left to delete it ----------
-// A short swipe reveals the red delete button; a long one (past ~45% of the row) deletes right away.
-const OPEN_AT = 84;
-let sw = null;
-function closeSwipes(except) {
-  document.querySelectorAll('.set-swipe.open').forEach((w) => {
-    if (w === except) return;
-    w.classList.remove('open'); const r = w.querySelector('.set'); if (r) r.style.transform = '';
-  });
-}
-document.addEventListener('pointerdown', (e) => {
-  const row = e.target.closest && e.target.closest('.set-swipe > .set');
-  const trash = e.target.closest && e.target.closest('.set-trash');
-  closeSwipes(row ? row.parentElement : trash ? trash.parentElement : null);
-  if (!row || e.button > 0 || row.classList.contains('set-head')) return;
-  sw = { row, wrap: row.parentElement, x0: e.clientX, y0: e.clientY, dx: 0, base: row.parentElement.classList.contains('open') ? -OPEN_AT : 0, on: false, id: e.pointerId };
-});
-document.addEventListener('pointermove', (e) => {
-  if (!sw || e.pointerId !== sw.id) return;
-  const dx = e.clientX - sw.x0; const dy = e.clientY - sw.y0;
-  if (!sw.on) {
-    if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { sw = null; return; }  // it's a scroll
-    if (Math.abs(dx) < 10 || (dx > 0 && !sw.base)) return;
-    sw.on = true;
-    sw.wrap.classList.add('swiping');
-    if (document.activeElement && sw.row.contains(document.activeElement)) document.activeElement.blur();
-  }
-  sw.dx = Math.min(0, sw.base + dx);
-  sw.row.style.transform = `translateX(${sw.dx}px)`;
-});
-function endSwipe(e) {
-  if (!sw || (e && e.pointerId !== sw.id)) return;
-  const { row, wrap, dx, on } = sw;
-  sw = null;
-  if (!on) return;
-  wrap.classList.remove('swiping');
-  if (document.activeElement && row.contains(document.activeElement)) document.activeElement.blur();
-  if (dx < -row.offsetWidth * 0.45) {
-    row.style.transform = 'translateX(-110%)';
-    setTimeout(() => deleteSet(Number(wrap.dataset.i), Number(wrap.dataset.j)), 160);
-  } else if (dx < -48) {
-    row.style.transform = `translateX(${-OPEN_AT}px)`; wrap.classList.add('open');
-  } else {
-    row.style.transform = ''; wrap.classList.remove('open');
-  }
-}
-document.addEventListener('pointerup', endSwipe);
-document.addEventListener('pointercancel', endSwipe);
+// swiping a set row left to delete it lives in swipe.js (same gesture as foods in the diary)
 
 // Progressive overload: hit every rep last time -> go up. Missed reps -> repeat the weight.
 const BIG_LOWER = new Set(['back-squat', 'front-squat', 'trap-dl', 'rdl', 'hip-thrust', 'sled-push']);

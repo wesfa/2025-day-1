@@ -22,6 +22,7 @@ import { FOODS, FOOD_CATEGORIES } from './foods.js';
 import { dayKey, addDays, prettyDay, esc, r0, r1, num, fmt, uid, buzz, HAPTIC } from './util.js';
 import { win, group, bar, btn, field, numInput, select, on, openModal, closeModal, closeAllModals, rerender, drawModals, toast, confirmBox, promptBox, formData } from './ui.js';
 import { icon } from './icons.js';
+import './swipe.js';
 import { openAI } from './ai.js';
 import { addFoodToGrocery } from './grocery.js';
 import { allMenuFoods, menuFood } from './fastfood.js';
@@ -58,12 +59,14 @@ export function renderFood() {
     const items = d.food.filter((e) => e.meal === meal);
     const mt = mealTotals(k, meal);
     const yItems = peekDay(yesterday).food.filter((e) => e.meal === meal);
-    const rows = items.map((e) => `
-      <button class="row" data-act="edit-entry" data-id="${e.id}">
+    // swipe a food left to delete it (no "are you sure?" - Undo is in the tip); tap it to change it
+    const rows = items.map((e) => `<div class="swipe-row fd-swipe">
+      <button class="set-trash swipe-trash" data-act="entry-del" data-id="${e.id}" aria-label="Delete ${esc(e.name)}">${icon('trash', 20)}</button>
+      <button class="row swipe-front" data-act="edit-entry" data-id="${e.id}">
         <span class="row-main"><span class="row-name">${esc(e.name)}</span>
         <span class="row-sub">${e.serving === 'entry' ? '' : `${e.qty === 1 ? '' : `${r1(e.qty)} × `}${esc(e.serving)} · `}${macroLine(e, e.qty)}</span></span>
         <span class="row-num">${fmt(e.cal * e.qty)}</span>
-      </button>`).join('');
+      </button></div>`).join('');
     return group(`${meal}`, `
       ${rows || '<p class="empty">Nothing logged yet.</p>'}
       <div class="btn-row">
@@ -93,7 +96,7 @@ export function renderFood() {
       </div>
       ${microStrip(t, tg)}
     </div>
-    <p class="muted small diary-hint">Tap a food to change the amount, move it or delete it.</p>
+    <p class="muted small diary-hint">Tap a food to change the amount or move it. Swipe it left to delete.</p>
     ${meals}
     ${group('Tools', `<div class="btn-grid">
       ${btn('AI photo log', 'ai-open', { ico: 'camera', data: `data-meal="${mealForNow()}" data-date="${k}"` })}
@@ -494,13 +497,22 @@ on({
     }
     closeAllModals(); rerender();
   },
-  'fd-del': async () => {
-    if (!(await confirmBox(`Delete ${esc(fd.food.name)}?`))) return;
-    const d = day(fd.date);
-    d.food = d.food.filter((x) => x.id !== fd.entry.id);
-    save(); closeAllModals(); rerender();
-  },
+  'fd-del': () => { closeAllModals(); deleteEntry(fd.date, fd.entry.id); },
+  'entry-del': (el) => deleteEntry(view.date, el.dataset.id),
 });
+
+// Delete a logged food right away; the tip offers Undo (puts it back in the same spot)
+function deleteEntry(date, id) {
+  const d = day(date);
+  const at = d.food.findIndex((x) => x.id === id);
+  if (at < 0) return;
+  const [gone] = d.food.splice(at, 1);
+  buzz(HAPTIC.press);
+  save(); rerender();
+  toast(`Deleted ${esc(gone.name)}`, 'trash', {
+    undo: () => { const dd = day(date); dd.food.splice(Math.min(at, dd.food.length), 0, gone); save(); rerender(); },
+  });
+}
 
 // ================= Quick add / Create food =================
 export function openQuickAdd(meal, date) {

@@ -23,6 +23,22 @@ const BREAKFAST_CATS = new Set(['Dairy', 'Fruit', 'Shakes & Bars']);
 const BREAKFAST = /\b(eggs?|egg whites|omelet|oat|oatmeal|cereal|granola|bagel|toast|bread|waffles?|pancakes?|french toast|english muffin|muffin|yogurt|milk|smoothie|shake|banana|berr|fruit|apple|orange|peanut butter|cottage|string cheese|juice|sausage|bacon|breakfast|overnight)\b/i;
 const forBreakfast = (f) => BREAKFAST_CATS.has(f.cat) || (f.cat === 'Drinks' && OK_DRINK.test(f.name)) || BREAKFAST.test(f.name);
 
+// Right after a workout the next thing to eat is a recovery meal: about 0.3-0.4 g of protein per kg of body
+// weight from foods that digest fast and carry every essential amino acid (milk, whey, yogurt, eggs, lean meat
+// and fish), plus carbs to refill the muscle glycogen the session burned, light on fat so it goes down easy.
+export const POST_WINDOW = 120;                 // minutes after the workout ends that count as "just trained"
+// fast, complete protein: shakes, milk, yogurt, cottage cheese, eggs, lean meat and fish (not fried, not a salad)
+const NOT_RECOVER = /\b(fried|fries|breaded|crispy|chips|low[- ]carb|keto|whole wheat|bran|salad|bacon|sausage|pepperoni|salami|wings?|nuggets?|cookie|candy|donut|pastry|milkshake|ice cream|cheesecake|raw|crunch|frosted|loops|charms|pop-?tarts?)\b|smoothie \(.*pb/i;
+// what a coach names first: a shake, chocolate milk, Greek yogurt, grilled chicken... with a banana, rice or a bagel
+const PROTEIN_TOP = /\b(whey|protein shake|premier|core power|muscle milk|chocolate milk|greek yogurt|skyr|chicken breast, grilled|grilled chicken|turkey breast|tuna|egg whites|eggs, large|cottage cheese)\b/i;
+const CARB_TOP = /\b(banana|white rice|bagel, plain|chocolate milk|orange juice|apple juice|potato, baked|baked potato|pasta|spaghetti|instant oatmeal|pineapple|grapes|mango|pretzels|sports drink|rice cakes?|english muffin)\b/i;
+const PROTEIN_FAST = /\b(whey|protein shake|premier|core power|muscle milk|shake|milk|greek yogurt|skyr|yogurt|cottage|eggs?|egg whites|chicken|turkey|tuna|salmon|shrimp|tilapia|cod|jerky)\b/i;
+// quick carbs that refill glycogen: fruit, juice, white rice, bagels, cereal, potatoes, pasta, bread, pretzels, sports drinks
+const CARB_FAST = /\b(banana|grapes|pineapple|mango|berr(y|ies)|apple|orange|peach|watermelon|raisins|dates|juice|white rice|rice\b|bagel|cereal|instant oatmeal|oatmeal|potato(es)?|mashed|pasta|spaghetti|noodles|bread|toast|english muffin|pretzels?|rice cakes?|sports drink|gatorade|powerade|chocolate milk|graham)\b/i;
+const isProteinFast = (f) => n(f.p) >= 12 && n(f.f) * 9 <= 0.35 * n(f.cal) && (PROTEIN_FAST.test(f.name) || f.cat === 'Shakes & Bars' || f.cat === 'Dairy');
+const isCarbFast = (f) => n(f.c) >= 15 && n(f.c) * 4 >= 0.5 * n(f.cal) && n(f.f) * 9 <= 0.25 * n(f.cal) && n(f.fib) <= 5 && (CARB_FAST.test(f.name) || f.cat === 'Fruit');
+const forRecovery = (f) => !NOT_RECOVER.test(f.name) && (isProteinFast(f) || isCarbFast(f));
+
 const n = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 const valid = (f) => f && f.id && f.name && n(f.cal) >= 30 && ['p', 'c', 'f'].every((m) => typeof f[m] === 'number');
 
@@ -100,15 +116,42 @@ export function pickKind(left, st, meal = '') {
   return s;
 }
 
+// The recovery meal to aim for, or null when there's no real gap to fill (already ate it, or the day is done).
+// post: { mins: since the workout ended, kg: body weight, ate: { p, c } eaten since it ended }
+export function recoveryGoal(left, post) {
+  if (!post || !(post.mins >= 0) || post.mins > POST_WINDOW) return null;
+  const kg = n(post.kg) || 80;
+  const ate = post.ate || {};
+  const wantP = Math.round(Math.min(45, Math.max(25, 0.35 * kg)));   // ~0.35 g/kg, 25-45 g
+  const wantC = Math.round(Math.min(120, Math.max(50, 1.0 * kg)));   // ~1 g/kg
+  // what's still missing from the recovery meal, never more than the day has room for (plus a little)
+  const p = Math.max(0, Math.min(wantP - n(ate.p), Math.max(0, left.p) + 10));
+  const c = Math.max(0, Math.min(wantC - n(ate.c), Math.max(0, left.c) + 10));
+  if (p < 12 && c < 20) return null;
+  if (left.cal < 150) return null;
+  const f = Math.min(15, Math.max(0, left.f));
+  return { p, c, f, cal: Math.min(Math.max(0, left.cal) + 100, p * 4 + c * 4 + f * 9 + 60), wantP, wantC };
+}
+
 // left: { cal, p, c, f } still to eat today (negative = over)
 // foods: built-in foods; mine: favorites / recents / custom foods (listed first, small preference)
-// opts: { meal: the next meal ('Breakfast' limits the list to breakfast foods), fresh: nothing eaten yet today }
+// opts: { meal: the next meal ('Breakfast' limits the list to breakfast foods), fresh: nothing eaten yet today,
+//         post: { mins, kg, ate } when a workout ended in the last 2 hours (see recoveryGoal) }
 // Returns { status, headline, kind, items: [{ food, why }], total: { cal, p, c, f } }
 export function suggestFoods(left, foods, mine = [], opts = {}) {
   left = { cal: n(left.cal), p: n(left.p), c: n(left.c), f: n(left.f) };
   const status = macroStatus(left);
   const out = { status, headline: headline(left, status, opts.fresh), kind: pickKind(left, status, opts.meal), items: [], total: { cal: 0, p: 0, c: 0, f: 0 } };
-  if (!Object.values(status).includes('need')) return out;
+  const rec = recoveryGoal(left, opts.post);
+  if (rec) {
+    const ago = Math.round(opts.post.mins);
+    const when = ago < 5 ? 'just now' : ago < 60 ? `${ago} min ago` : `${Math.floor(ago / 60)}h ${String(ago % 60).padStart(2, '0')}m ago`;
+    const wantP = rec.p >= 12, wantC = rec.c >= 20;
+    out.recovery = rec;
+    out.headline = `You trained ${when}. ${wantP && wantC ? `About ${rec.p}g protein and ${rec.c}g carbs now helps you recover and grow.`
+      : wantP ? `About ${rec.p}g more protein now helps your muscles recover and grow.` : `About ${rec.c}g more carbs now refills what the workout burned.`}`;
+    out.kind = `Recovery picks: ${wantP && wantC ? 'fast protein + quick carbs' : wantP ? 'fast protein' : 'quick carbs'}, light on fat`;
+  } else if (!Object.values(status).includes('need')) return out;
 
   const seen = new Set();
   const mineIds = new Set();
@@ -118,6 +161,7 @@ export function suggestFoods(left, foods, mine = [], opts = {}) {
       if (!valid(f)) continue;
       if (!isMine && (SKIP_CATS.has(f.cat) || JUNK.test(f.name) || (f.cat === 'Drinks' && !OK_DRINK.test(f.name)))) continue;
       if (opts.meal === 'Breakfast' && !forBreakfast(f)) continue;
+      if (rec && !forRecovery(f)) continue;   // just trained: only fast proteins and quick carbs
       const key = f.name.toLowerCase();
       if (seen.has(f.id) || seen.has(key)) continue;   // one serving size per food
       seen.add(f.id); seen.add(key);
@@ -126,23 +170,28 @@ export function suggestFoods(left, foods, mine = [], opts = {}) {
     }
   }
 
-  const rest = { ...left };
+  // aim: what's left of the day, or (just trained) the recovery meal - same rules, smaller target
+  const aim = rec ? { cal: rec.cal, p: rec.p >= 12 ? rec.p : 0, c: rec.c >= 20 ? rec.c : 0, f: rec.f } : left;
+  const aimSt = macroStatus(aim);
+  const rest = { ...aim };
   // a good pick covers a real chunk of the gap, not just a few grams
-  const gapKcal = ['p', 'c', 'f'].reduce((a, m) => a + (status[m] === 'need' ? left[m] * K[m] : 0), 0);
+  const gapKcal = ['p', 'c', 'f'].reduce((a, m) => a + (aimSt[m] === 'need' ? aim[m] * K[m] : 0), 0);
   const chunk = Math.max(120, Math.min(350, gapKcal / 3));
   const perCat = {};
-  for (let i = 0; i < MAX_PICKS; i++) {
+  for (let i = 0; i < (rec ? 3 : MAX_PICKS); i++) {
     const st = macroStatus(rest);
     if (!Object.values(st).includes('need')) break;
     let best = null;
     for (const f of pool) {
       if (out.items.some((it) => it.food.id === f.id)) continue;
-      if ((perCat[f.cat] || 0) >= MAX_PER_CAT || !allowed(f, status)) continue;
+      if ((perCat[f.cat] || 0) >= (rec && f.cat === 'Drinks' ? 1 : MAX_PER_CAT) || !allowed(f, status)) continue;   // one sports drink, not two
       // all the picks together stay (about) inside what's left: no list that eats past the fat cap
       if (['p', 'c', 'f'].some((m) => f[m] > Math.max(0, rest[m]) + TOL[m]) || f.cal > Math.max(0, rest.cal) + TOL.cal) continue;
       // ...and spend fat in proportion: picks worth 20% of the calories left get about 20% of the fat left,
       // so a ribeye or a burrito can't eat the whole day's fat while 300g of carbs are still to go
-      if (left.cal > 0 && out.total.f + f.f > Math.max(0, left.f) * Math.min(1, (out.total.cal + f.cal) / left.cal) + 6) continue;
+      if (aim.cal > 0 && out.total.f + f.f > Math.max(0, aim.f) * Math.min(1, (out.total.cal + f.cal) / aim.cal) + 6) continue;
+      // and never past the day itself (the recovery meal is part of today's food, not extra)
+      if (rec && (out.total.cal + f.cal > Math.max(0, left.cal) + TOL.cal || out.total.f + f.f > Math.max(0, left.f) + TOL.f)) continue;
       if (f.f * 9 >= 0.35 * f.cal && out.items.some((it) => it.food.f * 9 >= 0.35 * it.food.cal)) continue;   // one fatty pick at most
       const { useful, score } = fitScore(f, rest, st);
       if (useful < MIN_USEFUL || score <= 0.2) continue;
@@ -154,12 +203,18 @@ export function suggestFoods(left, foods, mine = [], opts = {}) {
       const needSum = needK.p + needK.c + needK.f || 1;
       const fK = f.p * 4 + f.c * 4 + f.f * 9 || 1;
       const shapeErr = ['p', 'c', 'f'].reduce((a, m) => a + Math.abs((f[m] * K[m]) / fK - needK[m] / needSum), 0);
-      const rank = (score * (0.35 + 0.65 * Math.min(1, useful / chunk)) + pBonus + (mineIds.has(f.id) ? 0.05 : 0)) * (1 - 0.3 * shapeErr);
+      // after a workout: fast, complete proteins and quick carbs first; slow, high-fiber foods last
+      // the protein comes first (one solid serving), then the carbs around it
+      const anchor = rec && st.p === 'need' && rest.p >= 12 && isProteinFast(f);
+      const recBonus = rec ? (anchor ? 0.35 * Math.min(1, f.p / rest.p) : 0)
+        + (PROTEIN_TOP.test(f.name) && st.p === 'need' ? 0.15 : 0) + (CARB_TOP.test(f.name) && st.c === 'need' ? 0.15 : 0) : 0;
+      // the protein anchor is judged on its protein, not on looking like the whole meal (the carbs come next)
+      const rank = (score * (0.35 + 0.65 * Math.min(1, useful / chunk)) + pBonus + recBonus + (mineIds.has(f.id) ? 0.05 : 0)) * (1 - (anchor ? 0.1 : 0.3) * shapeErr);
       if (!best || rank > best.rank) best = { f, rank };
     }
     if (!best) break;
     const f = best.f;
-    out.items.push({ food: f, why: whyText(f, st, status), mine: mineIds.has(f.id) });
+    out.items.push({ food: f, why: whyText(f, rec ? { ...st, f: 'done' } : st, rec ? aimSt : status), mine: mineIds.has(f.id) });
     perCat[f.cat] = (perCat[f.cat] || 0) + 1;
     for (const m of ['cal', 'p', 'c', 'f']) { rest[m] -= f[m]; out.total[m] += f[m]; }
   }

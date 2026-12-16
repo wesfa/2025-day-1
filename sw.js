@@ -1,6 +1,6 @@
 // Service worker: makes Macros work offline and lets updates roll out.
 // Bump VERSION on every deploy so phones pick up the new files.
-const VERSION = '1.34.0';
+const VERSION = '1.35.0';
 const CACHE = 'macros-' + VERSION;
 
 const ASSETS = [
@@ -22,6 +22,7 @@ const ASSETS = [
   './js/game.js',
   './js/grocery.js',
   './js/gym.js',
+  './js/swipe.js',
   './js/icons.js',
   './js/program.js',
   './js/ranks.js',

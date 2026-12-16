@@ -143,6 +143,7 @@ code { font-family: 'VT323', monospace; font-size: 19px; }
 .empty { color: var(--muted); font-size: 15px; padding: 6px 2px; margin: 0; }
 .hint { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
 .sub-head { font-weight: 700; margin: 10px 0 4px; font-size: 15px; }
+.sub-head.sug-rec > .px-ico { vertical-align: -2px; margin-right: 2px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .px-ico { display: inline-block; vertical-align: middle; image-rendering: pixelated; flex: none; }
 
@@ -400,6 +401,8 @@ body:has(.edit-bar) { padding-bottom: calc(var(--tb-h) + env(safe-area-inset-bot
 /* solid on/off: never half see-through (a fading balloon over text reads as a smudge) */
 .toast.show { visibility: visible; transform: translate(-50%, 0); }
 /* never on top of the rest bar or the edit bar */
+.toast.has-undo.show { pointer-events: auto; }
+.toast-undo { margin-left: 6px; min-height: 36px; padding: 0 12px; border: 1px solid var(--accent); background: none; color: var(--accent); font: inherit; font-weight: 700; cursor: pointer; }
 body.resting .toast, body:has(.edit-bar) .toast { bottom: calc(var(--tb-h) + env(safe-area-inset-bottom) + 84px); }
 /* while logging, the inputs fill the lower screen: tips drop in from the top instead */
 body:has(.win.workout) .toast { top: calc(env(safe-area-inset-top) + 10px); bottom: auto; transform: translate(-50%, -16px); }
@@ -559,7 +562,17 @@ body:has(.win.workout) .toast.show { transform: translate(-50%, 0); }
 .set-swipe.swiping > .set { transition: none; }
 .set-trash { position: absolute; top: 0; right: 0; bottom: 0; width: 100%; z-index: 0; border: 0; padding: 0 30px 0 0; cursor: pointer;
   display: flex; align-items: center; justify-content: flex-end; background: #e5432f; }
-html .set-swipe .set-trash .px-ico { filter: brightness(0) invert(1); }
+html .set-swipe .set-trash .px-ico, html .fd-swipe .set-trash .px-ico { filter: brightness(0) invert(1); }
+/* the same gesture on any row (swipe.js) */
+.swipe-row { position: relative; overflow: hidden; }
+.swipe-row > .swipe-front { position: relative; z-index: 1; touch-action: pan-y; transition: transform 0.18s ease-out; }
+.swipe-row.swiping > .swipe-front { transition: none; }
+/* diary foods: the red only exists while you swipe; the row goes solid as it slides so the red can't show through */
+.fd-swipe > .set-trash { visibility: hidden; }
+.fd-swipe.swiping > .set-trash, .fd-swipe.open > .set-trash { visibility: visible; }
+.fd-swipe.swiping > .row, .fd-swipe.open > .row { background: var(--face); }
+.fd-swipe > .row { border-bottom: 1px dotted var(--lo); }
+.fd-swipe:has(+ :not(.fd-swipe)) > .row { border-bottom: 0; }
 .add-set { margin-top: 8px; min-height: 40px; letter-spacing: 1px; }
 .ex-more { margin-left: auto; min-width: 44px; height: 44px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 20px; letter-spacing: 1px; cursor: pointer; }
 .why { background: var(--tip); padding: 8px; border-left: 4px solid var(--accent); margin: 4px 0 8px; }
@@ -1195,9 +1208,11 @@ html[data-theme="dusk"][data-sky="night"] { background: #07080f; }
 [data-theme="dusk"] .restbar { background: rgb(22, 14, 10); border: 1px solid var(--line); }
 
 /* workout rows */
-[data-theme="dusk"] .set-swipe > .set { background: #1b120c; }
-[data-theme="dusk"][data-sky="day"] .set-swipe > .set { background: #111a26; }
-[data-theme="dusk"][data-sky="night"] .set-swipe > .set { background: #0c0e17; }
+[data-theme="dusk"] .set-swipe > .set, [data-theme="dusk"] .fd-swipe.swiping > .row, [data-theme="dusk"] .fd-swipe.open > .row { background: #1b120c; color: var(--text); }
+[data-theme="dusk"] .fd-swipe > .row { border-bottom-color: var(--line-soft); }
+[data-theme="dusk"] .fd-swipe.swiping > .row .row-sub, [data-theme="dusk"] .fd-swipe.open > .row .row-sub { color: var(--muted); }
+[data-theme="dusk"][data-sky="day"] .set-swipe > .set, [data-theme="dusk"][data-sky="day"] .fd-swipe.swiping > .row, [data-theme="dusk"][data-sky="day"] .fd-swipe.open > .row { background: #111a26; }
+[data-theme="dusk"][data-sky="night"] .set-swipe > .set, [data-theme="dusk"][data-sky="night"] .fd-swipe.swiping > .row, [data-theme="dusk"][data-sky="night"] .fd-swipe.open > .row { background: #0c0e17; }
 [data-theme="dusk"] .set-swipe > .set.done, [data-theme="dusk"] .set.done { background: #1f3a1a; }
 [data-theme="dusk"] .chk { border-color: var(--line); }
 [data-theme="dusk"] .chk.on { background: #6fdc5a; border-color: #6fdc5a; }

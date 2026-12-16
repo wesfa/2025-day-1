@@ -159,14 +159,26 @@ export function promptBox({ title = 'Macros', label = '', value = '', type = 'te
 
 // ---------- Toast (balloon tip) ----------
 let toastTimer;
-export function toast(text, ico = 'check') {
+let toastUndo = null;
+// opts.undo: a function; the tip shows an Undo button for 5 seconds
+export function toast(text, ico = 'check', opts = {}) {
   const el = document.getElementById('toast');
   if (!el) return;
-  el.innerHTML = `${icon(ico, 16)}<span>${text}</span>`;
+  toastUndo = opts.undo || null;
+  el.innerHTML = `${icon(ico, 16)}<span>${text}</span>${toastUndo ? '<button class="toast-undo" data-act="toast-undo">Undo</button>' : ''}`;
+  el.classList.toggle('has-undo', !!toastUndo);
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 2000);
+  toastTimer = setTimeout(() => { el.classList.remove('show'); toastUndo = null; }, toastUndo ? 5000 : 2000);
 }
+on({
+  'toast-undo': () => {
+    const fn = toastUndo; toastUndo = null;
+    const el = document.getElementById('toast');
+    clearTimeout(toastTimer); if (el) el.classList.remove('show');
+    if (fn) fn();
+  },
+});
 
 // ---------- Sound ----------
 let ctx;

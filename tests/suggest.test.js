@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FOODS } from '../js/foods.js';
-import { suggestFoods, macroStatus } from '../js/suggest.js';
+import { suggestFoods, macroStatus, recoveryGoal } from '../js/suggest.js';
 
 const run = (left, mine) => suggestFoods(left, FOODS, mine);
 
@@ -94,4 +94,37 @@ test('ignores foods with missing numbers', () => {
 
 test('macroStatus thresholds', () => {
   assert.deepEqual(macroStatus({ p: 20, c: 10, f: -1 }), { p: 'need', c: 'done', f: 'over' });
+});
+
+// ---- right after a workout: a recovery meal ----
+const KG = 205 * 0.4536;
+const DAY = { cal: 2427, p: 128, c: 330, f: 67 };
+
+test('just trained: a fast protein first, then quick carbs, light on fat', () => {
+  const r = suggestFoods(DAY, FOODS, [], { meal: 'Snacks', post: { mins: 30, kg: KG } });
+  assert.ok(r.recovery, 'recovery mode is on');
+  assert.match(r.headline, /^You trained 30 min ago\. About 33g protein and 93g carbs/);
+  assert.match(r.kind, /^Recovery picks: fast protein \+ quick carbs, light on fat/);
+  assert.ok(r.items.length >= 1 && r.items.length <= 3);
+  assert.ok(r.total.p >= 25 && r.total.p <= 55, `protein ${r.total.p}`);
+  assert.ok(r.total.c >= 60 && r.total.c <= 115, `carbs ${r.total.c}`);
+  assert.ok(r.total.f <= 20, `fat ${r.total.f}`);
+  for (const { food } of r.items) assert.doesNotMatch(food.name, /fried|fries|breaded|chips|cookie|raw/i);
+});
+
+test('recovery: food eaten since the workout counts, and the window closes after 2 hours', () => {
+  const ateProtein = suggestFoods(DAY, FOODS, [], { post: { mins: 30, kg: KG, ate: { p: 35, c: 10 } } });
+  assert.match(ateProtein.headline, /more carbs now refills/);
+  assert.ok(ateProtein.total.p < 15, 'no more protein pushed');
+  const ateBoth = suggestFoods(DAY, FOODS, [], { post: { mins: 30, kg: KG, ate: { p: 40, c: 100 } } });
+  assert.ok(!ateBoth.recovery, 'recovery meal already eaten: back to normal picks');
+  assert.equal(recoveryGoal(DAY, { mins: 121, kg: KG }), null);
+});
+
+test('recovery never goes past the day: fat over still means no fatty picks', () => {
+  const r = suggestFoods({ cal: 900, p: 60, c: 100, f: -5 }, FOODS, [], { post: { mins: 10, kg: KG } });
+  assert.ok(r.recovery);
+  for (const { food } of r.items) assert.ok(food.f <= Math.max(3, (0.1 * food.cal) / 9), `${food.name} has ${food.f}g fat`);
+  assert.ok(r.total.cal <= 900 + 150);
+  assert.ok(r.items.filter((i) => i.food.cat === 'Drinks').length <= 1, 'one drink at most');
 });
