@@ -103,8 +103,8 @@ const DAY = { cal: 2427, p: 128, c: 330, f: 67 };
 test('just trained: a fast protein first, then quick carbs, light on fat', () => {
   const r = suggestFoods(DAY, FOODS, [], { meal: 'Snacks', post: { mins: 30, kg: KG } });
   assert.ok(r.recovery, 'recovery mode is on');
-  assert.match(r.headline, /^You trained 30 min ago\. About 33g protein and 93g carbs/);
-  assert.match(r.kind, /^Recovery picks: fast protein \+ quick carbs, light on fat/);
+  assert.equal(r.title, 'After your workout (30 min ago)');
+  assert.match(r.headline, /^About 33g protein \+ 93g carbs helps you recover and grow/);
   assert.ok(r.items.length >= 1 && r.items.length <= 3);
   assert.ok(r.total.p >= 25 && r.total.p <= 55, `protein ${r.total.p}`);
   assert.ok(r.total.c >= 60 && r.total.c <= 115, `carbs ${r.total.c}`);
@@ -112,13 +112,12 @@ test('just trained: a fast protein first, then quick carbs, light on fat', () =>
   for (const { food } of r.items) assert.doesNotMatch(food.name, /fried|fries|breaded|chips|cookie|raw/i);
 });
 
-test('recovery: food eaten since the workout counts, and the window closes after 2 hours', () => {
-  const ateProtein = suggestFoods(DAY, FOODS, [], { post: { mins: 30, kg: KG, ate: { p: 35, c: 10 } } });
-  assert.match(ateProtein.headline, /more carbs now refills/);
-  assert.ok(ateProtein.total.p < 15, 'no more protein pushed');
-  const ateBoth = suggestFoods(DAY, FOODS, [], { post: { mins: 30, kg: KG, ate: { p: 40, c: 100 } } });
-  assert.ok(!ateBoth.recovery, 'recovery meal already eaten: back to normal picks');
+test('recovery: goes by the workout time only (log times are not eating times); closes after 2 hours', () => {
+  // food logged since the workout does not shrink it: it may have been eaten hours before it was logged
+  const r = suggestFoods(DAY, FOODS, [], { post: { mins: 30, kg: KG, ate: { p: 40, c: 100 } } });
+  assert.ok(r.recovery && r.items.length >= 1, 'still shows the recovery meal');
   assert.equal(recoveryGoal(DAY, { mins: 121, kg: KG }), null);
+  assert.equal(recoveryGoal({ cal: 100, p: 0, c: 0, f: 0 }, { mins: 10, kg: KG }), null, 'day is done: nothing extra');
 });
 
 test('recovery never goes past the day: fat over still means no fatty picks', () => {
@@ -137,8 +136,8 @@ const easy = (food) => (food.fib ?? 0) <= 4 && food.f * 9 <= 0.3 * food.cal;
 test('lifting in ~2 hours: a small meal of carbs + some protein, light on fat and fiber', () => {
   const r = suggestFoods(PDAY, FOODS, [], { pre: { mins: 110, at: '3:45 PM', kg: PKG } });
   assert.ok(r.preLift && r.preLift.band === 'meal');
-  assert.match(r.headline, /^Lift at 3:45 PM \(in 1h 50m\)\. Eat a small meal now/);
-  assert.match(r.kind, /^Pre-lift meal/);
+  assert.equal(r.title, 'Before your 3:45 PM lift (in 1h 50m)');
+  assert.match(r.headline, /^A small meal: about \d+g carbs \+ 20g protein, light on fat and fiber/);
   assert.ok(r.total.c >= 50 && r.total.c <= 95, `carbs ${r.total.c}`);
   assert.ok(r.total.p >= 12, `protein ${r.total.p}`);
   assert.ok(r.total.f <= 12 && r.total.cal <= 520, `fat ${r.total.f}, ${r.total.cal} kcal`);
@@ -152,15 +151,14 @@ test('lifting in under an hour: a light snack; in 20 min: one small quick thing'
   for (const { food } of snack.items) assert.ok(easy(food), food.name);
   const quick = suggestFoods(PDAY, FOODS, [], { pre: { mins: 20, at: '3:45 PM', kg: PKG } });
   assert.equal(quick.preLift.band, 'quick');
-  assert.match(quick.headline, /in 20 min\)\. Just something small and quick/);
+  assert.equal(quick.title, 'Before your 3:45 PM lift (in 20 min)');
+  assert.match(quick.headline, /^Something small and quick: about 25g carbs\./);
   assert.ok(quick.items.length === 1 && quick.total.cal <= 200, quick.items.map((i) => i.food.name).join(', '));
 });
 
-test('already fueled: no list, just "save the big meal for after"; outside 2 hours: normal picks', () => {
+test('pre-lift: never "already fueled" from log times; outside the window or after training: nothing', () => {
   const r = suggestFoods(PDAY, FOODS, [], { pre: { mins: 40, at: '3:45 PM', kg: PKG, ate: { p: 12, c: 55 } } });
-  assert.ok(r.preLift.done);
-  assert.equal(r.items.length, 0);
-  assert.match(r.headline, /You're fueled: 55g carbs in the last 1h 20m\. Save the big meal for after\./);
+  assert.ok(r.preLift && r.items.length >= 1, 'still suggests the snack');
   assert.equal(preLiftGoal(PDAY, { mins: 150, kg: PKG }), null);
   assert.equal(preLiftGoal(PDAY, { mins: -40, kg: PKG }), null);
   const recov = suggestFoods(PDAY, FOODS, [], { post: { mins: 20, kg: PKG }, pre: { mins: 30, kg: PKG } });

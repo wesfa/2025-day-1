@@ -144,6 +144,10 @@ code { font-family: 'VT323', monospace; font-size: 19px; }
 .hint { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
 .sub-head { font-weight: 700; margin: 10px 0 4px; font-size: 15px; }
 .sub-head.sug-rec > .px-ico { vertical-align: -2px; margin-right: 2px; }
+/* lift timing picks: an extra block under the day's picks */
+.sug-timed { margin-top: 12px; padding-top: 2px; border-top: 1px dotted var(--lo); }
+[data-theme="dusk"] .sug-timed { border-top-color: var(--line-soft); }
+.sug-timed .sub-head { margin-top: 8px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .px-ico { display: inline-block; vertical-align: middle; image-rendering: pixelated; flex: none; }
 

@@ -67,28 +67,30 @@ export function renderToday() {
   // while a "goal too high" suggestion is pending, plan food against the new goal (same rule as fast food mode),
   // so Coach says doesn't push more carbs/fat right under a card saying to eat less
   const newTg = gsug && gsug.pc.status === 'fast' ? gsug.then : null;
-  // just trained (finished in the last 2 hours): the picks become a recovery meal, minus what you've eaten since
+  const planLeft = newTg ? { cal: newTg.cal - t.cal, p: newTg.p - t.p, c: newTg.c - t.c, f: newTg.f - t.f } : left;
+  const sug = suggestions(planLeft, { meal: mealForNow(), fresh: !d.food.length });
+  // Around a lift, an extra block under the day's picks (never instead of them). It goes by the clock and the
+  // workout's own times only - food is often logged long after (or before) it's eaten, so log times don't count.
+  //   just trained (finished in the last 2 hours): a recovery meal
+  //   lifting in the next 2 hours (lift plan time, nothing trained yet today): pre-lift fuel sized to how soon
+  const kg = currentWeight() * 0.4536;
   const lastEnd = Math.max(0, ...doneToday.map((w) => w.end || 0));
   const since = lastEnd ? (Date.now() - lastEnd) / 60000 : -1;
-  const post = !act && since >= 0 && since <= POST_WINDOW ? {
-    mins: since, kg: currentWeight() * 0.4536,
-    ate: d.food.filter((e) => (e.t || 0) >= lastEnd).reduce((a, e) => ({ p: a.p + e.p * e.qty, c: a.c + e.c * e.qty }), { p: 0, c: 0 }),
-  } : null;
-  // lifting in the next 2 hours (lift plan time, nothing trained yet today): the picks become pre-lift fuel,
-  // minus what you've eaten since the window opened
+  const post = !act && since >= 0 && since <= POST_WINDOW ? { mins: since, kg } : null;
   const liftAt = !post && !act && !doneToday.length ? plannedLift(k) : null;
   let pre = null;
   if (liftAt) {
     const [lh, lm] = liftAt.split(':').map(Number);
     const at = new Date(); at.setHours(lh, lm, 0, 0);
     const until = (at.getTime() - Date.now()) / 60000;
-    const open = at.getTime() - PRE_WINDOW * 60000;
-    if (until <= PRE_WINDOW && until >= -30) {
-      pre = { mins: until, at: fmtTime(liftAt), kg: currentWeight() * 0.4536,
-        ate: d.food.filter((e) => (e.t || 0) >= open).reduce((a, e) => ({ p: a.p + e.p * e.qty, c: a.c + e.c * e.qty }), { p: 0, c: 0 }) };
-    }
+    if (until <= PRE_WINDOW && until >= -30) pre = { mins: until, at: fmtTime(liftAt), kg };
   }
-  const sug = suggestions(newTg ? { cal: newTg.cal - t.cal, p: newTg.p - t.p, c: newTg.c - t.c, f: newTg.f - t.f } : left, { meal: mealForNow(), fresh: !d.food.length, post, pre });
+  const timed = post || pre ? suggestions(planLeft, { meal: mealForNow(), post, pre }) : null;
+  const sugList = (s) => `<div class="sug-list">${s.items.map(({ food: f, why }) => `<button class="sug" data-act="sug-add" data-fid="${esc(f.id)}" title="${esc(why)}"><span>${esc(f.name)}</span><small>${esc(f.serving)} · ${fmt(f.cal)} kcal</small><small class="sug-mac">${macroChips(f)}</small><b>+</b></button>`).join('')}</div>
+      ${s.items.length > 1 ? `<p class="muted small sug-total">All ${s.items.length}: +${fmt(s.total.cal)} kcal · ${macroChips(s.total)}</p>` : ''}`;
+  const timedBlock = timed && (timed.recovery || timed.preLift) && timed.items.length
+    ? `<div class="sug-timed"><div class="sub-head sug-rec">${icon('dumbbell', 14)} ${esc(timed.title)}</div>
+      <p class="muted small sug-kind">${esc(timed.headline)}</p>${sugList(timed)}</div>` : '';
   const sleep = sleepCard();
   // weekend plan: first thing on Saturday/Sunday (that's when the day slips); Friday-night planning goes lower down
   const plan = planCard();
@@ -146,10 +148,10 @@ export function renderToday() {
   ${win('Log Food', `
     ${btn('Snap a photo - AI logs it', 'ai-open', { cls: 'primary wide ai-cta', ico: 'camera', data: `data-meal="${mealForNow()}"` })}
     <div class="meal-btns">${MEALS.map((m) => `<button class="btn meal-btn ${m === mealForNow() ? 'now' : ''}" data-act="open-add" data-meal="${m}" ${m === mealForNow() ? `aria-label="${m} (next meal)"` : ''}><span>${m === mealForNow() ? '<i class="mb-dot" aria-hidden="true"></i>' : ''}${m}</span><small>${fmt(d.food.filter((e) => e.meal === m).reduce((a, e) => a + e.cal * e.qty, 0))} kcal</small></button>`).join('')}</div>
-    ${sug.items.length || sug.preLift ? `<div class="sub-head ${sug.recovery || sug.preLift ? 'sug-rec' : ''}">${sug.recovery ? `${icon('dumbbell', 14)} After your workout` : sug.preLift ? `${icon('dumbbell', 14)} Before your lift` : 'Coach says'}: <span class="sug-why">${esc(sug.headline)}</span></div>
+    ${sug.items.length ? `<div class="sub-head">Coach says: <span class="sug-why">${esc(sug.headline)}</span></div>
       ${sug.kind ? `<p class="muted small sug-kind">${esc(sug.kind)}:</p>` : ''}
-      <div class="sug-list">${sug.items.map(({ food: f, why }) => `<button class="sug" data-act="sug-add" data-fid="${esc(f.id)}" title="${esc(why)}"><span>${esc(f.name)}</span><small>${esc(f.serving)} · ${fmt(f.cal)} kcal</small><small class="sug-mac">${macroChips(f)}</small><b>+</b></button>`).join('')}</div>
-      ${sug.items.length > 1 ? `<p class="muted small sug-total">All ${sug.items.length}: +${fmt(sug.total.cal)} kcal · ${macroChips(sug.total)}</p>` : ''}` : ''}
+      ${sugList(sug)}` : ''}
+    ${timedBlock}
     ${left.cal < -300 && tg.dir < 0 ? '<p class="muted small">Over today. No stress - one day doesn\'t matter, the weekly average does.</p>' : ''}
     <div class="btn-row">${btn('Eating out? Fast food mode', 'ff-open', { ico: 'burger', cls: 'wide', data: `data-meal="${mealForNow()}"` })}</div>
   `, { ico: 'burger' })}
