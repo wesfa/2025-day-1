@@ -39,13 +39,27 @@ const isProteinFast = (f) => n(f.p) >= 12 && n(f.f) * 9 <= 0.35 * n(f.cal) && (P
 const isCarbFast = (f) => n(f.c) >= 15 && n(f.c) * 4 >= 0.5 * n(f.cal) && n(f.f) * 9 <= 0.25 * n(f.cal) && n(f.fib) <= 5 && (CARB_FAST.test(f.name) || f.cat === 'Fruit');
 const forRecovery = (f) => !NOT_RECOVER.test(f.name) && (isProteinFast(f) || isCarbFast(f));
 
+// Before a lift: carbs to train on and a little protein, low in fat and fiber so it's digested by the time you
+// lift (fat and fiber sit in the stomach). The closer the lift, the smaller and simpler the snack.
+export const PRE_WINDOW = 120;                  // minutes before the lift that count as "lifting soon"
+const NOT_PRE = /\b(fried|fries|breaded|crispy|chips|beans|lentils|chili|curry|burrito|pizza|wings?|nuggets?|salad|broccoli|cauliflower|cabbage|bran|whole wheat|low[- ]carb|keto|bacon|sausage|pepperoni|salami|cheeseburger|ribeye|steak|milkshake|ice cream|cheesecake|donut|pastry|energy drink)\b/i;
+// the classics (a banana, a bagel, chocolate milk, a yogurt...) first; other easy carbs next
+const PRE_TOP = /\b(banana|bagel, plain|english muffin|pretzels|rice cakes?|applesauce|chocolate milk|greek yogurt|skyr|instant oatmeal|granola bar|nature valley)\b/i;
+const PRE_OK = /\b(toast|grapes|orange|apple|sports drink|gatorade|powerade|cereal|clif bar|white rice|milk|turkey|egg whites|protein shake)\b/i;
+const PRE_PROTEIN = /\b(greek yogurt|skyr|yogurt|milk|cottage|protein shake|premier|core power|whey|turkey|egg whites|string cheese)\b/i;
+// thresholds for a snack-sized target: 6 g of protein still matters here; fat is a cap, never something to add
+const PRE_NEED = { p: 6, c: 10, f: Infinity };
+const forPreLift = (f, big) => !NOT_PRE.test(f.name) && n(f.fib) <= 4 && n(f.f) <= (big ? 10 : 6) && n(f.f) * 9 <= 0.3 * n(f.cal) && n(f.cal) <= (big ? 450 : 320)
+  && ((n(f.c) >= 12 && n(f.c) * 4 >= 0.45 * n(f.cal))                          // easy carbs
+    || (n(f.p) >= 8 && n(f.f) <= 4 && n(f.cal) <= 200 && PRE_PROTEIN.test(f.name)));   // or a light, easy protein
+
 const n = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 const valid = (f) => f && f.id && f.name && n(f.cal) >= 30 && ['p', 'c', 'f'].every((m) => typeof f[m] === 'number');
 
 // Where each macro stands: 'need' (meaningfully under), 'done' (close to target) or 'over'
-export function macroStatus(left) {
+export function macroStatus(left, need = NEED) {
   const st = {};
-  for (const m of ['p', 'c', 'f']) st[m] = left[m] < 0 ? 'over' : left[m] >= NEED[m] ? 'need' : 'done';
+  for (const m of ['p', 'c', 'f']) st[m] = left[m] < 0 ? 'over' : left[m] >= need[m] ? 'need' : 'done';
   return st;
 }
 
@@ -133,10 +147,33 @@ export function recoveryGoal(left, post) {
   return { p, c, f, cal: Math.min(Math.max(0, left.cal) + 100, p * 4 + c * 4 + f * 9 + 60), wantP, wantC };
 }
 
+// The pre-lift snack to aim for. pre: { mins: until the lift (negative = it's past lift time), at: '3:45 PM',
+// kg, ate: { p, c } eaten since the window opened }. Returns null outside the window, { done } when already fueled.
+//   75-120 min out: a small meal (~0.7 g/kg carbs, ~20 g protein)   30-75: a snack (~0.5 g/kg, ~12 g)
+//   under 30 (or late): something small and quick (~25 g carbs)
+export function preLiftGoal(left, pre) {
+  if (!pre || !(pre.mins <= PRE_WINDOW) || pre.mins < -30) return null;
+  const kg = n(pre.kg) || 80;
+  const ate = pre.ate || {};
+  const band = pre.mins > 75 ? 'meal' : pre.mins > 30 ? 'snack' : 'quick';
+  const want = band === 'meal' ? { c: Math.round(Math.min(80, Math.max(45, 0.7 * kg))), p: 20, f: 10 }
+    : band === 'snack' ? { c: Math.round(Math.min(55, Math.max(30, 0.5 * kg))), p: 12, f: 6 }
+      : { c: 25, p: 0, f: 3 };
+  const c = Math.max(0, Math.min(want.c - n(ate.c), Math.max(0, left.c) + 10));
+  const p = Math.max(0, Math.min(want.p - n(ate.p), Math.max(0, left.p) + 10));
+  const base = { band, at: pre.at || '', mins: pre.mins, ateC: Math.round(n(ate.c)) };
+  if (c < 15 || left.cal < 100) return { ...base, done: true };
+  const f = Math.min(want.f, Math.max(0, left.f));
+  return { ...base, c, p: p >= 8 ? p : 0, f, cal: Math.min(Math.max(0, left.cal) + 50, c * 4 + p * 4 + f * 9 + 40) };
+}
+const hm = (m) => { m = Math.round(m); return m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m` : `${m / 60}h`; };
+const inMins = (m) => (m < 1 ? 'now' : `in ${hm(m)}`);
+
 // left: { cal, p, c, f } still to eat today (negative = over)
 // foods: built-in foods; mine: favorites / recents / custom foods (listed first, small preference)
 // opts: { meal: the next meal ('Breakfast' limits the list to breakfast foods), fresh: nothing eaten yet today,
-//         post: { mins, kg, ate } when a workout ended in the last 2 hours (see recoveryGoal) }
+//         post: { mins, kg, ate } when a workout ended in the last 2 hours (see recoveryGoal),
+//         pre: { mins, at, kg, ate } when today's lift is coming up in the next 2 hours (see preLiftGoal) }
 // Returns { status, headline, kind, items: [{ food, why }], total: { cal, p, c, f } }
 export function suggestFoods(left, foods, mine = [], opts = {}) {
   left = { cal: n(left.cal), p: n(left.p), c: n(left.c), f: n(left.f) };
@@ -145,13 +182,29 @@ export function suggestFoods(left, foods, mine = [], opts = {}) {
   const rec = recoveryGoal(left, opts.post);
   if (rec) {
     const ago = Math.round(opts.post.mins);
-    const when = ago < 5 ? 'just now' : ago < 60 ? `${ago} min ago` : `${Math.floor(ago / 60)}h ${String(ago % 60).padStart(2, '0')}m ago`;
+    const when = ago < 5 ? 'just now' : `${hm(ago)} ago`;
     const wantP = rec.p >= 12, wantC = rec.c >= 20;
     out.recovery = rec;
     out.headline = `You trained ${when}. ${wantP && wantC ? `About ${rec.p}g protein and ${rec.c}g carbs now helps you recover and grow.`
       : wantP ? `About ${rec.p}g more protein now helps your muscles recover and grow.` : `About ${rec.c}g more carbs now refills what the workout burned.`}`;
     out.kind = `Recovery picks: ${wantP && wantC ? 'fast protein + quick carbs' : wantP ? 'fast protein' : 'quick carbs'}, light on fat`;
-  } else if (!Object.values(status).includes('need')) return out;
+  }
+  const pre = rec ? null : preLiftGoal(left, opts.pre);
+  if (pre) {
+    out.preLift = pre;
+    const when = pre.mins < 1 ? `Lift time (${pre.at})` : `Lift at ${pre.at} (${inMins(pre.mins)})`;
+    if (pre.done) {
+      // already fueled (or the day's food is done): no more food lists right before training
+      out.headline = `${when}. ${pre.ateC >= 15 ? `You're fueled: ${pre.ateC}g carbs in the last ${hm(PRE_WINDOW - Math.max(0, pre.mins))}.` : "You're set."} Save the big meal for after.`;
+      out.kind = '';
+      return out;
+    }
+    out.headline = `${when}. ${pre.band === 'meal' ? `Eat a small meal now: about ${pre.c}g carbs${pre.p ? ` and ${pre.p}g protein` : ''}, light on fat and fiber so it settles before you train.`
+      : pre.band === 'snack' ? `A light snack now: about ${pre.c}g carbs${pre.p ? ` and ${pre.p}g protein` : ''}, easy on fat and fiber so it sits well.`
+        : `Just something small and quick: about ${pre.c}g carbs.`}`;
+    out.kind = pre.band === 'meal' ? 'Pre-lift meal: carbs + some protein, light on fat' : pre.band === 'snack' ? 'Pre-lift snack: quick carbs + a little protein' : 'Pre-lift: quick carbs';
+  }
+  if (!rec && !pre && !Object.values(status).includes('need')) return out;
 
   const seen = new Set();
   const mineIds = new Set();
@@ -162,6 +215,7 @@ export function suggestFoods(left, foods, mine = [], opts = {}) {
       if (!isMine && (SKIP_CATS.has(f.cat) || JUNK.test(f.name) || (f.cat === 'Drinks' && !OK_DRINK.test(f.name)))) continue;
       if (opts.meal === 'Breakfast' && !forBreakfast(f)) continue;
       if (rec && !forRecovery(f)) continue;   // just trained: only fast proteins and quick carbs
+      if (pre && !forPreLift(f, pre.band === 'meal')) continue;   // lifting soon: easy carbs, low fat and fiber
       const key = f.name.toLowerCase();
       if (seen.has(f.id) || seen.has(key)) continue;   // one serving size per food
       seen.add(f.id); seen.add(key);
@@ -171,15 +225,18 @@ export function suggestFoods(left, foods, mine = [], opts = {}) {
   }
 
   // aim: what's left of the day, or (just trained) the recovery meal - same rules, smaller target
-  const aim = rec ? { cal: rec.cal, p: rec.p >= 12 ? rec.p : 0, c: rec.c >= 20 ? rec.c : 0, f: rec.f } : left;
-  const aimSt = macroStatus(aim);
+  const aim = rec ? { cal: rec.cal, p: rec.p >= 12 ? rec.p : 0, c: rec.c >= 20 ? rec.c : 0, f: rec.f }
+    : pre ? { cal: pre.cal, p: pre.p, c: pre.c, f: pre.f } : left;
+  const goal = rec || pre;   // a timed target (just trained / lifting soon) instead of the whole day
+  const TH = pre ? PRE_NEED : NEED;
+  const aimSt = macroStatus(aim, TH);
   const rest = { ...aim };
   // a good pick covers a real chunk of the gap, not just a few grams
   const gapKcal = ['p', 'c', 'f'].reduce((a, m) => a + (aimSt[m] === 'need' ? aim[m] * K[m] : 0), 0);
   const chunk = Math.max(120, Math.min(350, gapKcal / 3));
   const perCat = {};
-  for (let i = 0; i < (rec ? 3 : MAX_PICKS); i++) {
-    const st = macroStatus(rest);
+  for (let i = 0; i < (rec ? 3 : pre ? (pre.band === 'meal' ? 3 : 2) : MAX_PICKS); i++) {
+    const st = macroStatus(rest, TH);
     if (!Object.values(st).includes('need')) break;
     let best = null;
     for (const f of pool) {
@@ -191,7 +248,9 @@ export function suggestFoods(left, foods, mine = [], opts = {}) {
       // so a ribeye or a burrito can't eat the whole day's fat while 300g of carbs are still to go
       if (aim.cal > 0 && out.total.f + f.f > Math.max(0, aim.f) * Math.min(1, (out.total.cal + f.cal) / aim.cal) + 6) continue;
       // and never past the day itself (the recovery meal is part of today's food, not extra)
-      if (rec && (out.total.cal + f.cal > Math.max(0, left.cal) + TOL.cal || out.total.f + f.f > Math.max(0, left.f) + TOL.f)) continue;
+      if (goal && (out.total.cal + f.cal > Math.max(0, left.cal) + TOL.cal || out.total.f + f.f > Math.max(0, left.f) + TOL.f)) continue;
+      // a pre-lift snack stays a snack: the picks together stay near its size
+      if (pre && out.total.cal + f.cal > pre.cal + 60) continue;
       if (f.f * 9 >= 0.35 * f.cal && out.items.some((it) => it.food.f * 9 >= 0.35 * it.food.cal)) continue;   // one fatty pick at most
       const { useful, score } = fitScore(f, rest, st);
       if (useful < MIN_USEFUL || score <= 0.2) continue;
@@ -207,14 +266,15 @@ export function suggestFoods(left, foods, mine = [], opts = {}) {
       // the protein comes first (one solid serving), then the carbs around it
       const anchor = rec && st.p === 'need' && rest.p >= 12 && isProteinFast(f);
       const recBonus = rec ? (anchor ? 0.35 * Math.min(1, f.p / rest.p) : 0)
-        + (PROTEIN_TOP.test(f.name) && st.p === 'need' ? 0.15 : 0) + (CARB_TOP.test(f.name) && st.c === 'need' ? 0.15 : 0) : 0;
+        + (PROTEIN_TOP.test(f.name) && st.p === 'need' ? 0.15 : 0) + (CARB_TOP.test(f.name) && st.c === 'need' ? 0.15 : 0)
+        : pre ? (PRE_TOP.test(f.name) ? 0.25 : PRE_OK.test(f.name) ? 0.1 : 0) : 0;
       // the protein anchor is judged on its protein, not on looking like the whole meal (the carbs come next)
       const rank = (score * (0.35 + 0.65 * Math.min(1, useful / chunk)) + pBonus + recBonus + (mineIds.has(f.id) ? 0.05 : 0)) * (1 - (anchor ? 0.1 : 0.3) * shapeErr);
       if (!best || rank > best.rank) best = { f, rank };
     }
     if (!best) break;
     const f = best.f;
-    out.items.push({ food: f, why: whyText(f, rec ? { ...st, f: 'done' } : st, rec ? aimSt : status), mine: mineIds.has(f.id) });
+    out.items.push({ food: f, why: whyText(f, goal ? { ...st, f: 'done' } : st, goal ? aimSt : status), mine: mineIds.has(f.id) });
     perCat[f.cat] = (perCat[f.cat] || 0) + 1;
     for (const m of ['cal', 'p', 'c', 'f']) { rest[m] -= f[m]; out.total[m] += f[m]; }
   }

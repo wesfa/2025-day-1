@@ -1,7 +1,7 @@
 // Today dashboard.
-import { S, save, day, peekDay, totals, targets, activeWorkout, nextTemplate, plannedWo, workoutOn, streak, getEx, getFood, MEALS, currentWeight } from './store.js';
+import { S, save, day, peekDay, totals, targets, activeWorkout, nextTemplate, plannedWo, workoutOn, streak, getEx, getFood, MEALS, currentWeight, plannedLift } from './store.js';
 import { FOODS } from './foods.js';
-import { suggestFoods, POST_WINDOW } from './suggest.js';
+import { suggestFoods, POST_WINDOW, PRE_WINDOW } from './suggest.js';
 import { dayKey, esc, r0, r1, fmt, longDate, buzz, isStandalone, fmtTime } from './util.js';
 import { win, group, bar, btn, on, rerender, toast } from './ui.js';
 import { icon } from './icons.js';
@@ -74,7 +74,21 @@ export function renderToday() {
     mins: since, kg: currentWeight() * 0.4536,
     ate: d.food.filter((e) => (e.t || 0) >= lastEnd).reduce((a, e) => ({ p: a.p + e.p * e.qty, c: a.c + e.c * e.qty }), { p: 0, c: 0 }),
   } : null;
-  const sug = suggestions(newTg ? { cal: newTg.cal - t.cal, p: newTg.p - t.p, c: newTg.c - t.c, f: newTg.f - t.f } : left, { meal: mealForNow(), fresh: !d.food.length, post });
+  // lifting in the next 2 hours (lift plan time, nothing trained yet today): the picks become pre-lift fuel,
+  // minus what you've eaten since the window opened
+  const liftAt = !post && !act && !doneToday.length ? plannedLift(k) : null;
+  let pre = null;
+  if (liftAt) {
+    const [lh, lm] = liftAt.split(':').map(Number);
+    const at = new Date(); at.setHours(lh, lm, 0, 0);
+    const until = (at.getTime() - Date.now()) / 60000;
+    const open = at.getTime() - PRE_WINDOW * 60000;
+    if (until <= PRE_WINDOW && until >= -30) {
+      pre = { mins: until, at: fmtTime(liftAt), kg: currentWeight() * 0.4536,
+        ate: d.food.filter((e) => (e.t || 0) >= open).reduce((a, e) => ({ p: a.p + e.p * e.qty, c: a.c + e.c * e.qty }), { p: 0, c: 0 }) };
+    }
+  }
+  const sug = suggestions(newTg ? { cal: newTg.cal - t.cal, p: newTg.p - t.p, c: newTg.c - t.c, f: newTg.f - t.f } : left, { meal: mealForNow(), fresh: !d.food.length, post, pre });
   const sleep = sleepCard();
   // weekend plan: first thing on Saturday/Sunday (that's when the day slips); Friday-night planning goes lower down
   const plan = planCard();
@@ -132,7 +146,7 @@ export function renderToday() {
   ${win('Log Food', `
     ${btn('Snap a photo - AI logs it', 'ai-open', { cls: 'primary wide ai-cta', ico: 'camera', data: `data-meal="${mealForNow()}"` })}
     <div class="meal-btns">${MEALS.map((m) => `<button class="btn meal-btn ${m === mealForNow() ? 'now' : ''}" data-act="open-add" data-meal="${m}" ${m === mealForNow() ? `aria-label="${m} (next meal)"` : ''}><span>${m === mealForNow() ? '<i class="mb-dot" aria-hidden="true"></i>' : ''}${m}</span><small>${fmt(d.food.filter((e) => e.meal === m).reduce((a, e) => a + e.cal * e.qty, 0))} kcal</small></button>`).join('')}</div>
-    ${sug.items.length ? `<div class="sub-head ${sug.recovery ? 'sug-rec' : ''}">${sug.recovery ? `${icon('dumbbell', 14)} After your workout` : 'Coach says'}: <span class="sug-why">${esc(sug.headline)}</span></div>
+    ${sug.items.length || sug.preLift ? `<div class="sub-head ${sug.recovery || sug.preLift ? 'sug-rec' : ''}">${sug.recovery ? `${icon('dumbbell', 14)} After your workout` : sug.preLift ? `${icon('dumbbell', 14)} Before your lift` : 'Coach says'}: <span class="sug-why">${esc(sug.headline)}</span></div>
       ${sug.kind ? `<p class="muted small sug-kind">${esc(sug.kind)}:</p>` : ''}
       <div class="sug-list">${sug.items.map(({ food: f, why }) => `<button class="sug" data-act="sug-add" data-fid="${esc(f.id)}" title="${esc(why)}"><span>${esc(f.name)}</span><small>${esc(f.serving)} · ${fmt(f.cal)} kcal</small><small class="sug-mac">${macroChips(f)}</small><b>+</b></button>`).join('')}</div>
       ${sug.items.length > 1 ? `<p class="muted small sug-total">All ${sug.items.length}: +${fmt(sug.total.cal)} kcal · ${macroChips(sug.total)}</p>` : ''}` : ''}
