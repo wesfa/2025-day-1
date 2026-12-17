@@ -22,6 +22,7 @@ import { FOODS, FOOD_CATEGORIES } from './foods.js';
 import { dayKey, addDays, prettyDay, esc, r0, r1, num, fmt, uid, buzz, HAPTIC } from './util.js';
 import { win, group, bar, btn, field, numInput, select, on, openModal, closeModal, closeAllModals, rerender, drawModals, toast, confirmBox, promptBox, formData } from './ui.js';
 import { icon } from './icons.js';
+import { foodIco } from './foodicons.js';
 import './swipe.js';
 import { openAI } from './ai.js';
 import { addFoodToGrocery } from './grocery.js';
@@ -62,7 +63,7 @@ export function renderFood() {
     // swipe a food left to delete it (no "are you sure?" - Undo is in the tip); tap it to change it
     const rows = items.map((e) => `<div class="swipe-row fd-swipe">
       <button class="set-trash swipe-trash" data-act="entry-del" data-id="${e.id}" aria-label="Delete ${esc(e.name)}">${icon('trash', 20)}</button>
-      <button class="row swipe-front" data-act="edit-entry" data-id="${e.id}">
+      <button class="row swipe-front" data-act="edit-entry" data-id="${e.id}">${foodIco(e)}
         <span class="row-main"><span class="row-name">${esc(e.name)}</span>
         <span class="row-sub">${e.serving === 'entry' ? '' : `${e.qty === 1 ? '' : `${r1(e.qty)} × `}${esc(e.serving)} · `}${macroLine(e, e.qty)}</span></span>
         <span class="row-num">${fmt(e.cal * e.qty)}</span>
@@ -244,6 +245,7 @@ function searchLocal(q) {
 function foodRow(f) {
   const fav = S.favs.includes(f.id);
   return `<div class="row static food-row">
+    <span class="f-ico-tap" data-act="pick-food" data-fid="${esc(f.id)}">${foodIco(f)}</span>
     <button class="row-main link-row" data-act="pick-food" data-fid="${esc(f.id)}"><span class="row-name">${fav ? icon('star', 12) + ' ' : ''}${esc(f.name)}</span>
     <span class="row-sub">${esc(f.serving)} · ${macroLine(f)}</span></button>
     <span class="row-num">${fmt(f.cal)}</span>
@@ -409,7 +411,7 @@ function renderFoodDetail() {
   const qtyVal = fd.unit === 'g' ? r0(q * f.g) : Math.round(q * 100) / 100;
   return win(esc(f.name), `
     <div class="fd-head">
-      <div><div class="fd-serv">1 serving = ${esc(f.serving)}</div><div class="fd-amt" id="fd-amt">${amtLine()}</div>${f.cat ? `<div class="muted small">Category: ${esc(f.cat)}</div>` : ''}</div>
+      ${foodIco(f, 48)}<div class="fd-head-txt"><div class="fd-serv">1 serving = ${esc(f.serving)}</div><div class="fd-amt" id="fd-amt">${amtLine()}</div>${f.cat ? `<div class="muted small">Category: ${esc(f.cat)}</div>` : ''}</div>
       <span class="fd-btns">${f.cat !== 'Fast Food' ? `<button class="btn fd-ico" data-act="fd-grocery" aria-label="Add to grocery list">${icon('cart', 18)}<small>List</small></button>` : ''}${f.id ? `<button class="btn fd-ico ${fav ? 'on' : ''}" data-act="fd-fav" aria-label="Favorite">${icon(fav ? 'star' : 'starOff', 18)}<small>${fav ? 'Fav' : 'Fav'}</small></button>` : ''}</span>
     </div>
     <div class="qty-row">
@@ -507,8 +509,7 @@ function deleteEntry(date, id) {
   const at = d.food.findIndex((x) => x.id === id);
   if (at < 0) return;
   const [gone] = d.food.splice(at, 1);
-  buzz(HAPTIC.press);
-  save(); rerender();
+  save(); rerender();   // no buzz here: the swipe already ticked when it passed the delete point
   toast(`Deleted ${esc(gone.name)}`, 'trash', {
     undo: () => { const dd = day(date); dd.food.splice(Math.min(at, dd.food.length), 0, gone); save(); rerender(); },
   });

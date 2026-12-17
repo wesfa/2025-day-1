@@ -8,6 +8,7 @@ import { win, btn, select, on, openModal, closeAllModals, drawModals, toast, rer
 import { openFoodDetail, mealForNow } from './food.js';
 import { goalSuggestion } from './weight.js';
 import { macroStatus } from './suggest.js';
+import { foodIco } from './foodicons.js';
 
 // [name, serving, kcal, protein, carbs, fat, fiber, sodium, potassium, kind, breakfast-only?]
 // kind: main (up to 2), small (up to 3 - tacos, small burgers), side (up to 2), drink (1), sauce (menu only)
@@ -302,7 +303,7 @@ function renderFF() {
   const cards = orders.map((o, n) => `
     <div class="ff-order panel ${n === 0 ? 'best' : ''}">
       <div class="ff-head">${n === 0 ? '<span class="tag">Best fit</span>' : `<span class="muted small">Option ${n + 1}</span>`}<b class="vt">${fmt(o.cal)}</b><span class="muted small">kcal</span></div>
-      <ul class="ff-items">${o.items.map((x) => `<li>${itemLine(x)}</li>`).join('')}</ul>
+      <ul class="ff-items">${o.items.map((x) => `<li>${foodIco(x.food)}<span>${itemLine(x)}</span></li>`).join('')}</ul>
       <div class="ff-mac"><span class="c-p">P ${r0(o.p)}g</span> · <span class="c-c">C ${r0(o.c)}g</span> · <span class="c-f">F ${r0(o.f)}g</span> · <span class="c-na">Na ${fmt(o.na)}mg</span></div>
       ${left.cal > 0 ? `<p class="muted small ff-leaves">${o.cal <= left.cal ? `Leaves <b>${fmt(left.cal - o.cal)}</b> kcal for the rest of today` : `Goes <b>${fmt(o.cal - left.cal)}</b> kcal past today's goal`}</p>` : ''}
       ${o.why ? `<p class="muted small ff-why">${esc(o.why)}</p>` : ''}
@@ -324,7 +325,7 @@ function renderFF() {
     ${better ? `<div class="panel sunken ff-better"><span>Fits today better: <b>${esc(better.chain)}</b> <small class="muted">${r0(better.o.p)}g P · ${r0(better.o.c)}g C · ${r0(better.o.f)}g F</small></span>${btn('Switch', 'ff-chain', { data: `data-c="${esc(better.chain)}"` })}</div>` : ''}
     ${cards || '<p class="empty">Nothing here fits that budget.</p>'}
     <details class="ff-menu"><summary>Full ${esc(ff.chain)} menu</summary>
-      <div class="list">${menu.map((x) => `<button class="row" data-act="ff-item" data-id="${esc(x.id)}"><span class="row-main"><span class="row-name">${esc(x.short)}</span><span class="row-sub">${esc(x.serving)} · <span class="c-p">P ${r0(x.p)}</span> · <span class="c-c">C ${r0(x.c)}</span> · <span class="c-f">F ${r0(x.f)}</span></span></span><span class="row-num">${fmt(x.cal)}</span></button>`).join('')}</div>
+      <div class="list">${menu.map((x) => `<button class="row" data-act="ff-item" data-id="${esc(x.id)}">${foodIco(x)}<span class="row-main"><span class="row-name">${esc(x.short)}</span><span class="row-sub">${esc(x.serving)} · <span class="c-p">P ${r0(x.p)}</span> · <span class="c-c">C ${r0(x.c)}</span> · <span class="c-f">F ${r0(x.f)}</span></span></span><span class="row-num">${fmt(x.cal)}</span></button>`).join('')}</div>
     </details>
     <p class="muted small">Approximate published nutrition - recipes change. Sauces and drinks add up fast; water or diet soda keeps the numbers right.</p>
     <div class="btn-row">${btn('Close', 'modal-close', { cls: 'grow' })}</div>

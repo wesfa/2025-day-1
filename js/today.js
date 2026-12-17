@@ -5,6 +5,7 @@ import { suggestFoods, POST_WINDOW, PRE_WINDOW } from './suggest.js';
 import { dayKey, esc, r0, r1, fmt, longDate, buzz, isStandalone, fmtTime } from './util.js';
 import { win, group, bar, btn, on, rerender, toast } from './ui.js';
 import { icon } from './icons.js';
+import { foodIco } from './foodicons.js';
 import { openAddFood, openFoodDetail, mealForNow, microStrip } from './food.js';
 import { logWeight, weightStats, goalSuggestion, goalSuggestionBox } from './weight.js';
 import { planCard, planDay, weekCard } from './focus.js';
@@ -86,7 +87,7 @@ export function renderToday() {
     if (until <= PRE_WINDOW && until >= -30) pre = { mins: until, at: fmtTime(liftAt), kg };
   }
   const timed = post || pre ? suggestions(planLeft, { meal: mealForNow(), post, pre }) : null;
-  const sugList = (s) => `<div class="sug-list">${s.items.map(({ food: f, why }) => `<button class="sug" data-act="sug-add" data-fid="${esc(f.id)}" title="${esc(why)}"><span>${esc(f.name)}</span><small>${esc(f.serving)} · ${fmt(f.cal)} kcal</small><small class="sug-mac">${macroChips(f)}</small><b>+</b></button>`).join('')}</div>
+  const sugList = (s) => `<div class="sug-list">${s.items.map(({ food: f, why }) => `<button class="sug" data-act="sug-add" data-fid="${esc(f.id)}" title="${esc(why)}">${foodIco(f)}<span>${esc(f.name)}</span><small>${esc(f.serving)} · ${fmt(f.cal)} kcal</small><small class="sug-mac">${macroChips(f)}</small><b>+</b></button>`).join('')}</div>
       ${s.items.length > 1 ? `<p class="muted small sug-total">All ${s.items.length}: +${fmt(s.total.cal)} kcal · ${macroChips(s.total)}</p>` : ''}`;
   const timedBlock = timed && (timed.recovery || timed.preLift) && timed.items.length
     ? `<div class="sug-timed"><div class="sub-head sug-rec">${icon('dumbbell', 14)} ${esc(timed.title)}</div>

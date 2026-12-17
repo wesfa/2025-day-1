@@ -4,6 +4,7 @@ import { readMirror, snapshot } from './vault.js';
 import { actions, on, setRerender, setNavigate, go, drawModals, closeAllModals, modalOpen, msgBox, toast, unlockAudio } from './ui.js';
 import { icon } from './icons.js';
 import { dayKey, clockNow, esc, fmt, longDate, isStandalone, buzz, HAPTIC, hapticsUsed, setHaptics } from './util.js';
+import { isRelay } from './haptics.js';
 import { renderToday } from './today.js';
 import { renderFood, view as foodView } from './food.js';
 import { renderGym, renderWorkout, tickWorkoutClock } from './gym.js';
@@ -271,7 +272,7 @@ document.addEventListener('click', (e) => {
   if ($start.classList.contains('open') && !el.closest('#startmenu') && el.dataset.act !== 'start') toggleStart(false);
   const fn = actions[el.dataset.act];
   if (fn) {
-    e.preventDefault();
+    if (!isRelay(e.target)) e.preventDefault();  // the iPhone tap relay needs its click left alone to tick (haptics.js)
     const before = hapticsUsed();
     fn(el, e);
     if (hapticsUsed() === before) { const k = hapticFor(el); if (k) buzz(HAPTIC[k]); }

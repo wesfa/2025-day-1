@@ -101,7 +101,16 @@ export function closeAllModals() {
 }
 export function modalOpen() { return stack.length > 0; }
 
+// A redraw that starts while one is running (a field that loses focus mid-redraw fires its change handler) waits its turn
+let drawing = false;
+let drawAgain = false;
 export function drawModals() {
+  if (drawing) { drawAgain = true; return; }
+  drawing = true;
+  try { drawNow(); } finally { drawing = false; }
+  if (drawAgain) { drawAgain = false; drawModals(); }
+}
+function drawNow() {
   const el = root();
   if (!el) return;
   if (!stack.length) { el.innerHTML = ''; document.body.classList.remove('has-modal'); return; }

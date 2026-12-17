@@ -6,6 +6,7 @@ import { buildList, weekReview, descFor, CAT_BY_ID, SECTIONS, STORES, NEED_LABEL
 import { goalSuggestion } from './weight.js';
 import { win, group, btn, field, select, on, rerender, toast, confirmBox, openModal, closeModal, formData } from './ui.js';
 import { icon } from './icons.js';
+import { foodIco } from './foodicons.js';
 
 export const AISLES = ['Produce', 'Meat & Fish', 'Dairy & Eggs', 'Bread & Grains', 'Pantry', 'Frozen', 'Snacks & Drinks', 'Supplements', 'Other'];
 const CAT_AISLE = {
@@ -158,7 +159,7 @@ export function renderGrocery() {
   const row = (g) => `
     <div class="row static gr-row ${g.done ? 'done' : ''}">
       <label class="check inline"><input type="checkbox" data-change="gr-toggle" data-id="${g.id}" ${g.done ? 'checked' : ''}><span class="sr">Got it</span></label>
-      <button class="row-main link-row" data-act="gr-edit" data-id="${g.id}"><span class="row-name">${esc(g.name)}</span>${g.qty ? `<span class="row-sub">${esc(g.qty)}</span>` : ''}</button>
+      ${foodIco(g)}<button class="row-main link-row" data-act="gr-edit" data-id="${g.id}"><span class="row-name">${esc(g.name)}</span>${g.qty ? `<span class="row-sub">${esc(g.qty)}</span>` : ''}</button>
       <button class="btn sq" data-act="gr-del" data-id="${g.id}" aria-label="Remove ${esc(g.name)}">${icon('close', 8)}</button>
     </div>`;
   const byAisle = AISLES.map((a) => {
@@ -199,7 +200,7 @@ function openStaples() {
     ${st.list.length ? `<div class="list">${st.list.map((x, i) => `
       <label class="row static check check-row">
         <input type="checkbox" data-change="gr-pick" data-i="${i}" ${st.picked.has(x.name) ? 'checked' : ''}>
-        <span class="row-main"><span class="row-name">${esc(x.name)}</span><span class="row-sub">~${perWeek(x)} serving${perWeek(x) > 1 ? 's' : ''}/week · ${esc(x.serving)}</span></span>
+        ${foodIco(x)}<span class="row-main"><span class="row-name">${esc(x.name)}</span><span class="row-sub">~${perWeek(x)} serving${perWeek(x) > 1 ? 's' : ''}/week · ${esc(x.serving)}</span></span>
       </label>`).join('')}</div>` : '<p class="empty">Log some food first - your staples show up here.</p>'}
     <div class="btn-row">${st.list.length ? btn('Add to list', 'gr-staples-add', { cls: 'primary grow' }) : ''}${btn('Cancel', 'modal-close')}</div>
   `, { cls: 'dialog', close: 'modal-close', ico: 'star' }));

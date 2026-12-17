@@ -366,6 +366,7 @@ export function addEntry(key, food, qty, meal) {
     cal: food.cal, p: food.p, c: food.c, f: food.f,
     fib: micro(food.fib), na: micro(food.na), pot: micro(food.pot),
     qty, meal, t: Date.now(),
+    ...(food.ico ? { ico: food.ico } : {}),   // the pixel icon the AI scanner picked (foodicons.js)
   });
   if (food.id) {
     if (!FOOD_BY_ID[food.id] && !S.customFoods.some((f) => f.id === food.id)) S.foodCache[food.id] = { ...food };

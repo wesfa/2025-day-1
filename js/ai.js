@@ -3,8 +3,9 @@
 // The key is stored separately from app data, so it never ends up in backup files.
 import { S, save, addEntry, MEALS } from './store.js';
 import { dayKey, esc, r0, num, uid, fmt, prettyDay, buzz, HAPTIC } from './util.js';
-import { win, group, btn, field, select, on, openModal, closeAllModals, rerender, drawModals, toast, confirmBox } from './ui.js';
+import { win, group, btn, field, select, on, openModal, closeModal, closeAllModals, rerender, drawModals, toast, confirmBox } from './ui.js';
 import { icon } from './icons.js';
+import { ICON_KEYS, foodIco, iconByName } from './foodicons.js';
 
 const KEY_STORE = 'trenches:anthropic-key';
 
@@ -46,7 +47,10 @@ List each distinct food or drink as its own item with a short name, the portion 
 - If something is ambiguous, pick the most likely option and say what you assumed in notes, so the user can correct it.
 - If neither the photo nor the description contains food, return no items and say so in notes.
 
-Round calories to the nearest 5, grams to whole numbers, and milligrams to the nearest 10. Keep notes to one or two short sentences.`;
+Round calories to the nearest 5, grams to whole numbers, and milligrams to the nearest 10. Keep notes to one or two short sentences.
+
+The app shows a small pixel icon next to each food. For each item, set icon to the one name from this list that looks most like it: the same food if it's there, otherwise the closest kind of food, then the closest color or packaging (a red chip bag is chips_red, a can of cola is soda_cola).
+Icons: ${ICON_KEYS.join(', ')}`;
 
 const SCHEMA = {
   type: 'object',
@@ -65,8 +69,9 @@ const SCHEMA = {
           fiber_g: { type: 'number' },
           sodium_mg: { type: 'number' },
           potassium_mg: { type: 'number' },
+          icon: { type: 'string' },
         },
-        required: ['name', 'portion', 'calories', 'protein_g', 'carbs_g', 'fat_g', 'fiber_g', 'sodium_mg', 'potassium_mg'],
+        required: ['name', 'portion', 'calories', 'protein_g', 'carbs_g', 'fat_g', 'fiber_g', 'sodium_mg', 'potassium_mg', 'icon'],
         additionalProperties: false,
       },
     },
@@ -84,18 +89,18 @@ function loadSdk() {
   return sdkPromise;
 }
 
-async function analyze({ b64, desc }) {
+async function analyze({ shots, desc }) {
   const { Anthropic, betaJSONSchemaOutputFormat } = await loadSdk();
   const client = new Anthropic({ apiKey: getKey(), dangerouslyAllowBrowser: true, maxRetries: 2, timeout: 90 * 1000 });
   const model = aiModel();
   const info = AI_MODELS.find((m) => m[0] === model);
-  const content = [];
-  if (b64) content.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b64 } });
+  const content = shots.map((b64) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b64 } }));
   content.push({
     type: 'text',
     text: [
-      b64 ? 'Photo attached.' : 'No photo - estimate from the description.',
-      desc ? `Description from the user: ${desc}` : 'No description - estimate from the photo.',
+      shots.length > 1 ? `${shots.length} photos attached, all from this one meal (different dishes or angles). Count each food once, even when it shows up in more than one photo.`
+        : shots.length ? 'Photo attached.' : 'No photo - estimate from the description.',
+      desc ? `Description from the user: ${desc}` : `No description - estimate from the photo${shots.length > 1 ? 's' : ''}.`,
     ].join('\n'),
   });
   const params = {
@@ -150,10 +155,17 @@ function prepImage(file) {
 }
 
 // ---------- UI ----------
-const ai = { meal: 'Lunch', date: dayKey(), photo: null, desc: '', status: 'idle', items: [], notes: '', confidence: '', error: '', cost: 0 };
+const MAX_PHOTOS = 6;
+// The icon Claude picked, if it's a real one (compared case-insensitively); else match by the food's name
+function pickIcon(raw, name) {
+  const k = String(raw || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+  return ICON_KEYS.includes(k) ? k : iconByName(name) || null;
+}
+
+const ai = { meal: 'Lunch', date: dayKey(), photos: [], desc: '', status: 'idle', items: [], notes: '', confidence: '', error: '', cost: 0 };
 
 export function openAI(meal, date) {
-  Object.assign(ai, { meal: meal || 'Lunch', date: date || dayKey(), photo: null, desc: '', status: 'idle', items: [], notes: '', confidence: '', error: '', cost: 0 });
+  Object.assign(ai, { meal: meal || 'Lunch', date: date || dayKey(), photos: [], desc: '', status: 'idle', items: [], notes: '', confidence: '', error: '', cost: 0 });
   openModal(renderAI, { full: true });
 }
 
@@ -183,13 +195,19 @@ function renderAI() {
   }
 
   const busy = ai.status === 'loading';
-  const photo = ai.photo
-    ? `<div class="ai-photo sunken ${ai.status === 'idle' ? '' : 'thumb'}"><img src="${ai.photo.dataUrl}" alt="Your food"></div>
-       <div class="btn-row tight">
-         <label class="btn">${icon('camera', 16)}<span>Retake</span><input type="file" accept="image/*" hidden data-change="ai-file"></label>
-         ${btn('Remove photo', 'ai-photo-del')}
-       </div>`
-    : `<label class="btn ai-snap">${icon('camera', 32)}<span>Take or choose a photo</span><input type="file" accept="image/*" hidden data-change="ai-file"></label>`;
+  // Photos: tap one to see it full screen; add more any time (a plate, the drink, the label...)
+  const n = ai.photos.length;
+  const big = n === 1 && ai.status === 'idle';
+  const photo = n
+    ? `<div class="ai-shots ${big ? 'one' : ''} ${ai.status === 'idle' ? '' : 'small'}">
+        ${ai.photos.map((ph, i) => `<div class="ai-shot sunken">
+          <button class="ai-shot-btn" data-act="ai-view" data-i="${i}" aria-label="See photo ${i + 1} full screen"><img src="${ph.dataUrl}" alt="Your food, photo ${i + 1}"></button>
+          <button class="ai-shot-x" data-act="ai-photo-del" data-i="${i}" aria-label="Remove photo ${i + 1}">${icon('close', 8)}</button>
+        </div>`).join('')}
+        ${n < MAX_PHOTOS ? `<label class="ai-shot ai-shot-add" aria-label="Add another photo">${icon('camera', 20)}<span>Add photo</span><input type="file" accept="image/*" multiple hidden data-change="ai-file"></label>` : ''}
+      </div>
+      <p class="muted small ai-shot-tip">Tap a photo to see it big.${n < MAX_PHOTOS ? ' Add more if the meal didn\'t fit in one.' : ''}</p>`
+    : `<label class="btn ai-snap">${icon('camera', 32)}<span>Take or choose a photo</span><input type="file" accept="image/*" multiple hidden data-change="ai-file"></label>`;
 
   let out = '';
   if (busy) {
@@ -205,7 +223,7 @@ function renderAI() {
           <div class="ai-row ${x.on ? '' : 'off'}">
             <label class="check inline"><input type="checkbox" data-change="ai-on" data-i="${i}" ${x.on ? 'checked' : ''}><span class="sr">Include</span></label>
             <div class="ai-body">
-              <input class="inp ai-name" value="${esc(x.name)}" data-change="ai-item" data-i="${i}" data-k="name" aria-label="Food name">
+              <div class="ai-name-row">${foodIco(x)}<input class="inp ai-name" value="${esc(x.name)}" data-change="ai-item" data-i="${i}" data-k="name" aria-label="Food name"></div>
               <small class="muted">${esc(x.portion)}</small>
               <div class="ai-nums">${[['cal', 'kcal'], ['p', 'Protein'], ['c', 'Carbs'], ['f', 'Fat']].map(([k, l]) => `<label><span class="c-${k}">${l}</span><input class="inp" type="number" inputmode="decimal" value="${r0(x[k])}" data-change="ai-item" data-i="${i}" data-k="${k}"></label>`).join('')}</div>
               <div class="ai-nums three">${[['fib', 'Fiber g'], ['na', 'Sodium mg'], ['pot', 'Potass. mg']].map(([k, l]) => `<label><span>${l}</span><input class="inp" type="number" inputmode="decimal" value="${r0(x[k])}" data-change="ai-item" data-i="${i}" data-k="${k}"></label>`).join('')}</div>
@@ -228,6 +246,50 @@ function renderAI() {
   `, { cls: 'full-win', close: 'modal-close', ico: 'camera' });
 }
 
+// ---------- Full-screen photo viewer ----------
+const view = { open: false, i: 0, zoom: false, swiped: 0 };
+function openViewer(i) {
+  Object.assign(view, { open: true, i: Math.max(0, Math.min(i, ai.photos.length - 1)), zoom: false });
+  openModal(renderViewer, { full: true, onClose: () => { view.open = false; } });
+}
+function stepViewer(d) {
+  const n = ai.photos.length;
+  if (n < 2) return;
+  view.i = (view.i + d + n) % n; view.zoom = false;
+  drawModals();
+}
+function renderViewer() {
+  const n = ai.photos.length;
+  const ph = ai.photos[view.i];
+  if (!ph) return win('Photo', '<p class="empty">No photo.</p>', { cls: 'full-win', close: 'modal-close', ico: 'camera' });
+  return win(n > 1 ? `Photo ${view.i + 1} of ${n}` : 'Your photo', `
+    <div class="ph-stage sunken ${view.zoom ? 'zoom' : ''}">
+      <img src="${ph.dataUrl}" alt="Your food, photo ${view.i + 1}" data-act="ph-zoom" draggable="false">
+    </div>
+    <p class="muted small ph-tip">${view.zoom ? 'Drag to look around. Tap to fit it back.' : `Tap the photo to zoom in.${n > 1 ? ' Swipe or use the arrows for the others.' : ''}`}</p>
+    <div class="btn-row">
+      ${n > 1 ? btn('', 'ph-step', { cls: 'sq', ico: 'left', data: 'data-d="-1" aria-label="Previous photo"' }) : ''}
+      ${btn('Remove', 'ai-photo-del', { data: `data-i="${view.i}"`, ico: 'trash' })}
+      ${btn('Done', 'modal-close', { cls: 'primary grow' })}
+      ${n > 1 ? btn('', 'ph-step', { cls: 'sq', ico: 'right', data: 'data-d="1" aria-label="Next photo"' }) : ''}
+    </div>`, { cls: 'full-win ph-win', close: 'modal-close', ico: 'camera' });
+}
+// swipe left / right on the photo (when not zoomed) to flip through them
+let phSwipe = null;
+document.addEventListener('pointerdown', (e) => {
+  const st = e.target.closest && e.target.closest('.ph-stage');
+  phSwipe = st && !view.zoom && ai.photos.length > 1 ? { x: e.clientX, y: e.clientY, id: e.pointerId } : null;
+});
+document.addEventListener('pointerup', (e) => {
+  if (!phSwipe || e.pointerId !== phSwipe.id) return;
+  const dx = e.clientX - phSwipe.x, dy = e.clientY - phSwipe.y;
+  phSwipe = null;
+  if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+    stepViewer(dx < 0 ? 1 : -1);
+    view.swiped = Date.now();   // the click that follows isn't a tap-to-zoom
+  }
+});
+
 function keyFromInput() {
   const el = document.getElementById('ai-key');
   const k = el ? el.value.trim() : '';
@@ -245,27 +307,48 @@ on({
   },
   'ai-model': (el) => { S.settings.aiModel = el.value; save(); },
   'ai-file': async (el) => {
-    const f = el.files && el.files[0];
-    if (!f) return;
-    try {
-      ai.photo = await prepImage(f);
-      if (ai.status !== 'loading') ai.status = 'idle';
-    } catch (e) { toast('Couldn\'t open that photo', 'warn'); }
+    const files = [...(el.files || [])];
+    if (!files.length) return;
+    const room = MAX_PHOTOS - ai.photos.length;
+    let bad = 0;
+    for (const f of files.slice(0, room)) {
+      try { ai.photos.push(await prepImage(f)); } catch (e) { bad++; }
+    }
+    if (bad) toast(bad > 1 ? `Couldn't open ${bad} of those photos` : 'Couldn\'t open that photo', 'warn');
+    else if (files.length > room) toast(`Up to ${MAX_PHOTOS} photos - added the first ${room}`, 'warn');
     drawModals();
   },
-  'ai-photo-del': () => { ai.photo = null; drawModals(); },
+  'ai-photo-del': (el) => {
+    ai.photos.splice(Number(el.dataset.i) || 0, 1);
+    if (view.open) { if (!ai.photos.length) closeModal(); else view.i = Math.min(view.i, ai.photos.length - 1); }
+    drawModals();
+  },
+  'ai-view': (el) => openViewer(Number(el.dataset.i) || 0),
+  'ph-step': (el) => { stepViewer(Number(el.dataset.d)); },
+  'ph-zoom': (el, e) => {
+    if (Date.now() - (view.swiped || 0) < 400) return;
+    view.zoom = !view.zoom;
+    drawModals();
+    if (view.zoom) {   // keep the spot you tapped under your finger
+      const st = document.querySelector('.ph-stage'); const img = st && st.querySelector('img');
+      if (st && img && e) {
+        const fx = e.offsetX / (el.clientWidth || 1), fy = e.offsetY / (el.clientHeight || 1);
+        st.scrollLeft = img.offsetWidth * fx - st.clientWidth / 2; st.scrollTop = img.offsetHeight * fy - st.clientHeight / 2;
+      }
+    }
+  },
   'ai-desc': (el) => { ai.desc = el.value; },
   'ai-meal': (el) => { ai.meal = el.value; },
   'ai-run': async () => {
     const d = document.getElementById('ai-desc');
     if (d) ai.desc = d.value;
-    if (!ai.photo && !ai.desc.trim()) { toast('Add a photo or describe the food', 'warn'); return; }
+    if (!ai.photos.length && !ai.desc.trim()) { toast('Add a photo or describe the food', 'warn'); return; }
     if (!navigator.onLine) { toast('You\'re offline - AI needs signal', 'warn'); return; }
     ai.status = 'loading'; ai.error = '';
     drawModals();
     let r;
     try {
-      r = await analyze({ b64: ai.photo && ai.photo.b64, desc: ai.desc.trim() });
+      r = await analyze({ shots: ai.photos.map((ph) => ph.b64), desc: ai.desc.trim() });
     } catch (e) {
       r = { error: 'Something went wrong talking to Claude. Try again.' };
     }
@@ -280,7 +363,7 @@ on({
       const res = r.result;
       Object.assign(ai, {
         status: 'done', cost: r.cost || 0, notes: res.notes || '', confidence: res.confidence || '',
-        items: (res.items || []).map((x) => ({ on: true, name: x.name, portion: x.portion, cal: x.calories, p: x.protein_g, c: x.carbs_g, f: x.fat_g, fib: x.fiber_g, na: x.sodium_mg, pot: x.potassium_mg })),
+        items: (res.items || []).map((x) => ({ on: true, name: x.name, portion: x.portion, cal: x.calories, p: x.protein_g, c: x.carbs_g, f: x.fat_g, fib: x.fiber_g, na: x.sodium_mg, pot: x.potassium_mg, ico: pickIcon(x.icon, x.name) })),
       });
       buzz(20);
     }
@@ -292,6 +375,7 @@ on({
   'ai-item': (el) => {
     const x = ai.items[el.dataset.i];
     x[el.dataset.k] = el.dataset.k === 'name' ? el.value : num(el.value, 0);
+    if (el.dataset.k === 'name') x.ico = iconByName(el.value) || x.ico;   // renamed it: match the icon to the new name
     drawModals();
   },
   'ai-add': () => {
@@ -299,7 +383,7 @@ on({
     for (const x of on) {
       // give AI items an id so they show up in Recent for one-tap re-logging
       const opt = (v) => (typeof v === 'number' && Number.isFinite(v) ? r0(v) : null);
-      const food = { id: 'ai:' + uid(), name: x.name, serving: x.portion || '1 serving', cal: r0(x.cal), p: r0(x.p), c: r0(x.c), f: r0(x.f), fib: opt(x.fib), na: opt(x.na), pot: opt(x.pot), cat: 'AI estimate' };
+      const food = { id: 'ai:' + uid(), name: x.name, serving: x.portion || '1 serving', cal: r0(x.cal), p: r0(x.p), c: r0(x.c), f: r0(x.f), fib: opt(x.fib), na: opt(x.na), pot: opt(x.pot), cat: 'AI estimate', ...(x.ico ? { ico: x.ico } : {}) };
       addEntry(ai.date, food, 1, ai.meal);
     }
     buzz(HAPTIC.success);

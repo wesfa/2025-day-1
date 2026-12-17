@@ -404,8 +404,7 @@ function deleteSet(i, j) {
   const w = activeWorkout(); if (!w || !w.ex[i] || !w.ex[i].sets[j]) return;
   rpeAsk = null;
   w.ex[i].sets.splice(j, 1);
-  buzz(HAPTIC.press);
-  save(); rerender();
+  save(); rerender();   // no buzz: the swipe ticked when it passed the delete point
 }
 
 // swiping a set row left to delete it lives in swipe.js (same gesture as foods in the diary)
