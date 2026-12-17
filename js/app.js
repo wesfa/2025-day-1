@@ -251,7 +251,10 @@ on({
     const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
     if (!reg) { toast('Updates need the installed app', 'warn'); return; }
     await reg.update().catch(() => {});
-    if (reg.waiting) promptUpdate(reg); else toast('You have the latest version');
+    // A found update is still downloading here (installing); the updatefound listener below asks to restart once it's ready.
+    if (reg.waiting) promptUpdate(reg);
+    else if (reg.installing) toast('Downloading the update - a few seconds');
+    else toast('You have the latest version');
   },
 });
 
