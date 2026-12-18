@@ -295,8 +295,8 @@ input[type="time"].inp { min-width: 0; }
 }
 .row.static { cursor: default; }
 .row:last-of-type { border-bottom: 0; }
-button.row:active, .link-row:active { background: var(--accent); color: var(--accent-text); }
-button.row:active .muted, button.row:active .row-sub, button.row:active .mac { color: var(--accent-text); }
+button.row:not(.hx-panning):active, .link-row:active { background: var(--accent); color: var(--accent-text); }
+button.row:not(.hx-panning):active .muted, button.row:not(.hx-panning):active .row-sub, button.row:not(.hx-panning):active .mac { color: var(--accent-text); }
 .row.off { opacity: 0.55; }
 .row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .link-row { background: none; border: 0; font: inherit; color: inherit; text-align: left; padding: 4px; cursor: pointer; }
@@ -593,6 +593,8 @@ html .set-swipe .set-trash .px-ico, html .fd-swipe .set-trash .px-ico { filter: 
 .swipe-row > .set-trash .px-ico { transition: transform 0.12s ease-out; }
 .swipe-row.arm > .set-trash { background: #c4210f; }
 .swipe-row.arm > .set-trash .px-ico { transform: scale(1.35); }
+/* iPhone: while a drag that started on a row moves the page, the content slides with top (swipe.js) */
+#app.hx-pan { position: relative; }
 /* iPhone tick switch (haptics.js): invisible, covers the row so a held finger can tick mid-swipe */
 .hx-host { position: relative; }
 .hx-drag { position: absolute; inset: 0; z-index: 3; display: block; overflow: hidden; touch-action: none;
@@ -1241,8 +1243,8 @@ html[data-theme="dusk"][data-sky="night"] { background: #07080f; }
 [data-theme="dusk"] .ph-stage { border: 1px solid var(--line-soft); box-shadow: none; }
 [data-theme="dusk"] .chart-lbl span { background: #150e0a; }
 [data-theme="dusk"] .row { border-bottom-color: var(--line-soft); }
-[data-theme="dusk"] button.row:active, [data-theme="dusk"] .link-row:active, [data-theme="dusk"] .sug:active { background: rgba(255, 165, 60, 0.16); color: var(--text); }
-[data-theme="dusk"] button.row:active .muted, [data-theme="dusk"] button.row:active .row-sub, [data-theme="dusk"] button.row:active .mac { color: var(--muted); }
+[data-theme="dusk"] button.row:not(.hx-panning):active, [data-theme="dusk"] .link-row:active, [data-theme="dusk"] .sug:active { background: rgba(255, 165, 60, 0.16); color: var(--text); }
+[data-theme="dusk"] button.row:not(.hx-panning):active .muted, [data-theme="dusk"] button.row:not(.hx-panning):active .row-sub, [data-theme="dusk"] button.row:not(.hx-panning):active .mac { color: var(--muted); }
 [data-theme="dusk"] .tab { background: none; color: var(--muted); box-shadow: none; border-bottom: 2px solid transparent; }
 [data-theme="dusk"] .tab.on { color: var(--accent); border-bottom-color: var(--accent); padding-bottom: 6px; margin-top: 4px; }
 [data-theme="dusk"] .tab-body { border-top: 1px solid var(--line-soft); margin-top: 0; }
