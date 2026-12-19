@@ -229,8 +229,50 @@ function finishBlock() {
 }
 
 // ---------------- quit streak (private: only shown on this screen) ----------------
+// Every urge you beat and every slip can carry a note: what set it off (quick tags + your own words). After a
+// few, the patterns show: which triggers keep coming back and what time of day they hit.
 const DAY = 86400000;
+const TRIGGERS = ['Bored', 'Stressed', 'Tired', 'Lonely', 'Upset', 'Late night', 'In bed', 'On my phone'];
+const LOG_MAX = 500;
 const streakDays = (q) => Math.max(0, Math.floor((Date.now() - q.start) / DAY));
+const qlog = (q) => q.log || (q.log = []);
+const clock = (t) => { const d = new Date(t); return fmtTime(`${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`); };
+const when = (t) => `${prettyDay(dayKey(new Date(t)), { short: true })}, ${clock(t)}`;
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+function logRow(e) {
+  const slip = e.kind === 'slip';
+  const tags = (e.tags || []).map(esc).join(' · ');
+  return `<button type="button" class="fq-entry ${slip ? 'slip' : 'urge'}" data-act="fq-open" data-id="${e.id}">
+    <span class="fq-kind">${slip ? 'Slipped' : 'Resisted'}</span>
+    <span class="fq-when muted small">${esc(when(e.t))}${slip && e.days != null ? ` · after ${plural(e.days, 'day')}` : ''}</span>
+    ${tags ? `<span class="fq-tags small">${tags}</span>` : ''}
+    ${e.why ? `<span class="fq-why">${esc(e.why)}</span>` : tags ? '' : '<span class="fq-why muted small">No note yet - tap to add what set it off</span>'}
+  </button>`;
+}
+
+// What keeps setting it off, and when
+const PARTS = [[5, 12, 'in the morning'], [12, 17, 'in the afternoon'], [17, 21, 'in the evening'], [21, 24, 'at night (9 PM - midnight)'], [0, 5, 'late at night (after midnight)']];
+const partOf = (t) => { const h = new Date(t).getHours(); return PARTS.find(([a, b]) => h >= a && h < b)[2]; };
+export function quitPatterns(log) {
+  const tags = {};
+  for (const e of log) {
+    for (const t of e.tags || []) {
+      tags[t] = tags[t] || { tag: t, urge: 0, slip: 0 };
+      tags[t][e.kind === 'slip' ? 'slip' : 'urge']++;
+    }
+  }
+  const top = Object.values(tags).map((x) => ({ ...x, n: x.urge + x.slip })).sort((a, b) => b.n - a.n || b.slip - a.slip).slice(0, 5);
+  const busiest = (list) => {
+    if (list.length < 3) return null;
+    const c = {};
+    for (const e of list) c[partOf(e.t)] = (c[partOf(e.t)] || 0) + 1;
+    const [part, n] = Object.entries(c).sort((a, b) => b[1] - a[1])[0];
+    return n >= 2 && n / list.length >= 0.4 ? { part, n, of: list.length } : null;
+  };
+  const slips = log.filter((e) => e.kind === 'slip');
+  return { top, time: busiest(log), slipTime: slips.length >= 3 ? busiest(slips) : null, urges: log.length - slips.length, slips: slips.length };
+}
 
 function quitGroup() {
   const q = F().quit;
@@ -239,10 +281,77 @@ function quitGroup() {
       <div class="btn-row">${btn('Start a streak', 'fq-new', { ico: 'flame' })}</div>`);
   }
   const d = streakDays(q);
+  const log = qlog(q);
+  const pat = quitPatterns(log);
+  const lead = pat.top[0] && pat.top[0].n >= 2 ? pat.top[0] : null;
+  const notes = log.length
+    ? `<div class="fq-log">${log.slice(-3).reverse().map(logRow).join('')}</div>
+      ${lead ? `<p class="small fq-lead">Most common trigger so far: <b>${esc(lead.tag)}</b> (${lead.n} times)</p>` : ''}
+      <div class="btn-row">${btn(`All notes & patterns (${log.length})`, 'fq-all')}</div>`
+    : '<p class="muted small">Beat an urge or slip? Log it with what set it off. After a few, your patterns show up here - only on this screen.</p>';
   return group('Quit streak', `
     <div class="fq-head"><span class="fq-days"><b class="vt">${d}</b> day${d === 1 ? '' : 's'}</span>
       <span class="muted small">${esc(q.label || 'My streak')}<br>best ${Math.max(q.best || 0, d)} days${q.urges ? ` · ${q.urges} urge${q.urges === 1 ? '' : 's'} beaten` : ''}</span></div>
-    <div class="btn-row">${btn('Having an urge', 'fq-urge', { cls: 'primary grow', ico: 'flame' })}${btn('I slipped', 'fq-slip')}${btn('Edit', 'fq-edit')}</div>`);
+    <div class="btn-row">${btn('Having an urge', 'fq-urge', { cls: 'primary grow', ico: 'flame' })}${btn('I resisted one', 'fq-log')}</div>
+    <div class="btn-row">${btn('I slipped', 'fq-slip', { cls: 'grow' })}${btn('Edit', 'fq-edit')}</div>
+    ${notes}`);
+}
+
+// The note form for an urge or a slip. fqd keeps what's picked and typed, so a redraw never loses it.
+let fqd = null;   // { kind, id, fresh, tags: Set, why }
+function openQuitLog(kind, id = null, fresh = false) {
+  const q = F().quit; if (!q) return;
+  const e = id ? qlog(q).find((x) => x.id === id) : null;
+  if (id && !e) return;
+  fqd = { kind: e ? e.kind : kind, id: e ? e.id : null, fresh, tags: new Set(e ? e.tags || [] : []), why: e ? e.why || '' : '' };
+  openModal(() => {
+    const slip = fqd.kind === 'slip';
+    const old = fqd.id && !fqd.fresh ? qlog(F().quit || { log: [] }).find((x) => x.id === fqd.id) : null;
+    const title = old ? (slip ? 'Slip' : 'Urge beaten') : slip ? 'Reset to day 0' : 'Urge beaten';
+    const intro = old ? `<p class="muted small">${slip ? 'Slipped' : 'Resisted'} ${esc(when(old.t))}${slip && old.days != null ? `, after ${plural(old.days, 'day')}` : ''}.</p>`
+      : fqd.fresh ? '<p>You rode it out. What set it off? Writing it down helps you see the next one coming.</p>'
+        : slip ? '<p>Slips happen - what counts is the next day. What led to it? Knowing the trigger is how you stop the next one.</p>'
+          : '<p>Nice. What set it off? Writing it down helps you see the next one coming.</p>';
+    const buttons = old ? btn('Save', 'fq-log-save', { cls: 'primary grow', type: 'submit' }) + btn('Delete', 'fq-log-del', { cls: 'danger' })
+      : slip ? btn('Reset to day 0', 'fq-log-save', { cls: 'primary grow', type: 'submit' }) + btn('Cancel', 'modal-close')
+        : btn('Save', 'fq-log-save', { cls: 'primary grow', type: 'submit' }) + btn(fqd.fresh ? 'Skip' : 'Cancel', 'modal-close');
+    return win(title, `
+      <form id="fq-lf" onsubmit="return false">
+        ${intro}
+        <p class="field-label">${slip ? 'What led to it?' : 'What set it off?'} <span class="muted">(tap any that fit)</span></p>
+        <div class="chips fq-chips">${TRIGGERS.map((t) => `<button type="button" class="btn chip ${fqd.tags.has(t) ? 'on' : ''}" data-act="fq-chip" data-t="${esc(t)}" aria-pressed="${fqd.tags.has(t)}">${esc(t)}</button>`).join('')}</div>
+        ${field(slip ? 'The trigger or root cause, in your words' : 'What happened right before?',
+    `<textarea class="inp" name="why" rows="3" maxlength="300" data-input="fq-why" placeholder="${slip ? 'e.g. kept my phone in my room past midnight after a stressful day' : 'e.g. scrolling in bed with nothing to do'}">${esc(fqd.why)}</textarea>`,
+    { hint: 'Optional. Only you see this, only on this screen.' })}
+        <div class="btn-row">${buttons}</div>
+      </form>`, { cls: 'dialog', close: 'modal-close', ico: 'flame' });
+  });
+}
+
+// Every note, newest first, with the patterns on top
+function openQuitAll() {
+  openModal(() => {
+    const q = F().quit;
+    const log = q ? qlog(q) : [];
+    const pat = quitPatterns(log);
+    const tagRows = pat.top.map((x) => `<li><b>${esc(x.tag)}</b> <span class="muted small">${[x.urge ? `${x.urge} resisted` : '', x.slip ? `${x.slip} slipped` : ''].filter(Boolean).join(' · ')}</span></li>`).join('');
+    const timeLine = (t, what) => (t ? `<p class="small">${what} hit most <b>${esc(t.part)}</b> (${t.n} of ${t.of}).</p>` : '');
+    const patterns = tagRows || pat.time
+      ? `${tagRows ? `<p class="small">What sets it off most:</p><ul class="fq-pat">${tagRows}</ul>` : ''}${timeLine(pat.time, 'Urges and slips')}${timeLine(pat.slipTime, 'Slips')}`
+      : '<p class="muted small">Tag a few urges or slips and your patterns show up here.</p>';
+    return win('Urges & slips', `
+      <p class="muted small">${plural(pat.urges, 'urge')} resisted · ${plural(pat.slips, 'slip')} logged. Tap one to change or delete it.</p>
+      ${group('Patterns', patterns)}
+      ${group('All notes', log.length ? `<div class="fq-log">${log.slice().reverse().map(logRow).join('')}</div>` : '<p class="muted small">Nothing logged yet.</p>')}
+      <div class="btn-row">${btn('Close', 'modal-close', { cls: 'grow' })}</div>`, { cls: 'dialog', close: 'modal-close', ico: 'flame' });
+  });
+}
+
+function addLog(q, entry) {
+  const log = qlog(q);
+  log.push({ id: uid(), t: Date.now(), tags: [], why: '', ...entry });
+  if (log.length > LOG_MAX) log.splice(0, log.length - LOG_MAX);
+  return log[log.length - 1];
 }
 
 let urgeEnd = 0; let urgeTimer = null;
@@ -435,19 +544,64 @@ on({
   },
   'fq-urge': () => openUrge(),
   'fq-urge-done': () => {
-    const q = F().quit; if (q) { q.urges = (q.urges || 0) + 1; save(); }
+    // it counts the moment you say so; the note after is optional (Skip or closing keeps the urge counted)
+    const q = F().quit;
     clearInterval(urgeTimer); closeModal(); buzz(HAPTIC.success);
-    toast('You rode it out. That\'s how streaks are built.', 'flame'); rerender();
+    if (!q) return;
+    q.urges = (q.urges || 0) + 1;
+    const e = addLog(q, { kind: 'urge' });
+    save(); rerender();
+    openQuitLog('urge', e.id, true);
   },
-  'fq-slip': async () => {
-    const q = F().quit; if (!q) return;
-    if (!(await confirmBox('Reset the streak to day 0? Slips happen - what counts is the next day.', 'I slipped', 'Reset'))) return;
-    q.best = Math.max(q.best || 0, streakDays(q));
-    q.slips = (q.slips || 0) + 1;
-    q.start = Date.now();
-    save(true);
-    toast(`Day 0. Your best (${q.best} day${q.best === 1 ? '' : 's'}) still counts - go beat it.`, 'flame');
-    rerender();
+  'fq-log': () => openQuitLog('urge'),
+  'fq-slip': () => openQuitLog('slip'),
+  'fq-open': (el) => { if (F().quit) openQuitLog(null, el.dataset.id); },
+  'fq-all': () => openQuitAll(),
+  'fq-chip': (el) => {
+    if (!fqd) return;
+    const t = el.dataset.t;
+    if (fqd.tags.has(t)) fqd.tags.delete(t); else fqd.tags.add(t);
+    el.classList.toggle('on', fqd.tags.has(t));
+    el.setAttribute('aria-pressed', String(fqd.tags.has(t)));
+  },
+  'fq-why': (el) => { if (fqd) fqd.why = el.value; },
+  'fq-log-save': () => {
+    const q = F().quit; if (!q || !fqd) return;
+    const f = document.getElementById('fq-lf');
+    if (f) fqd.why = f.elements.why.value;
+    const note = { tags: TRIGGERS.filter((t) => fqd.tags.has(t)), why: fqd.why.trim().slice(0, 300) };
+    const e = fqd.id ? qlog(q).find((x) => x.id === fqd.id) : null;
+    const { kind, fresh } = fqd;
+    fqd = null;
+    closeModal();
+    if (e) {
+      Object.assign(e, note);
+      save(); rerender();
+      toast(fresh ? 'Noted. That\'s how streaks are built.' : 'Saved', 'flame');
+    } else if (kind === 'slip') {
+      const days = streakDays(q);
+      q.best = Math.max(q.best || 0, days);
+      q.slips = (q.slips || 0) + 1;
+      addLog(q, { kind: 'slip', days, ...note });
+      q.start = Date.now();
+      save(true); rerender();
+      toast(`Day 0. Your best (${plural(q.best, 'day')}) still counts - go beat it.`, 'flame');
+    } else {
+      q.urges = (q.urges || 0) + 1;
+      addLog(q, { kind: 'urge', ...note });
+      save(); rerender(); buzz(HAPTIC.success);
+      toast('Urge beaten - noted. That\'s how streaks are built.', 'flame');
+    }
+  },
+  'fq-log-del': async () => {
+    const q = F().quit; if (!q || !fqd || !fqd.id) return;
+    const e = qlog(q).find((x) => x.id === fqd.id); if (!e) return;
+    const slip = e.kind === 'slip';
+    if (!(await confirmBox(slip ? 'Delete this slip and its note? Your streak stays as it is - to change the date it starts from, use Edit.' : 'Delete this urge and its note?', 'Delete', 'Delete'))) return;
+    q.log = qlog(q).filter((x) => x !== e);
+    if (slip) q.slips = Math.max(0, (q.slips || 0) - 1); else q.urges = Math.max(0, (q.urges || 0) - 1);
+    fqd = null;
+    save(); closeModal(); rerender();
   },
   'fc-open': () => openCheckin(),
   'fc-pick': (el) => {

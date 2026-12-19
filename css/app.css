@@ -1532,6 +1532,20 @@ body.bb-on .gl-box { display: none; }
 .fq-head { display: flex; align-items: center; gap: 14px; margin: 4px 0 8px; }
 .fq-days { display: flex; align-items: baseline; gap: 6px; }
 .fq-days .vt { font-size: 56px; line-height: 0.9; color: var(--accent); }
+/* urge / slip notes: green edge for resisted, red for slips */
+.fq-log { display: flex; flex-direction: column; gap: 4px; margin: 8px 0 4px; }
+.fq-entry { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 2px 8px; width: 100%; min-height: 44px;
+  text-align: left; font: inherit; color: inherit; background: var(--field); border: 0; border-left: 4px solid var(--good); padding: 6px 8px; cursor: pointer; }
+.fq-entry.slip { border-left-color: var(--bad); }
+.fq-kind { font-weight: 700; }
+.fq-when { justify-self: end; text-align: right; }
+.fq-tags, .fq-why { grid-column: 1 / -1; }
+.fq-tags { color: var(--accent); }
+.fq-why { overflow-wrap: anywhere; }
+.fq-lead { margin: 4px 0; }
+.fq-pat { margin: 4px 0 8px; padding-left: 20px; }
+.fq-pat li { margin: 2px 0; }
+.fq-chips .btn.chip { font-size: 14px; min-height: 36px; }
 
 /* small text links get a real tap height */
 .link.small { min-height: 32px; display: inline-flex; align-items: center; }
