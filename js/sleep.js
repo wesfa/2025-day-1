@@ -7,6 +7,7 @@ import { dayKey, addDays, prettyDay, shortDate, esc, toMin, fromMin, fmtTime, pa
 import { win, group, btn, field, select, on, rerender, toast, confirmBox, openModal, closeModal, formData } from './ui.js';
 import { icon } from './icons.js';
 import { syncPush, remTime, placeReminder } from './reminders.js';
+import { soundsCard } from './sounds.js';
 
 export const QUALITY = ['', 'Awful', 'Rough', 'OK', 'Good', 'Great'];
 const HOUR = 3600000;
@@ -145,7 +146,7 @@ export function sleepCard({ compact = false } = {}) {
   if (bedAt && !morning) {
     return `<div class="sleep-card">
       <p>${icon('moon', 16)} In bed since <b>${fmtTime(hhmm(new Date(bedAt)))}</b>. Good night - phone down.</p>
-      <div class="btn-row">${btn('Not yet', 'sl-unbed')}</div>
+      <div class="btn-row">${btn('Sleep sounds', 'nav', { ico: 'speaker', data: 'data-to="#/sounds"' })}${btn('Not yet', 'sl-unbed')}</div>
     </div>`;
   }
   if (!night && morning) {
@@ -207,6 +208,7 @@ export function renderSleep() {
 
   return win('Sleep', `
     ${sleepCard({ compact: true })}
+    ${soundsCard()}
     <div class="stat-grid">
       <div class="stat sunken"><span>Last night</span><b class="vt">${last ? hm(nightMins(last)) : '-'}</b></div>
       <div class="stat sunken"><span>7-day avg</span><b class="vt">${st.avg != null ? hm(st.avg) : '-'}</b></div>

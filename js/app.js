@@ -20,6 +20,7 @@ import { renderSleep } from './sleep.js';
 import { renderGrocery } from './grocery.js';
 import { openFastFood } from './fastfood.js';
 import { renderFocus, tickFocus } from './focus.js';
+import { renderSounds, trayIcon, soundsOn } from './sounds.js';
 
 const SCREENS = {
   today: { render: renderToday, title: 'Today' },
@@ -34,6 +35,7 @@ const SCREENS = {
   sleep: { render: renderSleep, title: 'Sleep' },
   grocery: { render: renderGrocery, title: 'Grocery List' },
   focus: { render: renderFocus, title: 'Focus' },
+  sounds: { render: renderSounds, title: 'Sleep Sounds' },
 };
 
 const TASKS = [
@@ -190,7 +192,7 @@ function renderTaskbar(r) {
         return `<button class="btn task ${on ? 'on' : ''} ${k === 'gym' && act ? 'live' : ''}" data-act="nav" data-to="#/${target}">${icon(ic, 20)}<span>${l}</span></button>`;
       }).join('')}
     </div>
-    <button class="tray sunken" data-act="tray" aria-label="Clock"><span id="clock">${clockNow()}</span></button>`;
+    <button class="tray sunken" data-act="tray" aria-label="Clock"><span id="tray-snd">${trayIcon()}</span><span id="clock">${clockNow()}</span></button>`;
 }
 
 // ---------- Start menu ----------
@@ -202,6 +204,7 @@ function renderStart() {
       ${item('#/focus', 'Focus & Weekend', 'hourglass')}
       ${item('', 'Weekly Report', 'trophy', 'sm-weekly')}
       ${item('#/sleep', 'Sleep', 'moon')}
+      ${item('#/sounds', 'Sleep Sounds', 'speaker')}
       ${item('#/grocery', 'Grocery List', 'cart')}
       ${item('', 'Fast Food Mode', 'burger', 'sm-ff')}
       ${item('#/reminders', 'Reminders', 'bell')}
@@ -233,7 +236,8 @@ on({
   'sm-howto': () => { toggleStart(false); openInstallHelp(); },
   'sm-weekly': () => { toggleStart(false); actions.weekly(); },
   // tapping the clock while a focus block runs opens the timer
-  tray: () => { if (S.focus && S.focus.active) go('#/focus'); },
+  // ...or the sleep sounds while they play
+  tray: () => { if (S.focus && S.focus.active) go('#/focus'); else if (soundsOn()) go('#/sounds'); },
   'sm-ff': () => { toggleStart(false); openFastFood(); },
   'sm-ai': () => { toggleStart(false); openAI(); },
   'sm-install': async () => {
