@@ -29,6 +29,7 @@ import { addFoodToGrocery } from './grocery.js';
 import { allMenuFoods, menuFood } from './fastfood.js';
 import { goalSuggestion } from './weight.js';
 import { scaleServing, mainAmount, fraction } from './serving.js';
+import { startBusy, skBlock, skLine, skRows, skLabel, busyStrip, handoff } from './wait.js';
 
 export const view = { date: dayKey() };
 
@@ -304,7 +305,8 @@ function renderOnline() {
   if (!o || o.q !== af.q.trim()) {
     return `<div class="online-box">${btn(`Search online for "${esc(af.q.trim())}"`, 'search-online', { cls: 'primary wide' })}<p class="hint">Searches the Open Food Facts database (millions of packaged foods).</p></div>`;
   }
-  if (o.loading) return `<div class="online-box"><p class="loading">${icon('hourglass', 16)} Searching online...</p></div>`;
+  // while it searches: rows the shape of the results, which take their place when they arrive
+  if (o.loading) return `<div class="online-box"><div class="sub-head">Online results</div>${skLabel('Searching Open Food Facts...')}${skRows(5)}</div>`;
   if (o.error) return `<div class="online-box"><p class="empty">${esc(o.error)}</p>${btn('Try again', 'search-online')}</div>`;
   return `<div class="online-box"><div class="sub-head">Online results</div>${o.results.length ? o.results.map(foodRow).join('') : '<p class="empty">Nothing found online. Try fewer words, or Create food.</p>'}</div>`;
 }
@@ -610,9 +612,10 @@ function offToFood(p) {
     fib: per('fiber', 1), na: per('sodium', 1000), pot: per('potassium', 1000), g: sq > 0 ? sq : 100, cat: 'Online' };
 }
 
-async function fetchJSON(url, ms = 15000) {
+async function fetchJSON(url, ms = 15000, signal) {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), ms);
+  if (signal) signal.addEventListener('abort', () => ctl.abort());
   try {
     const res = await fetch(url, { signal: ctl.signal });
     if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -635,6 +638,7 @@ async function searchOnline(q) {
     af.online = { q, error: 'Online search is busy or unreachable right now. Try again in a minute, or use Quick add.' };
   }
   refreshAfList();
+  handoff(document.querySelector('#af-list .online-box'));
 }
 
 export async function lookupBarcode(code) {
@@ -642,11 +646,17 @@ export async function lookupBarcode(code) {
   if (!code) return;
   const known = getFood('o:' + code);
   if (known) { openFoodDetail(known, { date: af.date, meal: af.meal }); return; }
-  toast('Looking up barcode...', 'hourglass');
+  if (bcLook) return;   // one lookup at a time
+  // The food's page opens right away as a skeleton with a progress bar; the real page takes its place.
+  const look = bcLook = { code, ctl: new AbortController() };
+  openModal(renderBcWait, { onClose: () => { look.ctl.abort(); if (bcLook === look) bcLook = null; } });
+  const job = startBusy('bc-look', { label: 'Looking up', to: 0.92, ms: 2200 });
+  const stillWaiting = () => { job.end(); if (bcLook !== look) return false; bcLook = null; closeModal(); return true; };
   try {
-    const data = await fetchJSON(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=${OFF_FIELDS}`);
+    const data = await fetchJSON(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=${OFF_FIELDS}`, 15000, look.ctl.signal);
+    if (!stillWaiting()) return;   // cancelled
     const food = data && data.status === 1 ? offToFood({ ...data.product, code }) : null;
-    if (food) { onlineMap[food.id] = food; openFoodDetail(food, { date: af.date, meal: af.meal }); return; }
+    if (food) { onlineMap[food.id] = food; openFoodDetail(food, { date: af.date, meal: af.meal }); handoff(topWin()); return; }
     toast('Not found - add it yourself', 'warn');
     openCreateFood({ name: '' }, (f) => {
       // remember the barcode so next scan finds it instantly
@@ -656,8 +666,21 @@ export async function lookupBarcode(code) {
       openFoodDetail(copy, { date: af.date, meal: af.meal });
     });
   } catch (e) {
+    if (!stillWaiting()) return;   // cancelled: nothing to say
     toast('Lookup failed - check your connection', 'warn');
   }
+}
+let bcLook = null;
+const topWin = () => document.querySelector('#modals .modal-wrap:last-child .win');
+function renderBcWait() {
+  return win('Looking up barcode', `
+    <div class="fd-head" aria-hidden="true">${skBlock('sk-ico48')}<div class="fd-head-txt">${skLine(72)}${skLine(46, 'sk-sub')}</div></div>
+    ${skLabel(`Finding ${bcLook ? bcLook.code : 'it'} in Open Food Facts...`)}
+    ${busyStrip('bc-look')}
+    <div class="qty-row" aria-hidden="true">${skBlock('sk-sq')}${skBlock('sk-inp sk-grow')}${skBlock('sk-sq')}</div>
+    <div class="panel sunken fd-macros" aria-hidden="true">${skBlock('sk-big')}${skLine(94)}${skLine(78, 'sk-sub')}</div>
+    <div class="btn-row">${btn('Cancel', 'bc-cancel', { cls: 'grow' })}</div>
+  `, { cls: 'dialog', close: 'bc-cancel', ico: 'burger' });
 }
 
 // ================= Barcode scanner =================
@@ -676,7 +699,7 @@ function loadScript(src) {
 
 function openScanner() {
   openModal(() => win('Scan Barcode', `
-    <div id="scan-view" class="scan-view sunken"><video id="scan-video" playsinline muted></video><div class="scan-line"></div></div>
+    <div id="scan-view" class="scan-view sunken"><video id="scan-video" playsinline muted></video><div class="scan-line"></div>${scanWait('Starting camera...')}</div>
     <p class="muted small" id="scan-msg">Point the camera at the barcode.</p>
     <form onsubmit="return false" class="search-row">
       <input id="bc-in" class="inp grow" type="text" inputmode="numeric" placeholder="...or type the barcode number">
@@ -691,16 +714,22 @@ function stopScan() {
   if (scanStop) { try { scanStop(); } catch (e) { /* ignore */ } scanStop = null; }
 }
 
+// The camera box shows a skeleton and what it's waiting on (the scanner, the camera permission) until the picture is live
+const scanWait = (t) => `<div class="scan-wait" id="scan-wait" role="status">${skBlock('scan-sk')}<p>${icon('hourglass', 16)}<span id="scan-wait-t">${esc(t)}</span></p></div>`;
 async function startScan() {
   const msg = (t) => { const m = document.getElementById('scan-msg'); if (m) m.textContent = t; };
+  const waitMsg = (t) => { const w = document.getElementById('scan-wait-t'); if (w) w.textContent = t; };
+  const live = () => { const w = document.getElementById('scan-wait'); if (w) w.remove(); handoff(document.getElementById('scan-view')); };
   const done = (code) => { stopScan(); closeModal(); buzz([30, 40, 30]); lookupBarcode(code); };
   try {
     if ('BarcodeDetector' in window) {
       const det = new window.BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] });
+      waitMsg('Waiting for the camera...');
       const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
       const v = document.getElementById('scan-video');
       if (!v) { stream.getTracks().forEach((t) => t.stop()); return; }
       v.srcObject = stream; await v.play();
+      live();
       let live = true;
       scanStop = () => { live = false; stream.getTracks().forEach((t) => t.stop()); };
       const tick = async () => {
@@ -714,23 +743,28 @@ async function startScan() {
       tick();
       return;
     }
-    msg('Loading scanner...');
+    waitMsg('Loading the scanner...');
     await loadScript(SCAN_LIB);
     const lib = window.Html5Qrcode ? window : window.__Html5QrcodeLibrary__;
     const view = document.getElementById('scan-view');
     if (!view) return;
-    view.innerHTML = '<div id="scan-reader"></div>';
+    for (const el of view.querySelectorAll('video, .scan-line')) el.remove();
+    view.insertAdjacentHTML('afterbegin', '<div id="scan-reader"></div>');
+    waitMsg('Waiting for the camera...');
     const F = lib.Html5QrcodeSupportedFormats;
     const reader = new lib.Html5Qrcode('scan-reader', { formatsToSupport: [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E], verbose: false });
     await reader.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 260, height: 120 } }, (text) => done(text), () => {});
     scanStop = () => { reader.stop().catch(() => {}); };
+    live();
     msg('Point the camera at the barcode.');
   } catch (e) {
+    const w = document.getElementById('scan-wait'); if (w) w.remove();
     msg('Camera not available here - type the barcode number instead.');
   }
 }
 
 on({
   'scan-close': () => { stopScan(); closeModal(); },
+  'bc-cancel': () => closeModal(),
   'bc-go': () => { const v = document.getElementById('bc-in').value; stopScan(); closeModal(); lookupBarcode(v); },
 });

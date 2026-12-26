@@ -338,7 +338,8 @@ export async function sendTest() {
   await postNtfy('Macros test', 'Notifications are working. Go eat.', { tags: 'palm_tree' });
 }
 
-export async function syncPush({ force = false } = {}) {
+// onProgress(done, total) follows the sending, for the Sync now button
+export async function syncPush({ force = false, onProgress } = {}) {
   const N = S.notify;
   if (N.method !== 'ntfy' || !N.topic || !navigator.onLine) return { queued: 0 };
   const now = Date.now();
@@ -349,8 +350,9 @@ export async function syncPush({ force = false } = {}) {
 
   let queued = 0;
   let latest = N.until || 0;
+  const todo = [];   // worked out first, so the sending can show how far along it is
   const start = new Date(); start.setHours(0, 0, 0, 0);
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 4 && todo.length < 40; i++) {
     const day = new Date(start); day.setDate(start.getDate() + i);
     for (const it of planFor(dayKey(day))) {
       const at = new Date(day); const m = toMin(it.time);
@@ -374,16 +376,21 @@ export async function syncPush({ force = false } = {}) {
           msg = it.ids.map((id, i) => (nudges[i] ? nudges[i].msg : it.msgs[i])).join('\n');
         }
       }
-      try {
-        await postNtfy(title, msg, { at: String(Math.floor(ts / 1000)), tags: KIND_TAG[it.kinds[0]] || 'palm_tree' });
-        N.sent[key] = 1; queued++;
-        latest = Math.max(latest, ts);
-      } catch (e) {
-        console.warn('ntfy failed', e);
-        save();
-        throw e;
-      }
-      if (queued >= 40) break;
+      todo.push({ key, ts, title, msg, tags: KIND_TAG[it.kinds[0]] || 'palm_tree' });
+      if (todo.length >= 40) break;
+    }
+  }
+  if (onProgress) onProgress(0, todo.length);
+  for (const t of todo) {
+    try {
+      await postNtfy(t.title, t.msg, { at: String(Math.floor(t.ts / 1000)), tags: t.tags });
+      N.sent[t.key] = 1; queued++;
+      latest = Math.max(latest, t.ts);
+      if (onProgress) onProgress(queued, todo.length);
+    } catch (e) {
+      console.warn('ntfy failed', e);
+      save();
+      throw e;
     }
   }
   N.lastSync = now;

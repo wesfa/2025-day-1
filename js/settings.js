@@ -6,6 +6,7 @@ import { busyOn, planFor, dateRule, blockKind, importSchedule, DATE_KINDS, build
 import { dayKey, addDays, parseDay, prettyDay, shortDate, esc, r0, r1, num, uid, fmtTime, DOW, saveFile, isIOS, isAndroid, isStandalone, toMin, buzz, HAPTIC, setHaptics } from './util.js';
 import { win, group, btn, field, numInput, select, dayPicker, on, openModal, closeModal, closeAllModals, rerender, drawModals, toast, confirmBox, msgBox, promptBox, formData } from './ui.js';
 import { icon } from './icons.js';
+import { withBusy, skRows, skLabel, handoff } from './wait.js';
 import { resetProgram } from './gym.js';
 import { openLiftPlan } from './lift.js';
 import { aiSettingsGroup } from './ai.js';
@@ -13,7 +14,7 @@ import { setSkyActive, skyState, skyLabel, skySettings, refreshWeather, useMyLoc
 
 const fmtN = (n) => Math.round(n || 0).toLocaleString('en-US');
 
-export const APP_VERSION = '1.40.0';
+export const APP_VERSION = '1.41.0';
 
 export const THEMES = {
   dusk: 'City (live sky)',
@@ -228,29 +229,31 @@ on({
   'set-restauto': (el) => { S.settings.restAuto = el.checked; save(); },
   'set-coach': (el) => { S.settings.coach = el.checked; save(); },
   'set-goal': (el) => { S.settings.trainGoal = el.value === 'strength' ? 'strength' : 'muscle'; save(); },
-  'sky-gps': async () => {
-    toast('Finding your location...', 'sun');
+  'sky-gps': () => withBusy('sky-gps', { label: 'Finding you', to: 0.6, ms: 4000 }, async (c) => {
     try {
-      await useMyLocation();
+      await useMyLocation(() => c.stage('Getting weather', 0.95, 1500));
+      c.done('Found you');
       toast('Live sky set to where you are', 'sun');
     } catch (e) {
+      c.end();
       msgBox({ title: 'Location', text: `<p>${esc(e.message)}</p>` });
     }
     rerender();
-  },
+  }),
   'sky-find': async () => {
     const q = await promptBox({ title: 'Find my town', label: 'Town or city', placeholder: 'Town name' });
     if (!q || !q.trim()) return;
     let list;
-    try { list = await searchPlaces(q.trim()); } catch (e) {
+    try { list = await withBusy('sky-find', { label: 'Searching', ms: 1500 }, () => searchPlaces(q.trim())); } catch (e) {
       msgBox({ title: 'Find my town', text: '<p>Couldn\'t search right now. Check your connection and try again.</p>' });
       return;
     }
+    if (!list) return;
     if (!list.length) { msgBox({ title: 'Find my town', text: `<p>No places found for "${esc(q.trim())}". Try just the town name.</p>` }); return; }
     const pick = await msgBox({ title: 'Which one?', ico: 'sun', text: '<p>Pick your town:</p>', buttons: [...list.slice(0, 4).map((p, i) => [esc(p.name), String(i)]), ['Cancel', false]] });
     if (pick === false || pick == null || !list[Number(pick)]) return;
     const p = list[Number(pick)];
-    await setLocation(p.lat, p.lon, p.name, 'search');
+    await withBusy('sky-find', { label: 'Getting weather', ms: 1500 }, async (c) => { await setLocation(p.lat, p.lon, p.name, 'search').catch(() => {}); c.done('Set'); });
     toast(`Live sky: ${p.name}`, 'sun');
     rerender();
   },
@@ -261,8 +264,14 @@ on({
     rerender();
   },
   'backup-export': async () => {
-    S.settings.lastBackup = Date.now(); save(true);
-    const ok = await saveFile(`macros-backup-${dayKey()}.json`, JSON.stringify(S, null, 1));
+    // packing a big log (photos and all) can take a moment: the button says so, then the share sheet opens
+    const json = await withBusy('backup-export', { label: 'Packing', ms: 900 }, async () => {
+      await new Promise((r) => setTimeout(r, 40));   // let the button show it's working first
+      S.settings.lastBackup = Date.now(); save(true);
+      return JSON.stringify(S, null, 1);
+    });
+    if (!json) return;
+    const ok = await saveFile(`macros-backup-${dayKey()}.json`, json);
     const sm = summarize(S);
     if (ok) toast(`Backup saved: ${sm.food} food entries, ${sm.weights} weigh-ins`, 'floppy');
     rerender();
@@ -272,9 +281,13 @@ on({
     const file = el.files && el.files[0];
     if (!file) return;
     try {
-      const data = JSON.parse(await file.text());
-      if (!data || !data.profile || !data.days) throw new Error('not a backup');
-      const sm = summarize(data);
+      const read = await withBusy('backup-import', { label: 'Reading', ms: 1000 }, async () => {
+        const d = JSON.parse(await file.text());
+        if (!d || !d.profile || !d.days) throw new Error('not a backup');
+        return { data: d, sm: summarize(d) };
+      });
+      if (!read) return;
+      const { data, sm } = read;
       const choice = await msgBox({
         title: 'Import backup', ico: 'floppy',
         text: `<p>This backup has <b>${sm.food}</b> food entries${sm.lastFoodDay ? ` (latest ${esc(prettyDay(sm.lastFoodDay))})` : ''}, <b>${sm.weights}</b> weigh-ins and <b>${sm.workouts}</b> workouts.</p>
@@ -316,11 +329,30 @@ on({
   },
 });
 
+// Sync now: the button fills as each reminder goes out
+function queueAlerts(first) {
+  return withBusy('ntfy-sync', { label: 'Queuing', ms: 2500 }, async (c) => {
+    try {
+      const r = await syncPush({ force: true, onProgress: (d, t) => { if (t) c.set('Queuing', d / t, (d + 1) / t); } });
+      c.done(r.queued ? `Queued ${r.queued}` : 'Up to date');
+      toast(first ? `Queued ${r.queued} reminders` : r.queued ? `Queued ${r.queued} new reminders` : 'Already up to date', 'bell');
+    } catch (e) { toast(first ? 'Could not reach ntfy - check your connection' : 'Sync failed - check your connection', 'warn'); }
+  });
+}
+
 // ================= Restore points =================
+// The window opens right away with skeleton rows; the saved copies fill in when they've been read
 let snapCache = [];
+let snapRows = null;
 async function openSnapshots() {
-  snapCache = await listSnapshots();
-  const now = summarize(S);
+  snapRows = null;
+  openModal(renderSnapshots);
+  try { snapCache = await listSnapshots(); } catch (e) { snapCache = []; }
+  snapRows = snapHtml();
+  drawModals();
+  handoff(document.getElementById('snap-list'));
+}
+function snapHtml() {
   const fmtAt = (at) => { const d = new Date(at); return `${prettyDay(dayKey(d))} ${fmtTime(`${d.getHours()}:${d.getMinutes()}`)}`; };
   const rows = snapCache.map((s) => {
     let sm = null;
@@ -329,12 +361,16 @@ async function openSnapshots() {
       <span class="row-sub">${esc(fmtAt(s.at))}${sm ? ` · ${sm.food} food · ${sm.weights} weigh-ins · ${sm.workouts} workouts` : ''}</span></span>
       ${sm ? btn('Add back', 'snap-merge', { data: `data-key="${esc(s.key)}"` }) : ''}</div>`;
   }).join('');
-  openModal(() => win('Restore Points', `
+  return rows || '<p class="empty">No restore points yet - the first one is saved the next time you open the app.</p>';
+}
+function renderSnapshots() {
+  const now = summarize(S);
+  return win('Restore Points', `
     <p class="muted small">Copies saved automatically on this phone. <b>Add back</b> puts back anything missing from that point - it never deletes what you have now.</p>
     <p class="small">Right now: ${now.food} food entries, ${now.weights} weigh-ins, ${now.workouts} workouts.</p>
-    <div class="list">${rows || '<p class="empty">No restore points yet - the first one is saved the next time you open the app.</p>'}</div>
+    <div class="list" id="snap-list">${snapRows != null ? snapRows : skLabel('Reading the saved copies...') + skRows(3)}</div>
     <div class="btn-row">${btn('Close', 'modal-close', { cls: 'grow' })}</div>
-  `, { cls: 'dialog', close: 'modal-close', ico: 'hourglass' }));
+  `, { cls: 'dialog', close: 'modal-close', ico: 'hourglass' });
 }
 
 // ================= Install help =================
@@ -601,14 +637,14 @@ on({
     try { await navigator.clipboard.writeText(S.notify.topic); } catch (e) { /* ignore */ }
     rerender();
     await msgBox({ title: 'Phone alerts', ico: 'bell', text: `<p>Your private topic (copied to clipboard):</p><p><code class="sel">${esc(S.notify.topic)}</code></p><p>In the <b>ntfy</b> app: tap <b>+</b>, paste it, tap <b>Subscribe</b>, and allow notifications. Then come back and tap <b>Send test</b>.</p>` });
-    try { const r = await syncPush({ force: true }); toast(`Queued ${r.queued} reminders`, 'bell'); } catch (e) { toast('Could not reach ntfy - check your connection', 'warn'); }
+    await queueAlerts(true);
     rerender();
   },
-  'ntfy-test': async () => {
-    try { await sendTest(); toast('Test sent - check your phone', 'bell'); } catch (e) { toast('Send failed - check your connection', 'warn'); }
-  },
+  'ntfy-test': () => withBusy('ntfy-test', { label: 'Sending', ms: 1500 }, async (c) => {
+    try { await sendTest(); c.done('Sent'); toast('Test sent - check your phone', 'bell'); } catch (e) { toast('Send failed - check your connection', 'warn'); }
+  }),
   'ntfy-sync': async () => {
-    try { const r = await syncPush({ force: true }); toast(r.queued ? `Queued ${r.queued} new reminders` : 'Already up to date', 'bell'); } catch (e) { toast('Sync failed - check your connection', 'warn'); }
+    await queueAlerts(false);
     rerender();
   },
   'ntfy-off': async () => {

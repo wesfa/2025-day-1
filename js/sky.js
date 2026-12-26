@@ -184,11 +184,12 @@ export function forgetLocation() {
   applySky();
 }
 
-export function useMyLocation() {
+// onFound() runs when the phone has said where you are, before the weather is fetched (for the progress button)
+export function useMyLocation(onFound) {
   return new Promise((resolve, reject) => {
     if (!navigator.geolocation) { reject(new Error('Location is not available on this device.')); return; }
     navigator.geolocation.getCurrentPosition(
-      (pos) => { setLocation(pos.coords.latitude, pos.coords.longitude, '', 'gps').then(() => resolve(S.settings.loc)); },
+      (pos) => { if (onFound) onFound(); setLocation(pos.coords.latitude, pos.coords.longitude, '', 'gps').then(() => resolve(S.settings.loc), () => resolve(S.settings.loc)); },
       (err) => reject(new Error(err && err.code === 1 ? 'Location permission was turned down. You can search for your town instead.' : 'Could not get your location. Try again or search for your town.')),
       { enableHighAccuracy: false, timeout: 15000, maximumAge: 6 * HOUR },
     );

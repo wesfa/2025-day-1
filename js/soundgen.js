@@ -903,8 +903,14 @@ function mixdown(parts, master, from, len) {
 const peaks = new Map();
 function peakOf(L, R) { let pk = 0; for (let i = 0; i < L.length; i++) { const a = Math.abs(L[i]), b = Math.abs(R[i]); if (a > pk) pk = a; if (b > pk) pk = b; } return pk; }
 
-export function render({ parts, master = 80, from = 0, secs = LOOP, fade = false }) {
+// onProgress({ p, next, label }) hears how far along it is: making each new sound is most of the work
+export function render({ parts, master = 80, from = 0, secs = LOOP, fade = false }, onProgress) {
   const list = parts.filter((p) => BY_ID[p.id] && p.v > 0);
+  if (onProgress) {
+    const todo = list.filter((p) => !cache.has(p.id)), steps = todo.length + 0.25;
+    todo.forEach((p, i) => { onProgress({ p: i / steps, next: (i + 1) / steps, label: BY_ID[p.id].name }); sound(p.id); });
+    onProgress({ p: todo.length / steps, next: 1, label: '' });
+  }
   const len = Math.round(secs * RATE), start = idx(Math.round(from * RATE));
   const key = JSON.stringify([list.map((p) => [p.id, p.v]).sort(), master]);
   const [L, R] = mixdown(list, master, start, len);

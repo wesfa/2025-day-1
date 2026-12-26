@@ -1,5 +1,6 @@
 // Win9x-style UI building blocks + modal stack + action registry.
 import { icon } from './icons.js';
+import { busyButton } from './wait.js';
 import { esc, clamp, r0 } from './util.js';
 
 // ---------- Action registry (event delegation) ----------
@@ -45,7 +46,10 @@ export function bar(value, max, { cls = '', label = '', cap = true } = {}) {
 }
 
 export function btn(label, act, { cls = '', data = '', ico = '', type = 'button', disabled = false } = {}) {
-  return `<button type="${type}" class="btn ${cls}" data-act="${act}" ${data} ${disabled ? 'disabled' : ''}>${ico ? icon(ico, 16) : ''}${ico && label ? '<span>' + label + '</span>' : label}</button>`;
+  const inner = `${ico ? icon(ico, 16) : ''}${ico && label ? '<span>' + label + '</span>' : label}`;
+  const busy = busyButton(act, inner, disabled);   // its job is still running (the screen was redrawn mid-job)
+  if (busy) return `<button type="${type}" class="btn busy ${cls}" data-act="${act}" ${data} ${busy.attrs}>${busy.inner}</button>`;
+  return `<button type="${type}" class="btn ${cls}" data-act="${act}" ${data} ${disabled ? 'disabled' : ''}>${inner}</button>`;
 }
 
 export function field(label, inner, { hint = '' } = {}) {

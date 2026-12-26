@@ -21,6 +21,7 @@ import { renderGrocery } from './grocery.js';
 import { openFastFood } from './fastfood.js';
 import { renderFocus, tickFocus } from './focus.js';
 import { renderSounds, trayIcon, soundsOn } from './sounds.js';
+import { withBusy, handoff } from './wait.js';
 
 const SCREENS = {
   today: { render: renderToday, title: 'Today' },
@@ -147,7 +148,11 @@ on({
   },
 });
 
+// The first screen takes the start-up skeleton's place with a quick wipe instead of a blink
+let booted = false;
+function bootHandoff() { if (booted) return; booted = true; handoff($app); }
 function render() {
+  bootHandoff();
   if (!S.setupDone) {
     document.body.classList.add('in-wizard');
     $app.innerHTML = renderWizard();
@@ -251,15 +256,27 @@ on({
     toggleStart(false);
     msgBox({ title: 'About Macros', ico: 'sun', text: `<p><b>MACROS 98</b> v${APP_VERSION}</p><p>Food, training and weight - all in one place.</p><p class="muted small">Food data: built-in list + Open Food Facts. Your data stays on this phone.</p>` });
   },
-  'check-update': async () => {
+  // The button shows the check, then the download filling up file by file (the new version reports its progress)
+  'check-update': () => withBusy('check-update', { label: 'Checking', to: 0.2, ms: 2000 }, async (c) => {
     const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
     if (!reg) { toast('Updates need the installed app', 'warn'); return; }
     await reg.update().catch(() => {});
     // A found update is still downloading here (installing); the updatefound listener below asks to restart once it's ready.
-    if (reg.waiting) promptUpdate(reg);
-    else if (reg.installing) toast('Downloading the update - a few seconds');
-    else toast('You have the latest version');
-  },
+    if (reg.waiting) { c.done('Ready'); promptUpdate(reg); return; }
+    const nw = reg.installing;
+    if (!nw) { c.done('Up to date'); toast('You have the latest version'); return; }
+    c.stage('Downloading', 0.95, 6000);
+    updateJob = c;
+    await new Promise((res) => {
+      const fin = () => { if (nw.state !== 'installing') res(); };
+      nw.addEventListener('statechange', fin);
+      setTimeout(res, 90000);
+      fin();
+    });
+    updateJob = null;
+    if (reg.waiting || nw.state === 'installed' || nw.state === 'activated') c.done('Ready');
+    else toast('The update didn\'t finish downloading - try again with better signal', 'warn');
+  }),
 });
 
 // ---------- Global event delegation ----------
@@ -375,6 +392,14 @@ document.addEventListener('visibilitychange', () => {
 // Reload only after the user accepts an update. (On the very first visit the new worker
 // also takes control, and reloading then would throw people out of the setup wizard.)
 let reloadOnControllerChange = false;
+let updateJob = null;
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    const d = e.data;
+    if (d && d.type === 'sw-progress' && updateJob && d.total) updateJob.set('Downloading', d.done / d.total, Math.min(1, (d.done + 8) / d.total));
+  });
+  try { navigator.serviceWorker.startMessages(); } catch (e) { /* older browsers start on their own */ }
+}
 function promptUpdate(reg) {
   msgBox({
     title: 'Update available', ico: 'floppy',

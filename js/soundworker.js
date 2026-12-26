@@ -4,7 +4,7 @@ import { render } from './soundgen.js';
 self.onmessage = (e) => {
   const { id, req } = e.data;
   try {
-    const wav = render(req);
+    const wav = render(req, (prog) => self.postMessage({ id, prog }));   // how far along, for the progress bar
     self.postMessage({ id, wav }, [wav]);
   } catch (err) {
     self.postMessage({ id, err: String(err && err.message || err) });

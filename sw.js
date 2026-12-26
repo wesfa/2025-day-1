@@ -1,6 +1,6 @@
 // Service worker: makes Macros work offline and lets updates roll out.
 // Bump VERSION on every deploy so phones pick up the new files.
-const VERSION = '1.40.0';
+const VERSION = '1.41.0';
 const CACHE = 'macros-' + VERSION;
 
 const ASSETS = [
@@ -33,6 +33,7 @@ const ASSETS = [
   './js/report.js',
   './js/settings.js',
   './js/sleep.js',
+  './js/wait.js',
   './js/sounds.js',
   './js/soundgen.js',
   './js/soundart.js',
@@ -320,8 +321,32 @@ const ASSETS = [
   './icons/maskable-512.png',
 ];
 
+// Saves every file for offline use, a few at a time, telling open pages how far along it is (the Check for update
+// button shows it). Any file that fails fails the whole install, like addAll, so a half-saved version never runs.
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS.map((u) => new Request(u, { cache: 'reload' })))));
+  e.waitUntil((async () => {
+    const c = await caches.open(CACHE);
+    const queue = [...ASSETS], total = ASSETS.length;
+    let done = 0, told = -1;
+    const tell = async () => {
+      const step = Math.floor((done / total) * 25);   // every 4%
+      if (step === told) return;
+      told = step;
+      const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      for (const w of wins) w.postMessage({ type: 'sw-progress', version: VERSION, done, total });
+    };
+    const worker = async () => {
+      while (queue.length) {
+        const u = queue.shift();
+        const res = await fetch(new Request(u, { cache: 'reload' }));
+        if (!res.ok) throw new Error(`${u}: ${res.status}`);
+        await c.put(u, res);
+        done++;
+        tell().catch(() => {});
+      }
+    };
+    await Promise.all(Array.from({ length: 6 }, worker));
+  })());
 });
 
 self.addEventListener('activate', (e) => {

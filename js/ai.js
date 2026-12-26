@@ -6,6 +6,7 @@ import { dayKey, esc, r0, num, uid, fmt, prettyDay, buzz, HAPTIC } from './util.
 import { win, group, btn, field, select, on, openModal, closeModal, closeAllModals, rerender, drawModals, toast, confirmBox } from './ui.js';
 import { icon } from './icons.js';
 import { ICON_KEYS, foodIco, iconByName } from './foodicons.js';
+import { startBusy, isBusy, skBlock, skLine, handoff, expectedMs } from './wait.js';
 
 const KEY_STORE = 'trenches:anthropic-key';
 
@@ -89,8 +90,9 @@ function loadSdk() {
   return sdkPromise;
 }
 
-async function analyze({ shots, desc }) {
+async function analyze({ shots, desc, onSend }) {
   const { Anthropic, betaJSONSchemaOutputFormat } = await loadSdk();
+  if (onSend) onSend();   // the scanner is loaded: the request goes out now
   const client = new Anthropic({ apiKey: getKey(), dangerouslyAllowBrowser: true, maxRetries: 2, timeout: 90 * 1000 });
   const model = aiModel();
   const info = AI_MODELS.find((m) => m[0] === model);
@@ -162,10 +164,10 @@ function pickIcon(raw, name) {
   return ICON_KEYS.includes(k) ? k : iconByName(name) || null;
 }
 
-const ai = { meal: 'Lunch', date: dayKey(), photos: [], desc: '', status: 'idle', items: [], notes: '', confidence: '', error: '', cost: 0 };
+const ai = { meal: 'Lunch', date: dayKey(), photos: [], pending: 0, desc: '', status: 'idle', items: [], notes: '', confidence: '', error: '', cost: 0 };
 
 export function openAI(meal, date) {
-  Object.assign(ai, { meal: meal || 'Lunch', date: date || dayKey(), photos: [], desc: '', status: 'idle', items: [], notes: '', confidence: '', error: '', cost: 0 });
+  Object.assign(ai, { meal: meal || 'Lunch', date: date || dayKey(), photos: [], pending: 0, desc: '', status: 'idle', items: [], notes: '', confidence: '', error: '', cost: 0 });
   openModal(renderAI, { full: true });
 }
 
@@ -196,22 +198,32 @@ function renderAI() {
 
   const busy = ai.status === 'loading';
   // Photos: tap one to see it full screen; add more any time (a plate, the drink, the label...)
-  const n = ai.photos.length;
-  const big = n === 1 && ai.status === 'idle';
-  const photo = n
-    ? `<div class="ai-shots ${big ? 'one' : ''} ${ai.status === 'idle' ? '' : 'small'}">
+  const n = ai.photos.length, pend = ai.pending || 0;
+  const big = n === 1 && !pend && ai.status === 'idle';
+  // photos still being shrunk for sending show as skeleton tiles in the spots they'll take
+  const waiting = Array.from({ length: pend }, () => `<div class="ai-shot sunken ai-shot-wait" role="status" aria-label="Getting a photo ready">${skBlock('ai-shot-sk')}<small>Getting it ready</small></div>`).join('');
+  const photo = n || pend
+    ? `<div class="ai-shots ${big ? 'one' : ''} ${ai.status === 'idle' && !pend ? '' : 'small'}">
         ${ai.photos.map((ph, i) => `<div class="ai-shot sunken">
           <button class="ai-shot-btn" data-act="ai-view" data-i="${i}" aria-label="See photo ${i + 1} full screen"><img src="${ph.dataUrl}" alt="Your food, photo ${i + 1}"></button>
           <button class="ai-shot-x" data-act="ai-photo-del" data-i="${i}" aria-label="Remove photo ${i + 1}">${icon('close', 8)}</button>
-        </div>`).join('')}
-        ${n < MAX_PHOTOS ? `<label class="ai-shot ai-shot-add" aria-label="Add another photo">${icon('camera', 20)}<span>Add photo</span><input type="file" accept="image/*" multiple hidden data-change="ai-file"></label>` : ''}
+        </div>`).join('')}${waiting}
+        ${n + pend < MAX_PHOTOS && !pend && !busy ? `<label class="ai-shot ai-shot-add" aria-label="Add another photo">${icon('camera', 20)}<span>Add photo</span><input type="file" accept="image/*" multiple hidden data-change="ai-file"></label>` : ''}
       </div>
       <p class="muted small ai-shot-tip">Tap a photo to see it big.${n < MAX_PHOTOS ? ' Add more if the meal didn\'t fit in one.' : ''}</p>`
     : `<label class="btn ai-snap">${icon('camera', 32)}<span>Take or choose a photo</span><input type="file" accept="image/*" multiple hidden data-change="ai-file"></label>`;
 
   let out = '';
   if (busy) {
-    out = `<div class="ai-busy">${icon('hourglass', 16)} Claude is looking at your food...</div><div class="progress marquee"><div class="fill"></div></div>`;
+    // the estimate's shape while Claude works on it; the real one takes its place
+    const secs = Math.round(expectedMs(S.settings.aiTimes, 9000) / 1000);
+    const rows = Math.min(3, Math.max(2, n + 1));
+    const skItem = (i) => `<div class="ai-row sk-ai" aria-hidden="true">${skBlock('sk-check')}<div class="ai-body">
+        <div class="ai-name-row">${skBlock('sk-ico')}${skBlock('sk-inp sk-grow')}</div>${skLine(28 + i * 15, 'sk-sub')}
+        <div class="ai-nums">${`<label>${skLine(70, 'sk-sub')}${skBlock('sk-inp')}</label>`.repeat(4)}</div></div></div>`;
+    out = group('Claude\'s estimate', `<p class="sk-label" role="status">${icon('hourglass', 16)}<span>Claude is looking at your food - usually about ${secs} seconds</span></p>
+      <div class="ai-items">${Array.from({ length: rows }, (_, i) => skItem(i)).join('')}</div>
+      <div class="ai-total sk-total" aria-hidden="true">${skLine(18)}${skLine(34)}${skLine(52, 'sk-sub')}</div>`);
   } else if (ai.status === 'error') {
     out = `<div class="alert">${icon('warn', 16)} ${esc(ai.error)}</div>`;
   } else if (ai.status === 'done') {
@@ -309,11 +321,22 @@ on({
   'ai-file': async (el) => {
     const files = [...(el.files || [])];
     if (!files.length) return;
+    if (ai.status === 'loading' || ai.pending) return;
     const room = MAX_PHOTOS - ai.photos.length;
+    const take = files.slice(0, room);
     let bad = 0;
-    for (const f of files.slice(0, room)) {
-      try { ai.photos.push(await prepImage(f)); } catch (e) { bad++; }
+    // each photo shows as a skeleton tile until it's ready, and Analyze counts them down
+    ai.pending = take.length;
+    const job = startBusy('ai-run', { label: 'Getting photo ready' });
+    drawModals();
+    for (let i = 0; i < take.length; i++) {
+      job.set(take.length > 1 ? `Photo ${i + 1} of ${take.length}` : 'Getting photo ready', i / take.length, (i + 1) / take.length);
+      try { ai.photos.push(await prepImage(take[i])); } catch (e) { bad++; }
+      ai.pending--;
+      drawModals();
     }
+    ai.pending = 0;
+    job.end();
     if (bad) toast(bad > 1 ? `Couldn't open ${bad} of those photos` : 'Couldn\'t open that photo', 'warn');
     else if (files.length > room) toast(`Up to ${MAX_PHOTOS} photos - added the first ${room}`, 'warn');
     drawModals();
@@ -344,19 +367,34 @@ on({
     if (d) ai.desc = d.value;
     if (!ai.photos.length && !ai.desc.trim()) { toast('Add a photo or describe the food', 'warn'); return; }
     if (!navigator.onLine) { toast('You\'re offline - AI needs signal', 'warn'); return; }
+    if (isBusy('ai-run')) return;   // photos still getting ready, or already analyzing
     ai.status = 'loading'; ai.error = '';
+    // The Analyze button shows each step. Claude's part can't be measured, so that stretch is an estimate
+    // from how long your last few scans took.
+    const t0 = Date.now(), expect = expectedMs(S.settings.aiTimes, 9000), np = ai.photos.length;
+    const job = startBusy('ai-run', { label: 'Getting ready', to: 0.08, ms: 700 });
     drawModals();
+    const timers = [];
+    const onSend = () => {
+      job.stage(np > 1 ? `Sending ${np} photos` : np ? 'Sending photo' : 'Sending', 0.22, 1500);
+      timers.push(setTimeout(() => job.stage('Reading your food', 0.94, Math.max(2500, expect - 1500)), 1500));
+      timers.push(setTimeout(() => job.label('Taking a bit longer'), Math.max(5000, expect * 1.4)));
+    };
     let r;
     try {
-      r = await analyze({ shots: ai.photos.map((ph) => ph.b64), desc: ai.desc.trim() });
+      r = await analyze({ shots: ai.photos.map((ph) => ph.b64), desc: ai.desc.trim(), onSend });
     } catch (e) {
       r = { error: 'Something went wrong talking to Claude. Try again.' };
+    } finally {
+      timers.forEach(clearTimeout);
+      job.end();
     }
     if (r.cost) {
       const s = aiSpend();
       S.settings.aiSpend = { month: s.month, usd: s.usd + r.cost, count: s.count + 1 };
-      save();
     }
+    if (!r.error) S.settings.aiTimes = [...(S.settings.aiTimes || []), Date.now() - t0].slice(-5);
+    save();
     if (r.error) {
       Object.assign(ai, { status: 'error', error: r.error });
     } else {
@@ -369,6 +407,7 @@ on({
     }
     drawModals();
     const res = document.getElementById('ai-out');
+    handoff(res);
     if (res) res.scrollIntoView({ behavior: 'smooth', block: 'start' });
   },
   'ai-on': (el) => { ai.items[el.dataset.i].on = el.checked; drawModals(); },

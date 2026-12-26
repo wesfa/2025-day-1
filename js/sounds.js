@@ -12,6 +12,7 @@ import { icon } from './icons.js';
 import { esc, buzz, HAPTIC } from './util.js';
 import { SOUNDS, CATS, PRESETS, BY_ID, LOOP, render as renderHere, silence } from './soundgen.js';
 import { soundIco } from './soundart.js';
+import { startBusy, busyState, busyStrip } from './wait.js';
 
 const TIMERS = [0, 15, 30, 45, 60, 90, 120];   // minutes
 const FADE = 60;                                // seconds of fade-out at the end of the timer
@@ -54,24 +55,25 @@ function makeWorker() {
     worker.onmessage = (e) => {
       const p = pending.get(e.data.id);
       if (!p) return;
+      if (e.data.prog) { if (p.onProg) p.onProg(e.data.prog); return; }   // how far along it is
       pending.delete(e.data.id);
       if (e.data.err) p.reject(new Error(e.data.err)); else p.resolve(e.data.wav);
     };
     worker.onerror = (e) => {   // the worker couldn't start: make the sounds on the page instead
       e.preventDefault();
       worker = null;
-      for (const [id, p] of pending) { pending.delete(id); here(p.req).then(p.resolve, p.reject); }
+      for (const [id, p] of pending) { pending.delete(id); here(p.req, p.onProg).then(p.resolve, p.reject); }
     };
   } catch (err) { worker = null; }
   return worker;
 }
-const here = (req) => new Promise((res, rej) => setTimeout(() => { try { res(renderHere(req)); } catch (err) { rej(err); } }, 20));
-function renderMix(req) {
+const here = (req, onProg) => new Promise((res, rej) => setTimeout(() => { try { res(renderHere(req, onProg)); } catch (err) { rej(err); } }, 20));
+function renderMix(req, onProg) {
   const w = makeWorker();
-  if (!w) return here(req);
+  if (!w) return here(req, onProg);
   return new Promise((resolve, reject) => {
     const id = ++wseq;
-    pending.set(id, { resolve, reject, req });
+    pending.set(id, { resolve, reject, req, onProg });
     w.postMessage({ id, req });
   });
 }
@@ -132,12 +134,12 @@ async function swapTo(url, { loop = true, at = null } = {}) {
   } finally { swapping = false; }
 }
 
-async function loopFor(parts, key) {
+async function loopFor(parts, key, onProg) {
   try {
     const c = await caches.open(STORE), hit = await c.match(LAST_URL);
     if (hit && hit.headers.get('x-mix') === key) return await hit.arrayBuffer();
   } catch (e) { /* no cache: just make it */ }
-  return renderMix({ parts, master: soundCfg().master });
+  return renderMix({ parts, master: soundCfg().master }, onProg);
 }
 let keepTimer = 0;
 function keepLast(wav, key) {   // save the settled mix (not every slider step) so it starts instantly next time
@@ -147,7 +149,7 @@ function keepLast(wav, key) {   // save the settled mix (not every slider step) 
   }, 2500);
 }
 
-let rendering = false, again = false;
+let rendering = false, again = false, making = null, playingIds = new Set();
 async function update() {
   if (!P.on) return;
   if (rendering) { again = true; return; }
@@ -159,11 +161,20 @@ async function update() {
       if (!parts.length) { stopSounds(); break; }
       const key = keyOf(parts, c.master);
       if (key === P.key && !P.fading) break;
-      if (!P.key) { P.busy = true; refresh(); }
-      const wav = await loopFor(parts, key);
-      if (!P.on) break;
-      if (again && P.key) continue;   // already changed again: make the newer one instead
-      await swapTo(URL.createObjectURL(new Blob([wav], { type: 'audio/wav' })), { loop: true });
+      if (!P.key) P.busy = true;
+      // progress for the sounds being added: on their tiles, on the player bar and in its status line
+      const job = startBusy('ss-make', { label: 'Getting sounds ready', to: 0.9, ms: 1200 });
+      making = new Set(parts.map((p) => p.id).filter((id) => !playingIds.has(id)));
+      refresh();
+      let wav;
+      try {
+        wav = await loopFor(parts, key, (pr) => job.set(pr.label ? `Making ${pr.label}` : 'Mixing', pr.p, pr.next));
+        if (!P.on) break;
+        if (again && P.key) continue;   // already changed again: make the newer one instead
+        job.set('Starting', 1);
+        await swapTo(URL.createObjectURL(new Blob([wav], { type: 'audio/wav' })), { loop: true });
+      } finally { job.end(); making = null; }
+      playingIds = new Set(parts.map((p) => p.id));
       P.key = key; P.fading = false; P.busy = false;
       keepLast(wav, key);
       media();
@@ -173,7 +184,7 @@ async function update() {
   } catch (err) {
     console.error('sleep sounds', err);
     if (!P.key) { P.on = false; toast('Couldn\'t start the sound - tap Play again', 'warn'); }
-  } finally { rendering = false; P.busy = false; refresh(); }
+  } finally { rendering = false; P.busy = false; making = null; refresh(); }
 }
 
 export function playSounds() {
@@ -197,6 +208,7 @@ export function pauseSounds() {
 export function stopSounds() {
   const was = P.on;
   Object.assign(P, { on: false, paused: false, busy: false, key: '', endAt: 0, left: 0, fading: false });
+  playingIds = new Set();
   if (els) for (const e of els) { e.pause(); const u = e.dataset.url; if (u) { e.dataset.url = ''; setTimeout(() => URL.revokeObjectURL(u), 2000); } }
   session('auto');
   try { if (navigator.mediaSession) { navigator.mediaSession.metadata = null; navigator.mediaSession.playbackState = 'none'; } } catch (e) { /* ignore */ }
@@ -256,6 +268,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { ch
 
 const mmss = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return h ? `${h}:${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` : `${m}:${String(s % 60).padStart(2, '0')}`; };
 function statusText() {
+  const job = busyState('ss-make');
+  if (job && (P.busy || (making && making.size))) return job.real ? `${job.label} · ${Math.round(job.shown * 100)}%` : job.label;
   if (P.busy) return 'Getting sounds ready...';
   if (!P.on) return partsOf().length ? 'Tap play to start' : 'Tap a sound to start';
   if (P.paused) return P.left ? `Paused · ${mmss(P.left)} left on the timer` : 'Paused';
@@ -269,13 +283,16 @@ function tickText() {
 }
 function refresh() {
   const playing = P.on && !P.paused;
+  const busyNow = !!(P.busy || (making && making.size));
   for (const b of document.querySelectorAll('.ss-play')) {
     b.dataset.act = playing ? 'ss-pause' : 'ss-play';
-    b.classList.toggle('on', playing);
-    b.setAttribute('aria-label', playing ? 'Pause' : 'Play');
-    b.innerHTML = icon(playing ? 'pause' : 'play', 24);
+    b.classList.toggle('on', playing && !P.busy);
+    b.classList.toggle('making', P.busy);
+    b.setAttribute('aria-label', P.busy ? 'Getting sounds ready' : playing ? 'Pause' : 'Play');
+    b.innerHTML = icon(P.busy ? 'hourglass' : playing ? 'pause' : 'play', 24);
   }
-  for (const n of document.querySelectorAll('.ss-now')) n.classList.toggle('live', P.on);
+  for (const n of document.querySelectorAll('.ss-now')) { n.classList.toggle('live', P.on); n.classList.toggle('making', busyNow); }
+  for (const t of document.querySelectorAll('.ss-tile')) t.classList.toggle('making', !!(making && making.has(t.dataset.id)));
   for (const n of document.querySelectorAll('.ss-label')) n.textContent = mixLabel() || 'Nothing picked yet';
   tickText();
   const t = document.getElementById('tray-snd');
@@ -286,10 +303,12 @@ export const trayIcon = () => (P.on ? icon('speaker', 14) : '');
 // ---------------- screen ----------------
 function nowBar() {
   const playing = P.on && !P.paused;
-  return `<div class="ss-now sunken ${P.on ? 'live' : ''}">
-    <button class="btn ss-play ${playing ? 'on' : ''}" data-act="${playing ? 'ss-pause' : 'ss-play'}" aria-label="${playing ? 'Pause' : 'Play'}">${icon(playing ? 'pause' : 'play', 24)}</button>
-    <div class="ss-np"><b class="ss-label">${esc(mixLabel() || 'Nothing picked yet')}</b><span class="ss-status muted small">${statusText()}</span></div>
+  const busyNow = !!(P.busy || (making && making.size));
+  return `<div class="ss-now sunken ${P.on ? 'live' : ''} ${busyNow ? 'making' : ''}">
+    <button class="btn ss-play ${playing && !P.busy ? 'on' : ''} ${P.busy ? 'making' : ''}" data-act="${playing ? 'ss-pause' : 'ss-play'}" aria-label="${P.busy ? 'Getting sounds ready' : playing ? 'Pause' : 'Play'}">${icon(P.busy ? 'hourglass' : playing ? 'pause' : 'play', 24)}</button>
+    <div class="ss-np"><b class="ss-label">${esc(mixLabel() || 'Nothing picked yet')}</b><span class="ss-status muted small" data-busy-label="ss-make">${statusText()}</span></div>
     <button class="btn ss-stop" data-act="ss-stop">Stop</button>
+    <div class="ss-prog">${busyStrip('ss-make')}</div>
   </div>`;
 }
 
@@ -298,9 +317,10 @@ export function renderSounds() {
   const tile = (s) => {
     const v = c.mix[s.id];
     const onNow = v > 0;
-    return `<div class="ss-tile ${onNow ? 'on' : ''}">
+    return `<div class="ss-tile ${onNow ? 'on' : ''} ${making && making.has(s.id) ? 'making' : ''}" data-id="${s.id}">
       <button class="ss-tog" data-act="ss-tog" data-id="${s.id}" aria-pressed="${onNow}" title="${esc(s.desc)}">${soundIco(s.id, 32)}<span class="ss-name">${esc(s.name)}</span></button>
       ${onNow ? `<input type="range" class="ss-vol" min="1" max="100" step="1" value="${Math.round(v)}" data-input="ss-vol" data-change="ss-keep" data-id="${s.id}" aria-label="${esc(s.name)} volume">` : ''}
+      ${onNow ? `<div class="ss-tprog">${busyStrip('ss-make')}</div>` : ''}
     </div>`;
   };
   const tmin = (m) => (m ? (m < 60 ? `${m}m` : `${m / 60}h`) : 'Off');
