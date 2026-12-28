@@ -1,5 +1,6 @@
 // Food diary + add-food flows.
 import { S, save, day, peekDay, totals, mealTotals, getFood, addEntry, recentFoods, targets, MEALS } from './store.js';
+import { osa, collapse } from './search.js';
 
 const MICROS = [['fib', 'Fiber', 'g'], ['na', 'Sodium', 'mg'], ['pot', 'Potassium', 'mg']];
 const known = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -158,17 +159,8 @@ const clean = (s) => s.toLowerCase().replace(/[’']/g, '');
 // "bananas" -> "banana", "eggs" -> "egg" (but not "hummus" -> "hummu"... which still matches, as a prefix)
 const stem = (w) => (w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w);
 
-// Edit distance between a typed word and the start of a food word, for typos ("chiken", "bananna", "yougurt")
-function lev(a, b) {
-  const m = a.length; const n = b.length;
-  let prev = Array.from({ length: n + 1 }, (_, j) => j);
-  for (let i = 1; i <= m; i++) {
-    const cur = [i];
-    for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-    prev = cur;
-  }
-  return prev[n];
-}
+// Typo math (edit distance with swapped letters counting once, doubled letters collapsed) is shared with the
+// exercise search - see search.js
 // How many typos away a typed word is from the start of the closest food word (Infinity = too far).
 // A match on the food's first word counts a little closer ("bnan" -> "Banana" before "Smoothie (... banana)").
 function wordDist(w, words) {
@@ -177,10 +169,12 @@ function wordDist(w, words) {
   words.forEach((x, k) => {
     const later = k > 0 ? 0.25 : 0;
     if (x.startsWith(w)) { best = Math.min(best, later); return; }
+    const cw = collapse(w); const cx = collapse(x);
+    if (cw.length >= 3 && cx.startsWith(cw)) { best = Math.min(best, later + 0.1); return; }   // "spagetti", "brocolli", "cofee"
     if (!allow) return;
-    for (let L = w.length - 1; L <= w.length + 1; L++) {
+    for (let L = cw.length - 1; L <= cw.length + 1; L++) {
       if (L <= 0) continue;
-      const d = lev(w, x.slice(0, L));
+      const d = osa(cw, cx.slice(0, L));
       if (d <= allow) best = Math.min(best, d + later);
     }
   });

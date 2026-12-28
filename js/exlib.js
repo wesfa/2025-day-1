@@ -8,6 +8,10 @@
 // Harder lifts have smaller numbers, so 35 lb lateral raises rank far above 35 lb curls.
 // The numbers are rough community strength standards, good for tracking your own progress - not lab data.
 
+import { EXTRA, EXTRA_CUES, ALIASES } from './exmore.js';
+import { makeDoc } from './search.js';
+
+export { ALIASES };
 export const MUSCLES = {
   chest: { name: 'Chest', region: 'Chest' },
   delts: { name: 'Shoulders', region: 'Shoulders' },
@@ -317,6 +321,8 @@ const MORE = [
   R('ube', 'Arm Bike (UBE)', 'Cardio', 'time', 'machine', 'delts', 'upperback,triceps', null, 'cardio', 60),
 ];
 
+MORE.push(...EXTRA);   // the rest of the library (exmore.js)
+
 const list = (s) => (s ? s.split(',') : []);
 
 // Coaching cues for library exercises that have them
@@ -392,6 +398,8 @@ const CUES = {
   'ube': ['Seat so your arms are almost straight at the far point', 'Forward and backward; log the time', 'Smooth and steady'],
 };
 
+Object.assign(CUES, EXTRA_CUES);
+
 export const MORE_EXERCISES = MORE.map(([id, name, cat, type, eq, , , , flags, rest]) => ({
   id, name, cat, type, rest, eq, cues: CUES[id] || [], why: '', ...(flags === 'db' ? { perHand: true } : {}), ...(flags === 'assist' ? { assist: true } : {}),
 }));
@@ -406,3 +414,18 @@ for (const [id, , , , eq, m, s, std, flags] of MORE) {
 }
 // Assist machines: the weight you type is help, so the load you move is bodyweight minus it
 export const isAssist = (id) => !!(EX_META[id] && EX_META[id].assist);
+
+// The search entry for an exercise: its name, its other names, and (weaker) its muscles, equipment and category
+const docCache = new Map();
+export function exSearchDoc(e) {
+  const k = e.id + '|' + e.name;
+  let d = docCache.get(k);
+  if (!d) {
+    const meta = EX_META[e.id];
+    const mus = meta ? [...meta.m, ...meta.s] : e.muscle ? [e.muscle] : [];
+    const flat = /bench press/i.test(e.name) && !/incline|decline/i.test(e.name) ? ['flat bench press'] : [];
+    d = makeDoc(e.name, [...(ALIASES[e.id] || '').split('|'), ...flat], [...mus.map((m) => (MUSCLES[m] ? MUSCLES[m].name : '')), meta ? EQUIPMENT[meta.eq] || '' : '', e.cat || '']);
+    docCache.set(k, d);
+  }
+  return d;
+}

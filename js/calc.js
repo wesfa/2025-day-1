@@ -61,15 +61,7 @@ export function weeklyRate(entries) {
 
 // Plates per side for a target barbell weight
 export const PLATES = [45, 35, 25, 10, 5, 2.5];
-export function platesFor(total, bar = 45) {
-  let side = (total - bar) / 2;
-  const out = [];
-  if (side <= 0) return { plates: out, leftover: 0 };
-  for (const p of PLATES) {
-    while (side >= p - 1e-9) { out.push(p); side -= p; }
-  }
-  return { plates: out, leftover: Math.round(side * 2 * 100) / 100 };
-}
+export { platesFor } from './plates.js';   // plate math lives in plates.js (barbells + adjustable dumbbells)
 
 // Daily fiber / sodium / potassium targets (US Dietary Reference Intakes).
 // Fiber and potassium are goals to reach; sodium is a cap. Football players sweat out a lot of

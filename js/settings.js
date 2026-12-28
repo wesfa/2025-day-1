@@ -8,13 +8,21 @@ import { win, group, btn, field, numInput, select, dayPicker, on, openModal, clo
 import { icon } from './icons.js';
 import { withBusy, skRows, skLabel, handoff } from './wait.js';
 import { resetProgram } from './gym.js';
+import { dbSet } from './plates.js';
 import { openLiftPlan } from './lift.js';
 import { aiSettingsGroup } from './ai.js';
 import { setSkyActive, skyState, skyLabel, skySettings, refreshWeather, useMyLocation, searchPlaces, setLocation, forgetLocation, getPreview, setPreview, TIME_PREVIEWS, WEATHER_PREVIEWS, SEASON_PREVIEWS, WEATHER_LABEL } from './sky.js';
 
+// "5.5 lb handle · 5, 2.5, 1.5 lb plates · coach on"
+function dbSummary() {
+  const d = dbSet(S.settings);
+  const t = (v) => String(Math.round(v * 100) / 100);
+  return `${t(d.w)} lb handle · ${d.plates.map(t).join(', ')} lb plates${d.max ? ` · up to ${t(d.max)} lb` : ''}${d.coach ? ' · coach uses it' : ''}`;
+}
+
 const fmtN = (n) => Math.round(n || 0).toLocaleString('en-US');
 
-export const APP_VERSION = '1.41.0';
+export const APP_VERSION = '1.42.0';
 
 export const THEMES = {
   dusk: 'City (live sky)',
@@ -146,6 +154,7 @@ export function renderSettings() {
 
     ${show('more', group('Training', `
       <label class="check"><input type="checkbox" data-change="set-coach" ${S.settings.coach !== false ? 'checked' : ''}><span>Auto weight &amp; reps: the app picks each set from how hard the last one felt (RPE)</span></label>
+      <div class="row static set-db"><span class="row-main"><span class="row-name">My dumbbell set</span><span class="row-sub">${esc(dbSummary())}</span></span>${btn('Edit', 'db-set-edit')}</div>
       ${field('Training for', select('trainGoal', [['muscle', 'Muscle gain - 6-15 reps, 2-4 hard sets'], ['strength', 'Strength - the program\'s reps (e.g. 5 x 5)']], S.settings.trainGoal || 'muscle', { data: 'data-change="set-goal"' }))}
       <p class="muted small">Explosive lifts (cleans, jumps, push press) always keep the program's reps at RPE 7 so they stay fast.</p>`))}
 

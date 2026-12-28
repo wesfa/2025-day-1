@@ -1802,3 +1802,26 @@ b.acc { color: var(--accent); }
 .scan-sk { position: absolute; inset: 0; }
 .scan-wait p { position: relative; display: flex; align-items: center; gap: 6px; margin: 0; font-size: 15px; }
 .scan-wait .px-ico { animation: sk-turn 1.6s steps(1) infinite; }
+
+/* ---------- v1.42: dumbbell plates, replace, forgiving search ---------- */
+button.pl { border: 0; padding: 0; font-family: inherit; cursor: pointer; }
+button.pl:active { transform: translateY(1px); }
+.p1 { height: 22px; background: #6a2a8a; width: 10px; font-size: 8px; }
+.bar-vis.db-vis { min-height: 72px; justify-content: center; position: relative; gap: 0; }
+.db-side { display: flex; align-items: center; gap: 2px; }
+.db-grip { width: 64px; height: 12px; flex: none; background: repeating-linear-gradient(90deg, #5a4a38 0 3px, #8a7458 3px 6px); box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.45); }
+.db-collar { width: 6px; height: 20px; flex: none; background: #3a3028; box-shadow: inset -1px -1px 0 rgba(0, 0, 0, 0.5), inset 1px 1px 0 rgba(255, 255, 255, 0.15); }
+.db-empty { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; }
+.db-vis .pl { width: 18px; }
+.db-vis .p5 { height: 44px; }
+.db-vis .p2 { height: 34px; width: 14px; }
+.db-vis .p1 { height: 26px; width: 12px; }
+.pc-sum { margin: 2px 0 6px; }
+.pc-warn { color: var(--warn, #c06000); margin: 6px 0 2px; }
+.pc-add .btn.chip { min-width: 42px; padding-left: 6px; padding-right: 6px; font-weight: 700; }
+.te-head { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+.te-head .te-name { flex: 1; min-width: 0; margin: 0; }
+.btn.te-swap { flex: none; min-height: 32px; padding: 2px 8px; font-size: 12px; }
+.row-sub.xp-aka { font-style: italic; }
+.xp-hint { margin: 0 0 6px; }
+.set-db .btn { flex: none; }

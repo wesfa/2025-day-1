@@ -10,6 +10,7 @@ import { S, getEx, lastSetsFor, currentWeight } from './store.js';
 import { EX_META, isAssist } from './exlib.js';
 import { num } from './util.js';
 import { shortNight } from './sleep.js';
+import { dbSet, dbWeights } from './plates.js';
 
 export const RPE_LEFT = { 6: '4+ reps left', 7: '3 reps left', 8: '2 reps left', 9: '1 rep left', 10: 'nothing left' };
 const UNRATED = 8.5;          // a set you didn't rate counts as about 1-2 reps left
@@ -74,6 +75,32 @@ function stepFor(ex, w) {
 }
 const roundTo = (w, st) => Math.round(w / st) * st;
 const floorTo = (w, st) => Math.floor(w / st + 1e-9) * st;
+// How weights move for this exercise. Normally fixed steps (stepFor). With "use my dumbbell set" on, dumbbell
+// moves only use weights that set can actually be loaded to (5.5, 8.5, 10.5, 13.5, 15.5 ... for a 5.5 lb handle
+// with 5 / 2.5 / 1.5 lb plates). ref = the weight you're on now.
+function steps(ex) {
+  const meta = EX_META[ex.id];
+  const set = (meta ? meta.eq : ex.eq) === 'dumbbell' ? dbSet(S.settings) : null;
+  // every weight the set can make is often only 1 lb apart; the coach keeps its jumps at least 2 lb so you're
+  // not re-plating for a 1 lb change (5.5, 8.5, 10.5, 13.5, 15.5, 17.5 ... for the default set)
+  const all = set && set.coach ? dbWeights(set) : null;
+  const lad = all && all.reduce((out, x) => { if (!out.length || x - out[out.length - 1] >= 2 - 1e-9) out.push(x); return out; }, []);
+  if (!lad || !lad.length) {
+    return {
+      near: (t, ref) => roundTo(t, stepFor(ex, ref)), floor: (t, ref) => floorTo(t, stepFor(ex, ref)),
+      up: (ref) => ref + stepFor(ex, ref), down: (ref) => ref - stepFor(ex, ref), min: (ref) => stepFor(ex, ref),
+    };
+  }
+  const top = lad[lad.length - 1];
+  const floor = (t) => { let b = lad[0]; for (const x of lad) if (x <= t + 1e-9) b = x; return b; };
+  return {
+    near: (t) => lad.reduce((b, x) => (Math.abs(x - t) < Math.abs(b - t) ? x : b), lad[0]),
+    floor,
+    up: (ref) => lad.find((x) => x > ref + 1e-9) ?? Math.max(ref, top),
+    down: (ref) => { let b = lad[0]; for (const x of lad) if (x < ref - 1e-9) b = x; return b; },
+    min: () => lad[0],
+  };
+}
 const clampR = (r, lo, hi) => Math.max(lo, Math.min(hi, r));
 
 // Weight x reps for a set, from an estimated max and the weight you've been using.
@@ -93,28 +120,28 @@ function pick(ex, max, ref, lo, hi, rir, isBody, bw, easy) {
     }
     return { w: added ? String(added) : '', r: Math.max(1, r) };
   }
+  const L = steps(ex);
   let w = num(ref);
   if (!(w > 0)) {
     const mid = Math.round((lo + hi) / 2);
-    w = Math.max(stepFor(ex, 1), floorTo(loadFor(max, mid, rir), stepFor(ex, loadFor(max, mid, rir))));
+    const t = loadFor(max, mid, rir);
+    w = Math.max(L.min(1), L.floor(t, t));
   }
   let r = Math.round(repsAt(max, w, rir));
   if (r > hi) {
     // more than the top of the range: go up so reps land in the middle
     const mid = Math.round((lo + hi) / 2);
-    const st = stepFor(ex, w);
-    let nw = roundTo(loadFor(max, mid, rir), st);
-    if (nw <= w) nw = w + st;
+    let nw = L.near(loadFor(max, mid, rir), w);
+    if (nw <= w) nw = L.up(w);
     w = nw; r = Math.round(repsAt(max, w, rir));
   } else if (r < lo) {
-    const st = stepFor(ex, w);
-    let nw = floorTo(loadFor(max, lo + (hi > lo ? 1 : 0), rir), st);
-    if (nw >= w) nw = w - st;
-    w = Math.max(st, nw); r = Math.round(repsAt(max, w, rir));
+    let nw = L.floor(loadFor(max, lo + (hi > lo ? 1 : 0), rir), w);
+    if (nw >= w) nw = L.down(w);
+    w = Math.max(L.min(w), nw); r = Math.round(repsAt(max, w, rir));
   } else if (easy && w > 0) {
-    const st = stepFor(ex, w);
-    const r2 = Math.round(repsAt(max, w + st, rir));
-    if (r2 >= lo) { w += st; r = r2; } else return { w: String(w), r: clampR(r, lo, hi), held: w + st };
+    const w2 = L.up(w);
+    const r2 = Math.round(repsAt(max, w2, rir));
+    if (w2 > w && r2 >= lo) { w = w2; r = r2; } else if (w2 > w) return { w: String(w), r: clampR(r, lo, hi), held: w2 };
   }
   return { w: String(w), r: clampR(r, lo, hi) };
 }

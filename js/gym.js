@@ -1,11 +1,13 @@
 // Gym: program, workout logger, history, exercise library, plate calculator.
 import { S, save, getEx, allExercises, activeWorkout, doneWorkouts, lastSetsFor, nextTemplate, plannedLift, plannedWo, currentWeight } from './store.js';
 import { EX_CATS, SET_LABELS, DEFAULT_TEMPLATES } from './program.js';
-import { e1rm, platesFor } from './calc.js';
+import { e1rm } from './calc.js';
+import { BARS, BAR_PLATES, platesFor, dbSet, ladder, nearest } from './plates.js';
+import { rank } from './search.js';
 import { dayKey, addDays, parseDay, prettyDay, esc, r0, num, fmt, uid, fmtDuration, fmtLength, nwPairs, buzz, HAPTIC, toMin, fmtTime, inSentence } from './util.js';
 import { win, group, btn, field, select, on, actions, openModal, closeModal, closeAllModals, rerender, drawModals, toast, confirmBox, msgBox, beep, unlockAudio, formData, go } from './ui.js';
 import { icon } from './icons.js';
-import { MUSCLES, EQUIPMENT, EX_META, isAssist } from './exlib.js';
+import { MUSCLES, EQUIPMENT, EX_META, ALIASES, isAssist, exSearchDoc } from './exlib.js';
 import { exerciseRanks, isRanked, workoutMuscles, mainMuscles, helperMuscles } from './strength.js';
 import { bodySvg, radarSvg, HEAT } from './bodymap.js';
 import { badge, openRankDetail } from './ranks.js';
@@ -104,6 +106,30 @@ function makeExEntry(exId, sets = 3, reps = '') {
   return { ex: exId, target: reps ? `${sets} x ${reps}` : '', sets: Array.from({ length: sets }, () => ({ w: '', r: '', done: false })), tr: reps };
 }
 
+// Swap exercise i of the live workout for another one in a single step: it keeps its place in the list and
+// its planned sets x reps; only sets already logged on the old exercise are dropped (after asking).
+function replaceInWorkout(i) {
+  const w = activeWorkout(); const e = w && w.ex[i]; if (!e) return;
+  const old = getEx(e.ex);
+  openExPicker(async ([id]) => {
+    if (id === e.ex) { closeAllModals(); return; }
+    const done = e.sets.filter((x) => x.done).length;
+    if (done && !(await confirmBox(`You've logged ${done} set${done > 1 ? 's' : ''} of ${esc(old.name)}. Replace it anyway? Those sets go too.`, 'Replace exercise', 'Replace'))) return;
+    const n = Math.max(1, e.sets.length);
+    w.ex[i] = { ...e, ex: id, sets: Array.from({ length: n }, () => ({ w: '', r: '', done: false })) };
+    rpeAsk = null; save(); closeAllModals(); rerender();
+    flashBlocks(i, 1);
+  }, { single: true, replaceOf: e.ex, title: `Replace ${old.name}` });
+}
+// Scroll to exercise blocks [from, from + n) and flash them so you can see what changed
+function flashBlocks(from, n) {
+  const blocks = [...document.querySelectorAll('.ex-block')].slice(from, from + n);
+  if (!blocks.length) return;
+  blocks[0].scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  for (const b of blocks) b.classList.add('ex-new');
+  setTimeout(() => document.querySelectorAll('.ex-new').forEach((b) => b.classList.remove('ex-new')), 1600);
+}
+
 // past = { date, start, len } to log a session you already did (yesterday, last week...): same logger, no rest timer,
 // saved under that date with that start time and length
 // copy = { name, tid, ex } starts a pasted workout with its sets already filled in (see wocal.js)
@@ -143,7 +169,7 @@ on({
   },
   'view-workout': (el) => openWorkoutDetail(el.dataset.id),
   'ex-library': () => openExPicker(null),
-  'plate-calc': (el) => openPlates(num(el.dataset.w) || 225),
+  'plate-calc': (el) => openPlates(num(el.dataset.w)),
   'show-prs': () => openPRs(),
   'edit-tpl': (el) => openTplEditor(el.dataset.id),
   'new-tpl': () => {
@@ -292,12 +318,14 @@ on({
   'ex-menu': async (el) => {
     const w = activeWorkout(); const i = Number(el.dataset.i); const e = w.ex[i];
     const ex = getEx(e.ex);
-    const bar = ex.type === 'weight' && EX_META[e.ex] && EX_META[e.ex].eq === 'barbell';   // plates only make sense on a bar
+    const eq = ex.type === 'weight' && EX_META[e.ex] ? EX_META[e.ex].eq : '';
+    const bar = eq === 'barbell' || eq === 'dumbbell';   // plates make sense on a bar or an adjustable dumbbell
     const pick = await msgBox({
       title: ex.name, ico: 'dumbbell', text: '<p class="muted small">Tip: swipe a set left to delete it.</p>', stack: true,
-      buttons: [...(i > 0 ? [['↑ Move up', 'up']] : []), ...(i < w.ex.length - 1 ? [['↓ Move down', 'down']] : []), ...(bar ? [['Plate calculator', 'plates']] : []), ['Remove exercise', 'remove', 'danger'], ['Cancel', false]],
+      buttons: [['⇄ Replace exercise', 'replace'], ...(i > 0 ? [['↑ Move up', 'up']] : []), ...(i < w.ex.length - 1 ? [['↓ Move down', 'down']] : []), ...(bar ? [[eq === 'dumbbell' ? 'Dumbbell plate calculator' : 'Plate calculator', 'plates']] : []), ['Remove exercise', 'remove', 'danger'], ['Cancel', false]],
     });
-    if (pick === 'plates') actions['plate-calc-ex'](el);
+    if (pick === 'replace') replaceInWorkout(i);
+    else if (pick === 'plates') actions['plate-calc-ex'](el);
     else if (pick === 'up') { [w.ex[i - 1], w.ex[i]] = [w.ex[i], w.ex[i - 1]]; rpeAsk = null; save(); rerender(); }
     else if (pick === 'down') { [w.ex[i + 1], w.ex[i]] = [w.ex[i], w.ex[i + 1]]; rpeAsk = null; save(); rerender(); }
     else if (pick === 'remove') {
@@ -309,19 +337,16 @@ on({
     const w = activeWorkout(); const e = w.ex[el.dataset.i];
     const s = [...e.sets].reverse().find((x) => num(x.w));
     const ls = lastSetsFor(e.ex, w.id, w.start);
-    openPlates(s ? num(s.w) : ls ? num(ls.sets[0].w) || 135 : 135);
+    const db = EX_META[e.ex] && EX_META[e.ex].eq === 'dumbbell';
+    const last = s ? num(s.w) : ls ? num(ls.sets[0].w) : 0;
+    openPlates(last || (db ? 0 : 135), db ? 'db' : pc.bar === 'db' ? '45' : pc.bar);
   },
   'wo-add-ex': () => openExPicker((ids) => {
     const w = activeWorkout(); for (const id of ids) w.ex.push(makeExEntry(id, 1, ''));
     save(); closeAllModals(); rerender();
     // no toast (it would sit on the new inputs): bring the first new exercise into view and flash it
-    const blocks = document.querySelectorAll('.ex-block');
-    const first = blocks[blocks.length - ids.length];
-    if (first) {
-      first.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-      for (const b of [...blocks].slice(-ids.length)) b.classList.add('ex-new');
-      setTimeout(() => document.querySelectorAll('.ex-new').forEach((b) => b.classList.remove('ex-new')), 1600);
-    }
+    const n = document.querySelectorAll('.ex-block').length;
+    flashBlocks(n - ids.length, ids.length);
   }),
   'wo-notes': (el) => { const w = activeWorkout(); if (w) { w.notes = el.value; save(); } },
   'wo-cancel-edit': () => {
@@ -508,63 +533,92 @@ on({
 
 // ================= Exercise picker / library =================
 // onPick(ids) gets every exercise ticked, in the order they were ticked (tap rows to tick several, then Add)
-const xp = { q: '', cat: '', mus: '', onPick: null, sel: [] };
-export function openExPicker(onPick) {
-  xp.q = ''; xp.cat = ''; xp.onPick = onPick; xp.sel = [];
+const xp = { q: '', cat: '', mus: '', onPick: null, sel: [], single: false, replaceOf: null, title: '' };
+// opts.single: one tap picks (used by Replace); opts.replaceOf: the exercise being swapped out (similar ones
+// are shown first); opts.title: window title
+export function openExPicker(onPick, opts = {}) {
+  Object.assign(xp, { q: '', cat: '', mus: '', onPick, sel: [], single: !!opts.single, replaceOf: opts.replaceOf || null, title: opts.title || '' });
   openModal(renderExPicker, { full: true });
 }
+const shortName = (id) => getEx(id).name.replace(/\s*\([^)]*\)/g, '');   // "Assisted Dip (machine)" -> "Assisted Dip"
 function xpBar() {
   const n = xp.sel.length;
-  const names = xp.sel.map((id, i) => `${i + 1}. ${getEx(id).name.replace(/\s*\([^)]*\)/g, '')}`);   // "Assisted Dip (machine)" -> "Assisted Dip"
+  const names = xp.sel.map((id, i) => `${i + 1}. ${shortName(id)}`);
   return `<div class="xp-sel small">${n ? `<b>${n} picked:</b> ${esc(names.join(', '))}` : '<span class="muted">Tap exercises to pick one or several</span>'}</div>
     <div class="btn-row">${btn(n ? `Add ${n} exercise${n > 1 ? 's' : ''}` : 'Add', 'xp-add', { cls: 'primary grow', disabled: !n })}${n ? btn('Clear', 'xp-clear') : ''}</div>`;
 }
-// Search matches every word in any order, so "overhead db triceps extension" finds "Dumbbell Overhead Tricep
-// Extension": DB/BB mean dumbbell/barbell and a plural 's' is ignored.
-const searchText = (name) => {
-  const n = name.toLowerCase();
-  const flat = /bench press/.test(n) && !/incline|decline/.test(n) ? ' flat' : '';
-  return `${n} ${n.replace(/dumbbell/g, 'db').replace(/barbell/g, 'bb')} ${n.replace(/\bdb\b/g, 'dumbbell').replace(/\bbb\b/g, 'barbell')}${flat}`;
-};
-const queryWords = (q) => q.toLowerCase().split(/[\s,]+/).filter(Boolean).map((w) => (w.length > 3 && w.endsWith('s') ? w.slice(0, -1) : w));
-function xpList() {
-  const words = queryWords(xp.q);
-  const musclesOf = (e) => (EX_META[e.id] ? EX_META[e.id].m : e.muscle ? [e.muscle] : []);
-  const matches = (e) => { const t = searchText(e.name); return words.every((w) => t.includes(w)); };
-  const list = allExercises().filter((e) => (!xp.cat || e.cat === xp.cat) && (!xp.mus || musclesOf(e).includes(xp.mus)) && (!words.length || matches(e)));
-  const ranks = Object.fromEntries(exerciseRanks().map((x) => [x.exId, x]));
-  const sub = (e) => {
-    const m = musclesOf(e).map((k) => MUSCLES[k] && MUSCLES[k].name).filter(Boolean).slice(0, 2).join(', ');
-    const eq = EX_META[e.id] && EQUIPMENT[EX_META[e.id].eq];
-    return [m, eq].filter(Boolean).join(' · ') || e.cat;
+// Search is forgiving (search.js): every word in any order, typos, doubled letters ("dumbell"), joined words
+// ("pushups"), short forms (db, bb, kb, ez, ohp, rdl ...) and each exercise's other names (exmore.js ALIASES),
+// with its muscles, equipment and category as weaker keywords.
+const musclesOf = (e) => (EX_META[e.id] ? EX_META[e.id].m : e.muscle ? [e.muscle] : []);
+// Exercises that work the same muscles the same way - shown first when replacing one
+function similarTo(id, pool) {
+  const a = EX_META[id]; const ex = getEx(id);
+  if (!a) return [];
+  const kind = (m) => (m.stretch ? 1 : 0) + (m.warm ? 2 : 0) + (m.cardio ? 4 : 0);
+  const score = (e) => {
+    const b = EX_META[e.id];
+    if (!b || e.id === id || kind(b) !== kind(a)) return 0;
+    let v = 0;
+    for (const m of b.m) v += a.m.includes(m) ? 3 : a.s.includes(m) ? 1 : -0.5;
+    for (const m of b.s) if (a.m.includes(m)) v += 0.5;
+    if (a.m[0] && b.m[0] === a.m[0]) v += 2;
+    if (e.cat === ex.cat) v += 1;
+    if (e.type === ex.type) v += 1;
+    if (b.eq === a.eq) v += 0.5;
+    return v;
   };
+  return pool.map((e) => [e, score(e)]).filter((x) => x[1] >= 5).sort((x, y) => y[1] - x[1]).slice(0, 8).map((x) => x[0]);
+}
+const titleCase = (t) => t.replace(/\b[a-z]/g, (c) => c.toUpperCase());
+function xpRow(e, ranks, via = null) {
+  const k = xp.sel.indexOf(e.id);
+  const m = musclesOf(e).map((x) => MUSCLES[x] && MUSCLES[x].name).filter(Boolean).slice(0, 2).join(', ');
+  const eq = EX_META[e.id] && EQUIPMENT[EX_META[e.id].eq];
+  const sub = via ? `aka ${titleCase(via)}` : [m, eq].filter(Boolean).join(' · ') || e.cat;
+  const act = xp.onPick ? 'xp-toggle' : 'ex-info';
+  const tick = !xp.onPick ? ''
+    : xp.single ? `<button class="btn sq xp-tick" data-act="xp-toggle" data-id="${e.id}" aria-label="Swap in ${esc(e.name)}">⇄</button>`
+      : `<button class="btn sq xp-tick ${k >= 0 ? 'on' : ''}" data-act="xp-toggle" data-id="${e.id}" aria-label="${k >= 0 ? 'Picked' : 'Pick'} ${esc(e.name)}">${k >= 0 ? k + 1 : '+'}</button>`;
+  return `
+      <div class="row static ${k >= 0 ? 'xp-on' : ''}">
+        <button class="row-main link-row" data-act="${act}" data-id="${e.id}" ${xp.onPick && !xp.single ? `aria-pressed="${k >= 0}"` : ''}><span class="row-name">${esc(e.name)}</span><span class="row-sub${via ? ' xp-aka' : ''}">${esc(sub)}</span></button>
+        ${ranks[e.id] ? `<span class="xp-rank" title="${esc(ranks[e.id].rank.name)}">${badge(ranks[e.id].rank, 22)}</span>` : ''}
+        <span class="row-btns">${tick}${btn('?', 'ex-info', { data: `data-id="${e.id}"`, cls: 'sq' })}</span>
+      </div>`;
+}
+function xpList() {
+  const base = allExercises().filter((e) => (!xp.cat || e.cat === xp.cat) && (!xp.mus || musclesOf(e).includes(xp.mus)));
+  const ranks = Object.fromEntries(exerciseRanks().map((x) => [x.exId, x]));
+  if (xp.q.trim()) {
+    const used = new Set(S.workouts.flatMap((w) => w.ex.map((x) => x.ex)));
+    const r = rank(base, exSearchDoc, xp.q, { bonus: (e) => (used.has(e.id) ? 0.12 : 0), limit: 120 });
+    if (!r.list.length) return `<p class="empty">No exercises match "${esc(xp.q.trim())}".<br><span class="small">Try fewer words, or create it below.</span></p>`;
+    const head = r.close ? `<div class="sub-head">Closest matches for "${esc(xp.q.trim())}"</div>` : `<div class="sub-head">${r.list.length === 120 ? 'Top 120' : r.list.length} match${r.list.length === 1 ? '' : 'es'}</div>`;
+    return head + r.list.map((x) => xpRow(x.item, ranks, x.via)).join('');
+  }
+  const sim = xp.replaceOf ? similarTo(xp.replaceOf, base) : [];
+  const simHtml = sim.length ? `<div class="sub-head">Similar to ${esc(shortName(xp.replaceOf))}</div>${sim.map((e) => xpRow(e, ranks)).join('')}` : '';
   const cats = [...EX_CATS, 'Custom'];
   const byCat = cats.map((c) => {
-    const items = list.filter((e) => (e.cat || 'Custom') === c);
-    if (!items.length) return '';
-    return `<div class="sub-head">${esc(c)}</div>` + items.map((e) => {
-      const k = xp.sel.indexOf(e.id);
-      return `
-      <div class="row static ${k >= 0 ? 'xp-on' : ''}">
-        <button class="row-main link-row" data-act="${xp.onPick ? 'xp-toggle' : 'ex-info'}" data-id="${e.id}" ${xp.onPick ? `aria-pressed="${k >= 0}"` : ''}><span class="row-name">${esc(e.name)}</span><span class="row-sub">${esc(sub(e))}</span></button>
-        ${ranks[e.id] ? `<span class="xp-rank" title="${esc(ranks[e.id].rank.name)}">${badge(ranks[e.id].rank, 22)}</span>` : ''}
-        <span class="row-btns">${xp.onPick ? `<button class="btn sq xp-tick ${k >= 0 ? 'on' : ''}" data-act="xp-toggle" data-id="${e.id}" aria-label="${k >= 0 ? 'Picked' : 'Pick'} ${esc(e.name)}">${k >= 0 ? k + 1 : '+'}</button>` : ''}${btn('?', 'ex-info', { data: `data-id="${e.id}"`, cls: 'sq' })}</span>
-      </div>`;
-    }).join('');
+    const items = base.filter((e) => (e.cat || 'Custom') === c);
+    return items.length ? `<div class="sub-head">${esc(c)}</div>` + items.map((e) => xpRow(e, ranks)).join('') : '';
   }).join('');
-  return byCat || '<p class="empty">No exercises match.</p>';
+  return simHtml + byCat || '<p class="empty">No exercises match.</p>';
 }
 function renderExPicker() {
   const cats = [...EX_CATS, 'Custom'];
-  return win(xp.onPick ? 'Add Exercise' : 'Exercise Library', `
-    <div class="search-row"><input id="xp-q" class="inp grow" type="search" placeholder="Search exercises..." value="${esc(xp.q)}" data-input="xp-q" autocomplete="off"></div>
+  const title = xp.title || (xp.onPick ? 'Add Exercise' : 'Exercise Library');
+  return win(esc(title), `
+    ${xp.single && xp.replaceOf ? `<p class="small muted xp-hint">Tap the exercise to swap in. It takes the same spot, sets and reps.</p>` : ''}
+    <div class="search-row"><input id="xp-q" class="inp grow" type="search" placeholder="Search ${allExercises().length} exercises..." value="${esc(xp.q)}" data-input="xp-q" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></div>
     <div class="grid2">
       ${select('cat', [['', 'All types'], ...cats.map((c) => [c, c])], xp.cat, { data: 'data-change="xp-cat"' })}
       ${select('mus', [['', 'All muscles'], ...Object.entries(MUSCLES).map(([k, m]) => [k, m.name])], xp.mus || '', { data: 'data-change="xp-mus"' })}
     </div>
     <div class="list" id="xp-list">${xpList()}</div>
     <div class="btn-row">${btn('+ Create exercise', 'xp-create')}</div>
-    ${xp.onPick ? `<div class="xp-bar" id="xp-bar">${xpBar()}</div>` : ''}
+    ${xp.onPick && !xp.single ? `<div class="xp-bar" id="xp-bar">${xpBar()}</div>` : ''}
   `, { cls: 'full-win', close: 'modal-close', ico: 'book' });
 }
 // Typing only refreshes the list - the search box is never redrawn, so fast typing can't drop letters
@@ -581,7 +635,9 @@ on({
   'xp-cat': (el) => { xp.cat = el.value; refreshXp(); },
   'xp-mus': (el) => { xp.mus = el.value; refreshXp(); },
   'xp-toggle': (el) => {
-    const id = el.dataset.id; const k = xp.sel.indexOf(id);
+    const id = el.dataset.id;
+    if (xp.single) { if (xp.onPick) { buzz(HAPTIC.press); xp.onPick([id]); } return; }
+    const k = xp.sel.indexOf(id);
     if (k >= 0) xp.sel.splice(k, 1); else xp.sel.push(id);
     buzz(HAPTIC.press);
     refreshXp();
@@ -627,8 +683,10 @@ function openExInfo(id) {
   const meta = EX_META[id];
   const mus = meta ? `<p class="small"><b>Works:</b> ${esc(meta.m.map((k) => MUSCLES[k].name).join(', '))}${meta.s.length ? ` <span class="muted">· helps: ${esc(meta.s.map((k) => MUSCLES[k].name).join(', '))}</span>` : ''}</p>` : '';
   const rk = exerciseRanks().find((x) => x.exId === id);
+  const aka = (ALIASES[id] || '').split('|').filter(Boolean).slice(0, 4).map(titleCase);
   openModal(() => win(esc(ex.name), `
     ${mus}
+    ${aka.length ? `<p class="small muted">Also called: ${esc(aka.join(', '))}</p>` : ''}
     ${rk ? `<button class="row rk-row" data-act="rk-open" data-id="${esc(id)}">${badge(rk.rank, 26)}<span class="row-main"><span class="row-name" style="color:${rk.rank.color}">${esc(rk.rank.name)}</span><span class="row-sub">Tap for your rank graph and standards</span></span></button>` : isRanked(id) ? '<p class="muted small">Ranked lift - log a set to get your rank.</p>' : ''}
     ${ex.why ? `<p class="why">${esc(ex.why)}</p>` : ''}
     ${ex.cues && ex.cues.length ? group('Coaching cues', `<ol class="cues">${ex.cues.map((c) => `<li>${esc(c)}</li>`).join('')}</ol>`) : ''}
@@ -828,7 +886,7 @@ function renderTplEditor() {
     <div class="te-list">
       ${te.items.map((it, i) => `
         <div class="te-row">
-          <span class="te-name">${i + 1}. ${esc(getEx(it.ex).name)}</span>
+          <div class="te-head"><span class="te-name">${i + 1}. ${esc(getEx(it.ex).name)}</span><button class="btn te-swap" data-act="te-swap" data-i="${i}" aria-label="Replace ${esc(getEx(it.ex).name)}">⇄ Replace</button></div>
           <div class="te-ctl">
             <input class="inp te-sets" type="number" inputmode="numeric" value="${it.sets}" data-change="te-val" data-i="${i}" data-k="sets" aria-label="Sets">
             <span>x</span>
@@ -850,6 +908,10 @@ on({
   'te-up': (el) => { const i = Number(el.dataset.i); if (i > 0) [te.items[i - 1], te.items[i]] = [te.items[i], te.items[i - 1]]; drawModals(); },
   'te-down': (el) => { const i = Number(el.dataset.i); if (i < te.items.length - 1) [te.items[i + 1], te.items[i]] = [te.items[i], te.items[i + 1]]; drawModals(); },
   'te-del': (el) => { te.items.splice(Number(el.dataset.i), 1); drawModals(); },
+  'te-swap': (el) => {
+    const it = te.items[Number(el.dataset.i)]; if (!it) return;
+    openExPicker(([id]) => { it.ex = id; closeModal(); drawModals(); }, { single: true, replaceOf: it.ex, title: `Replace ${getEx(it.ex).name}` });
+  },
   'te-add': () => openExPicker((ids) => { for (const id of ids) te.items.push({ ex: id, sets: 3, reps: '8' }); closeModal(); drawModals(); }),
   'te-save': () => {
     const n = document.getElementById('te-name'); if (n) te.name = n.value.trim() || te.name;
@@ -868,33 +930,114 @@ export function resetProgram() {
 }
 
 // ================= Plate calculator =================
-const pc = { w: 225, bar: 45 };
-const PLATE_CLS = { 45: 'p45', 35: 'p35', 25: 'p25', 10: 'p10', 5: 'p5', 2.5: 'p2' };
-function openPlates(w) {
-  pc.w = w || pc.w;
+// Barbells, or the adjustable dumbbell handle ('db': its weight and plate sizes are in Settings - default a
+// 5.5 lb handle with 5 / 2.5 / 1.5 lb plates). Type a target to see what to load, or tap plates to build a total.
+const pc = { w: 225, dw: 15.5, bar: '45' };
+const PLATE_CLS = { 45: 'p45', 35: 'p35', 25: 'p25', 10: 'p10', 5: 'p5', 2.5: 'p2', 1.5: 'p1', 1.25: 'p1' };
+const lbTxt = (v) => String(Math.round(v * 100) / 100);
+function openPlates(w, bar) {
+  if (bar) pc.bar = String(bar);
+  if (w > 0) { if (pc.bar === 'db') pc.dw = w; else pc.w = w; }
   openModal(renderPlates);
 }
+function pcCfg() {
+  if (pc.bar === 'db') { const d = dbSet(S.settings); return { db: true, base: d.w, plates: d.plates, set: d, total: pc.dw }; }
+  return { db: false, base: Number(pc.bar) || 45, plates: BAR_PLATES, total: pc.w };
+}
 function renderPlates() {
-  const { plates, leftover } = platesFor(pc.w, pc.bar);
-  const vis = plates.map((p) => `<span class="pl ${PLATE_CLS[p]}" title="${p}">${p}</span>`).join('');
-  return win('Plate Calculator', `
+  const c = pcCfg();
+  const { plates, leftover } = platesFor(c.total, c.base, c.plates);
+  const made = Math.round((c.base + 2 * plates.reduce((a, p) => a + p, 0)) * 100) / 100;
+  const plateBtn = (p) => `<button class="pl ${PLATE_CLS[p] || 'p1'}" data-act="pc-rm" data-p="${p}" aria-label="Take off a pair of ${p} lb plates">${lbTxt(p)}</button>`;
+  const vis = plates.map(plateBtn).join('');
+  const thing = c.db ? 'handle' : 'bar';
+  // quick totals: barbell classics, or a spread of weights the dumbbell set can actually make
+  let quick;
+  if (c.db) {
+    const lad = ladder(c.base, c.plates, c.set.max > 0 ? c.set.max : c.base + 50);
+    const picks = [];
+    for (let k = 1; k <= 7; k++) { const t = c.base + 5 * k; const x = lad.reduce((b, v) => (Math.abs(v - t) < Math.abs(b - t) ? v : b), lad[0]); if (x > c.base && !picks.includes(x)) picks.push(x); }
+    quick = picks;
+  } else quick = [135, 185, 225, 275, 315, 365, 405];
+  const near = leftover ? nearestTotals(c) : null;
+  const sum = plates.length ? `${lbTxt(c.base)} ${thing} + 2 × (${plates.map(lbTxt).join(' + ')}) = <b>${lbTxt(made)} lb</b>` : `Just the ${thing}: <b>${lbTxt(c.base)} lb</b>`;
+  return win(c.db ? 'Dumbbell Plates' : 'Plate Calculator', `
     <div class="grid2">
-      ${field('Total weight (lb)', `<input class="inp" type="number" inputmode="decimal" value="${pc.w}" data-change="pc-w">`)}
-      ${field('Bar', select('bar', [['45', 'Barbell 45'], ['35', 'Light bar 35'], ['55', 'Trap bar 55'], ['60', 'Trap bar 60'], ['25', 'EZ bar 25']], pc.bar, { data: 'data-change="pc-bar"' }))}
+      ${field(c.db ? 'One dumbbell (lb)' : 'Total weight (lb)', `<input class="inp" id="pc-total" type="number" inputmode="decimal" step="0.5" value="${lbTxt(c.total)}" data-change="pc-w">`)}
+      ${field('Bar', select('bar', BARS.map(([v, l]) => [v, v === 'db' ? `Dumbbell ${lbTxt(dbSet(S.settings).w)}` : l]), pc.bar, { data: 'data-change="pc-bar"' }))}
     </div>
-    <div class="chips">${[135, 185, 225, 275, 315, 365, 405].map((v) => `<button class="btn chip ${pc.w === v ? 'on' : ''}" data-act="pc-set" data-v="${v}">${v}</button>`).join('')}</div>
-    <div class="bar-vis sunken"><span class="sleeve"></span>${vis || '<span class="muted">just the bar</span>'}</div>
-    <p class="big-cal">Each side: <b class="vt">${plates.length ? plates.join(' + ') : '0'}</b></p>
-    ${leftover ? `<p class="muted small">Can't make exactly ${pc.w} - ${leftover} lb left over.</p>` : ''}
-    <div class="btn-row">${btn('Close', 'modal-close', { cls: 'grow' })}</div>
+    <div class="chips pc-quick">${quick.map((v) => `<button class="btn chip ${Math.abs(c.total - v) < 0.01 ? 'on' : ''}" data-act="pc-set" data-v="${v}">${lbTxt(v)}</button>`).join('')}</div>
+    ${c.db ? `<div class="bar-vis sunken db-vis" aria-label="The dumbbell: plates on both sides of the handle">${plates.length ? '' : '<span class="db-empty muted small">just the handle</span>'}<span class="db-side db-left">${[...plates].reverse().map((p) => plateBtn(p)).join('')}</span><span class="db-collar"></span><span class="db-grip"></span><span class="db-collar"></span><span class="db-side">${vis}</span></div>`
+      : `<div class="bar-vis sunken" aria-label="Plates on one side"><span class="sleeve"></span>${vis || `<span class="muted small">just the ${thing}</span>`}</div>`}
+    <p class="big-cal">Each side: <b class="vt">${plates.length ? plates.map(lbTxt).join(' + ') : '0'}</b></p>
+    <p class="small pc-sum">${sum}${c.db ? ` <span class="muted">· pair ${lbTxt(made * 2)} lb</span>` : ''}</p>
+    ${c.total < c.base ? `<p class="muted small">That's lighter than the ${thing} (${lbTxt(c.base)} lb).</p>`
+      : leftover ? `<p class="small pc-warn">Can't make exactly ${lbTxt(c.total)} with these plates.${near.below != null || near.above != null ? ' Closest:' : ''}</p>
+        <div class="chips">${[near.below, near.above].filter((v) => v != null).map((v) => `<button class="btn chip" data-act="pc-set" data-v="${v}">${lbTxt(v)} lb</button>`).join('')}</div>` : ''}
+    <div class="sub-head">Tap to add a pair</div>
+    <div class="chips pc-add">${c.plates.map((p) => `<button class="btn chip" data-act="pc-add" data-p="${p}" aria-label="Add a pair of ${p} lb plates">+${lbTxt(p)}</button>`).join('')}${btn('Clear', 'pc-clear', { cls: 'chip' })}</div>
+    <p class="muted small">Tap a plate on the ${thing} to take that pair off.</p>
+    <div class="btn-row">${c.db ? btn('My dumbbell set', 'db-set-edit', { ico: 'gear' }) : ''}${btn('Close', 'modal-close', { cls: 'grow' })}</div>
   `, { cls: 'dialog', close: 'modal-close', ico: 'plate' });
 }
+function nearestTotals(c) {
+  return nearest(c.total, c.base, c.plates, c.db && c.set.max > 0 ? c.set.max : undefined);
+}
+const pcSetTotal = (v) => { if (pc.bar === 'db') pc.dw = Math.max(0, v); else pc.w = Math.max(0, v); };
 on({
-  'pc-w': (el) => { pc.w = num(el.value, pc.w); drawModals(); },
-  'pc-bar': (el) => { pc.bar = num(el.value, 45); drawModals(); },
-  'pc-set': (el) => { pc.w = Number(el.dataset.v); drawModals(); },
+  'pc-w': (el) => { pcSetTotal(num(el.value, pcCfg().total)); drawModals(); },
+  'pc-bar': (el) => {
+    const was = pc.bar; pc.bar = el.value;
+    if (pc.bar === 'db' && was !== 'db' && !(pc.dw > 0)) pc.dw = dbSet(S.settings).w + 10;
+    drawModals();
+  },
+  'pc-set': (el) => { pcSetTotal(Number(el.dataset.v)); buzz(HAPTIC.press); drawModals(); },
+  'pc-add': (el) => {
+    const c = pcCfg();
+    const { plates } = platesFor(c.total, c.base, c.plates);
+    const now = c.base + 2 * plates.reduce((a, p) => a + p, 0);   // start from what's really on the bar
+    pcSetTotal(Math.round((now + 2 * Number(el.dataset.p)) * 100) / 100);
+    buzz(HAPTIC.press); drawModals();
+  },
+  'pc-rm': (el) => {
+    const c = pcCfg();
+    const { plates } = platesFor(c.total, c.base, c.plates);
+    const now = c.base + 2 * plates.reduce((a, p) => a + p, 0);
+    pcSetTotal(Math.round(Math.max(c.base, now - 2 * Number(el.dataset.p)) * 100) / 100);
+    buzz(HAPTIC.press); drawModals();
+  },
+  'pc-clear': () => { pcSetTotal(pcCfg().base); drawModals(); },
+  // the adjustable dumbbell set: handle weight, plate sizes, heaviest it loads to, and whether the coach uses it
+  'db-set-edit': () => openModal(renderDbSet),
+  'db-set-save': () => {
+    const f = document.getElementById('dbs'); if (!f) return;
+    const w = num(f.elements.w.value, 0);
+    const plates = String(f.elements.plates.value).split(/[,\s/]+/).map(Number).filter((p) => p > 0 && p < 100);
+    if (!(w > 0 && w < 100)) { toast('Enter the handle weight in lb', 'warn'); return; }
+    if (!plates.length) { toast('Enter at least one plate size', 'warn'); return; }
+    S.settings.dbHandle = { w, plates: [...new Set(plates)].sort((a, b) => b - a), max: Math.max(0, num(f.elements.max.value, 0)), coach: f.elements.coach.checked };
+    save(); closeModal(); drawModals(); rerender();
+    toast('Dumbbell set saved', 'check');
+  },
+  'db-set-reset': () => { delete S.settings.dbHandle; save(); closeModal(); drawModals(); rerender(); },
 });
-
+function renderDbSet() {
+  const d = dbSet(S.settings);
+  const lad = ladder(d.w, d.plates, d.max > 0 ? d.max : d.w + 30).slice(0, 12);
+  return win('My Dumbbell Set', `
+    <form id="dbs" onsubmit="return false">
+      <p class="small muted">For an adjustable dumbbell: the empty handle plus the plates that fit on it.</p>
+      <div class="grid2">
+        ${field('Handle weight (lb)', `<input class="inp" name="w" type="number" inputmode="decimal" step="0.1" value="${lbTxt(d.w)}">`)}
+        ${field('Heaviest per dumbbell (lb, optional)', `<input class="inp" name="max" type="number" inputmode="decimal" step="0.5" value="${d.max || ''}" placeholder="no limit">`)}
+      </div>
+      ${field('Plate sizes (lb, comma between)', `<input class="inp" name="plates" inputmode="decimal" value="${esc(d.plates.map(lbTxt).join(', '))}">`)}
+      <label class="check"><input type="checkbox" name="coach" ${d.coach ? 'checked' : ''}><span>Auto weight &amp; reps uses this set: dumbbell exercises only suggest weights it can make</span></label>
+      <p class="small">Weights it makes: <span class="vt">${lad.map(lbTxt).join(', ')}${lad.length === 12 ? ' ...' : ''}</span></p>
+      <div class="btn-row">${btn('Save', 'db-set-save', { cls: 'primary grow', type: 'submit' })}${btn('Reset', 'db-set-reset')}${btn('Cancel', 'modal-close')}</div>
+    </form>
+  `, { cls: 'dialog', close: 'modal-close', ico: 'dumbbell' });
+}
 // Clock tick for the workout screen
 export function tickWorkoutClock() {
   const el = document.getElementById('wo-clock');
