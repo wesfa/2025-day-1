@@ -114,16 +114,40 @@ export function drawModals() {
   try { drawNow(); } finally { drawing = false; }
   if (drawAgain) { drawAgain = false; drawModals(); }
 }
+// A closed window leaves a copy behind for a moment that folds away (CSS .m-out), so closing has motion
+// too - while the real stack is already updated (nothing waits on the animation). The copy can't be
+// tapped and has no ids, so it never answers for the live window underneath.
+// (It also drops the modal-wrap class, so nothing that looks for open windows can find it.)
+function ghost(nodes) {
+  if (!nodes.length || reduceMotion()) return;
+  let box = document.getElementById('modal-ghosts');
+  if (!box) { box = document.createElement('div'); box.id = 'modal-ghosts'; box.setAttribute('aria-hidden', 'true'); document.body.appendChild(box); }
+  for (const n of nodes) {
+    const body = n.querySelector('.win-body');
+    const top = body ? Number(body.dataset.st || body.scrollTop) : 0;   // moving the node resets its scroll
+    n.classList.remove('m-in', 'modal-wrap'); n.classList.add('modal-ghost'); n.removeAttribute('data-modal');
+    n.querySelectorAll('[id]').forEach((x) => x.removeAttribute('id'));
+    n.querySelectorAll('[data-act],[data-change],[data-input]').forEach((x) => { x.removeAttribute('data-act'); x.removeAttribute('data-change'); x.removeAttribute('data-input'); });
+    box.appendChild(n);
+    if (body) body.scrollTop = top;
+    setTimeout(() => n.remove(), 200);
+  }
+}
+const reduceMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 function drawNow() {
   const el = root();
   if (!el) return;
-  if (!stack.length) { el.innerHTML = ''; document.body.classList.remove('has-modal'); return; }
+  const prevCount = el.children.length;
+  if (!stack.length) { ghost([...el.children]); el.innerHTML = ''; document.body.classList.remove('has-modal'); return; }
   document.body.classList.add('has-modal');
   // Keep scroll position of the top modal body across re-renders
   const prevBody = el.querySelector('.modal-wrap:last-child .win-body');
   const prevScroll = prevBody ? prevBody.scrollTop : 0;
-  const prevCount = el.children.length;
-  el.innerHTML = stack.map((m, i) => `<div class="modal-wrap ${m.opts.full ? 'full' : ''}" style="z-index:${100 + i}" data-modal="${i}"><div class="modal-back" ${m.opts.sticky ? '' : 'data-act="modal-close"'}></div>${m.render()}</div>`).join('');
+  const gone = prevCount > stack.length ? [...el.children].slice(stack.length) : [];
+  for (const g of gone) { const b = g.querySelector('.win-body'); if (b) b.dataset.st = b.scrollTop; }   // read before it's detached
+  // only a window that has just opened gets the opening animation (a redraw of one already open doesn't)
+  el.innerHTML = stack.map((m, i) => `<div class="modal-wrap ${m.opts.full ? 'full' : ''} ${i >= prevCount ? 'm-in' : ''}" style="z-index:${100 + i}" data-modal="${i}"><div class="modal-back" ${m.opts.sticky ? '' : 'data-act="modal-close"'}></div>${m.render()}</div>`).join('');
+  ghost(gone);
   if (prevCount === stack.length) {
     const body = el.querySelector('.modal-wrap:last-child .win-body');
     if (body) body.scrollTop = prevScroll;

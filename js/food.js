@@ -8,6 +8,17 @@ const optNum = (v) => (v === '' || v == null || !Number.isFinite(parseFloat(v)) 
 
 // Fiber / sodium / potassium: a small strip under protein / carbs / fat (they matter, just less).
 // Fiber and potassium are goals (going past is fine); sodium is a max. One short note only when needed.
+// Protein / carbs / fat: the same block on Today and in the Food diary
+export function macroGrid(t, tg) {
+  return `<div class="mac-grid today-macs">
+    ${[['p', 'Protein'], ['c', 'Carbs'], ['f', 'Fat']].map(([m, l]) => `
+      <div class="macro">
+        <span class="mac-l c-${m}">${l}</span>
+        ${bar(t[m], tg[m], { cls: 'thin m-' + m, label: l })}
+        <span class="mac-v"><b class="vt">${r0(t[m])}</b>/${tg[m]}g</span>
+      </div>`).join('')}
+  </div>`;
+}
 export function microStrip(t, tg) {
   const cell = ([m, l, u]) => `<div class="mi">
       <span class="mi-l c-${m}">${m === 'na' ? 'Sodium (max)' : l}</span>
@@ -28,7 +39,7 @@ import './swipe.js';
 import { openAI } from './ai.js';
 import { addFoodToGrocery } from './grocery.js';
 import { allMenuFoods, menuFood } from './fastfood.js';
-import { goalSuggestion } from './weight.js';
+import { goalSuggestion, goalSuggestionBox } from './weight.js';
 import { scaleServing, mainAmount, fraction } from './serving.js';
 import { startBusy, skBlock, skLine, skRows, skLabel, busyStrip, handoff } from './wait.js';
 
@@ -89,24 +100,22 @@ export function renderFood() {
       <button class="btn sq" data-act="diary-day" data-d="1" aria-label="Next day">${icon('right', 10)}</button>
     </div>
     ${tg.dayType ? `<div class="day-type"><span class="tag dt-${tg.dayType}">${tg.dayType === 'train' ? 'Training day' : 'Rest day'}</span><span class="muted small">goal ${fmt(tg.cal)} kcal</span></div>` : ''}
+    ${high && left >= 0 ? goalSuggestionBox(high, 'food', t.cal) : ''}
     <div class="panel sunken summary">
       <div class="sum-row"><span>Eaten <b class="vt">${fmt(t.cal)}</b></span><span>Goal <b class="vt">${fmt(tg.cal)}</b></span><span class="${high ? 'caution' : ''}">${left >= 0 ? 'Left' : 'Over'} <b class="vt ${left < 0 ? 'bad' : ''}">${fmt(Math.abs(left))}</b></span></div>
 
       ${bar(t.cal, tg.cal)}
-      ${high && left >= 0 ? `<div class="caution-note"><span>Your weight trend says this goal is too high: ${fmt(Math.max(0, high.then.cal - t.cal))} left on today's new goal of ${fmt(high.then.cal)}.</span>${btn('Use it', 'goal-adjust', { cls: 'primary', data: `data-d="${high.delta}"` })}</div>` : ''}
-      <div class="mac-grid">
-        ${['p', 'c', 'f'].map((m) => `<div><span class="mac-l c-${m}">${{ p: 'Protein', c: 'Carbs', f: 'Fat' }[m]}</span>${bar(t[m], tg[m], { cls: 'thin m-' + m })}<span class="mac-v"><b class="c-${m}">${r0(t[m])}</b>/${tg[m]}g</span></div>`).join('')}
-      </div>
+      ${macroGrid(t, tg)}
       ${microStrip(t, tg)}
     </div>
     <p class="muted small diary-hint">Tap a food to change the amount or move it. Swipe it left to delete.</p>
     ${meals}
     ${group('Tools', `<div class="btn-grid">
       ${btn('AI photo log', 'ai-open', { ico: 'camera', data: `data-meal="${mealForNow()}" data-date="${k}"` })}
-      ${btn('Quick add kcal', 'quick-add', { data: `data-meal="${mealForNow()}"` })}
+      ${btn('Quick add kcal', 'quick-add', { ico: 'flame', data: `data-meal="${mealForNow()}"` })}
       ${btn('Fast food mode', 'ff-open', { ico: 'burger', data: `data-meal="${mealForNow()}"` })}
       ${btn('Grocery list', 'nav', { ico: 'cart', data: 'data-to="#/grocery"' })}
-      ${btn('My foods', 'my-foods')}
+      ${btn('My foods', 'my-foods', { ico: 'star' })}
       ${btn('Weekly report', 'weekly', { ico: 'trophy' })}
     </div>`)}
   `, { ico: 'burger' });

@@ -169,7 +169,7 @@ export function renderGrocery() {
 
   return win('Grocery List', `
     <div class="sg-stores"><span class="muted small">Shopping at</span>
-      <div class="chips">${STORES.map(([k, l], i) => `<button class="btn chip ${k === store ? 'on' : ''}" data-act="sg-store" data-s="${k}">${k === 'any' ? l : `${i + 1}. ${l}`}</button>`).join('')}</div>
+      <div class="chips sg-stores">${STORES.map(([k, l], i) => `<button class="btn chip ${k === store ? 'on' : ''}" data-act="sg-store" data-s="${k}">${k === 'any' ? l : `${i + 1}. ${l}`}</button>`).join('')}</div>
     </div>
     ${group('Your last 7 days', rv.days < 3
       ? '<p class="muted small">Log food for a few days and this list adapts to what you\'re missing. For now it\'s a balanced list for a lifting athlete.</p>'

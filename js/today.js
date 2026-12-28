@@ -6,7 +6,7 @@ import { dayKey, esc, r0, r1, fmt, longDate, buzz, isStandalone, fmtTime } from 
 import { win, group, bar, btn, on, rerender, toast } from './ui.js';
 import { icon } from './icons.js';
 import { foodIco } from './foodicons.js';
-import { openAddFood, openFoodDetail, mealForNow, microStrip } from './food.js';
+import { openAddFood, openFoodDetail, mealForNow, microStrip, macroGrid } from './food.js';
 import { logWeight, weightStats, goalSuggestion, goalSuggestionBox } from './weight.js';
 import { planCard, planDay, weekCard } from './focus.js';
 import { dueNow, dateRule, DATE_KINDS } from './reminders.js';
@@ -101,17 +101,20 @@ export function renderToday() {
   const showInstall = !isStandalone() && !(S.settings.hideInstallUntil > Date.now());
   const backupDue = Date.now() - (S.settings.lastBackup || S.created || Date.now()) > 14 * DAY && !(S.settings.hideBackupUntil > Date.now());
   const showSky = S.settings.theme === 'dusk' && !S.settings.loc && !(S.settings.hideSkyUntil > Date.now());
-  const nudges = `
-    ${showSky ? `<div class="alert soft nudge">${icon('sun', 16)}<span>Show the real sky and weather where you live?</span>${btn('Use my location', 'sky-gps')}<button class="btn sq" data-act="hide-sky" aria-label="Not now">${icon('close', 8)}</button></div>` : ''}
-    ${showInstall ? `<div class="alert soft nudge">${icon('phone', 16)}<span>Put Macros on your home screen for full-screen + offline.</span>${btn('How', 'install-help')}<button class="btn sq" data-act="hide-install" aria-label="Dismiss">${icon('close', 8)}</button></div>` : ''}
-    ${backupDue ? `<div class="alert soft nudge">${icon('floppy', 16)}<span>Back up your data (it only lives on this phone).</span>${btn('Backup', 'backup-export')}<button class="btn sq" data-act="hide-backup" aria-label="Later">${icon('close', 8)}</button></div>` : ''}`;
+  // one nudge at a time (the most useful first), under the day's numbers so they lead
+  const nudgeList = [
+    showSky ? `<div class="alert soft nudge">${icon('sun', 16)}<span>Show the real sky and weather where you live?</span>${btn('Use my location', 'sky-gps')}<button class="btn sq" data-act="hide-sky" aria-label="Not now">${icon('close', 8)}</button></div>` : '',
+    showInstall ? `<div class="alert soft nudge">${icon('phone', 16)}<span>Put Macros on your home screen for full-screen + offline.</span>${btn('How', 'install-help')}<button class="btn sq" data-act="hide-install" aria-label="Dismiss">${icon('close', 8)}</button></div>` : '',
+    backupDue ? `<div class="alert soft nudge">${icon('floppy', 16)}<span>Back up your data (it only lives on this phone).</span>${btn('Backup', 'backup-export')}<button class="btn sq" data-act="hide-backup" aria-label="Later">${icon('close', 8)}</button></div>` : '',
+  ];
+  // a backup that's due beats the setup nudges
+  const nudges = (backupDue ? nudgeList[2] : nudgeList.find(Boolean)) || '';
 
   return `
   <div class="today-hero">
     <div class="th-hello">${hello}</div>
     <div class="th-date">${esc(longDate(new Date()))}${st ? ` <span class="th-streak">${icon('flame', 14)} ${st}-day streak</span>` : ''}</div>
   </div>
-  ${nudges}
   ${planTop ? plan : ''}
   ${win(hello, `
     <div class="today-top">
@@ -125,26 +128,20 @@ export function renderToday() {
       <span class="muted small">${tg.dayType === 'train' && liftLine(k) ? `${liftLine(k).replace('Lift', 'lift')} · ` : ''}${tg.atFloor ? 'at the minimum' : `${tg.dayDelta > 0 ? '+' : ''}${fmt(tg.dayDelta)} kcal${tg.dayType === 'train' ? ' for lifting' : ''}`}</span>` : ''}
       ${due.length ? `<span class="due-now">${icon('bell', 14)} ${due.map((r) => esc(r.label)).join(' · ')}</span>` : ''}
     </div>` : ''}
-    ${gsug ? goalSuggestionBox(gsug, true) : ''}
+    ${gsug ? goalSuggestionBox(gsug, 'today') : ''}
     <div class="cal-box panel sunken">
       <div class="cal-nums">
         <div><span>Eaten</span><b class="vt">${fmt(t.cal)}</b></div>
         <div class="cal-op">/</div>
         <div><span>Goal</span><b class="vt">${fmt(tg.cal)}</b></div>
-        <div class="cal-left ${left.cal < 0 ? 'bad' : gsug && gsug.pc.status === 'fast' ? 'caution' : ''}"><span>${left.cal >= 0 ? (gsug && gsug.pc.status === 'fast' ? 'Left (goal too high)' : 'Left') : 'Over'}</span><b class="vt">${fmt(Math.abs(left.cal))}</b>${gsug && left.cal >= 0 ? `<small class="cal-new"><b>${fmt(Math.max(0, gsug.then.cal - t.cal))}</b> on new goal</small>` : ''}</div>
+        <div class="cal-left ${left.cal < 0 ? 'bad' : gsug && gsug.pc.status === 'fast' ? 'caution' : ''}"><span>${left.cal >= 0 ? 'Left' : 'Over'}</span><b class="vt">${fmt(Math.abs(left.cal))}</b>${gsug && left.cal >= 0 ? `<small class="cal-new">${fmt(Math.max(0, gsug.then.cal - t.cal))} on the new goal</small>` : ''}</div>
       </div>
       ${bar(t.cal, tg.cal, { label: 'Calories' })}
     </div>
-    <div class="mac-grid today-macs">
-      ${[['p', 'Protein'], ['c', 'Carbs'], ['f', 'Fat']].map(([m, l]) => `
-        <div class="macro">
-          <span class="mac-l c-${m}">${l}</span>
-          ${bar(t[m], tg[m], { cls: 'thin m-' + m, label: l })}
-          <span class="mac-v"><b class="vt c-${m}">${r0(t[m])}</b>/${tg[m]}g</span>
-        </div>`).join('')}
-    </div>
+    ${macroGrid(t, tg)}
     ${microStrip(t, tg)}
   `, { ico: 'calendar', cls: 'today-main' })}
+  ${nudges}
 
   ${win('Log Food', `
     ${btn('Snap a photo - AI logs it', 'ai-open', { cls: 'primary wide ai-cta', ico: 'camera', data: `data-meal="${mealForNow()}"` })}

@@ -428,7 +428,7 @@ export function renderFocus() {
        <p class="muted small">Phone face down or in another room. The time is on the taskbar too.</p>
        <div class="btn-row">${btn('Stop early', 'fx-stop', { cls: 'danger' })}</div>`
     : `<div class="chips fx-len">${LENGTHS.map((m) => `<button class="btn chip ${len === m ? 'on' : ''}" data-act="fx-len" data-m="${m}">${m} min</button>`).join('')}</div>
-       ${p && tasksLeft(p) ? `<div class="fx-pick">${p.tasks.filter((t) => !t.done).map((t) => btn(`Work on: ${t.text}`, 'fx-start', { cls: 'wide', data: `data-task="${t.id}"` })).join('')}</div>` : ''}
+       ${p && tasksLeft(p) ? `<div class="fx-pick">${p.tasks.filter((t) => !t.done).map((t) => btn(`Work on: ${esc(t.text)}`, 'fx-start', { cls: 'wide fx-task', ico: 'play', data: `data-task="${t.id}"` })).join('')}</div>` : ''}
        <div class="btn-row">${btn(`Start ${len}-min block`, 'fx-start', { cls: 'primary grow', ico: 'hourglass' })}</div>
        <p class="muted small">Each finished block adds ${EARN_BLOCK} min to your break bank (+${EARN_TASK} per must-do you check off). Short blocks are easier to start than "do homework".</p>`;
   const planHtml = p && p.tasks.length

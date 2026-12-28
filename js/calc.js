@@ -60,7 +60,6 @@ export function weeklyRate(entries) {
 }
 
 // Plates per side for a target barbell weight
-export const PLATES = [45, 35, 25, 10, 5, 2.5];
 export { platesFor } from './plates.js';   // plate math lives in plates.js (barbells + adjustable dumbbells)
 
 // Daily fiber / sodium / potassium targets (US Dietary Reference Intakes).

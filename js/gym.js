@@ -287,6 +287,11 @@ on({
       if (rpeAsk && rpeAsk.i === i && rpeAsk.j === j) rpeAsk = null;
     }
     save(); rerender();
+    if (s.done) {   // the tick pops and the row flashes (CSS .pop)
+      const b = document.querySelector(`.chk[data-i="${i}"][data-j="${j}"]`);
+      if (b) { b.classList.add('pop'); const row = b.closest('.set'); if (row) row.classList.add('pop'); }
+      const ask = document.querySelector('.rpe-pick'); if (ask) ask.classList.add('pop');
+    }
   },
   // A new set copies the last set's numbers, ready to check off. With auto weight & reps on, a set added after a
   // finished one gets the coach's numbers instead (adjusted for how hard the last set was).
@@ -575,7 +580,7 @@ function xpRow(e, ranks, via = null) {
   const k = xp.sel.indexOf(e.id);
   const m = musclesOf(e).map((x) => MUSCLES[x] && MUSCLES[x].name).filter(Boolean).slice(0, 2).join(', ');
   const eq = EX_META[e.id] && EQUIPMENT[EX_META[e.id].eq];
-  const sub = via ? `aka ${titleCase(via)}` : [m, eq].filter(Boolean).join(' · ') || e.cat;
+  const sub = via ? `aka: ${titleCase(via)}` : [m, eq].filter(Boolean).join(' · ') || e.cat;
   const act = xp.onPick ? 'xp-toggle' : 'ex-info';
   const tick = !xp.onPick ? ''
     : xp.single ? `<button class="btn sq xp-tick" data-act="xp-toggle" data-id="${e.id}" aria-label="Swap in ${esc(e.name)}">⇄</button>`

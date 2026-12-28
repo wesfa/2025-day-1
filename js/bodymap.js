@@ -10,7 +10,7 @@ const LETTER = {
 };
 // sets per week -> heat level
 export const HEAT = [
-  { min: 0, color: '#3f4b7c', label: 'none' },
+  { min: 0, color: '#5a4a3e', label: 'none' },
   { min: 0.5, color: '#9ad7b5', label: '1-2' },   // cool mint so a light touch reads apart from 3-5
   { min: 3, color: '#ffc14d', label: '3-5' },
   { min: 6, color: '#ff9a3c', label: '6-9' },
@@ -18,9 +18,9 @@ export const HEAT = [
   { min: 15, color: '#ff3b6b', label: '15+' },
 ];
 // light skin, outline and seams like an anatomy chart; muscles coloured by heat
-const SKIN = '#d5d9e4';
-const LINE = '#d5d9e4';
-const SHORTS = '#2b3047';
+const SKIN = '#dccfbe';
+const LINE = '#dccfbe';
+const SHORTS = '#2e241d';
 export const heatOf = (sets) => HEAT.reduce((lvl, h, i) => (sets >= h.min ? i : lvl), 0);
 
 
@@ -94,7 +94,7 @@ export function radarSvg(regions, size = 260) {
 
 // Tiny body for a calendar square: half resolution, a plain dim silhouette with the worked muscles lit up.
 // Cached, since a month of days repeats the same few patterns.
-const MINI_BODY = '#666c84';
+const MINI_BODY = '#7a6a5c';
 const miniCache = {};
 export function miniBodySvg(view, vol) {
   const rows = view === 'back' ? BODY_BACK : BODY_FRONT;

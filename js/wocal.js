@@ -11,6 +11,10 @@ import { workoutMuscles } from './strength.js';
 import { miniBodySvg } from './bodymap.js';
 import { startWorkout, openWorkoutDetail, volume, volCell, hhmmOf, atTime, LENGTHS, lenOptions } from './gym.js';
 
+// a calendar day shows one small body: the side (front or back) that did the most work
+const BACK = ['lats', 'upperback', 'traps', 'reardelts', 'lowerback', 'glutes', 'hams', 'calves', 'triceps'];
+const sideOf = (vol) => { let b = 0, f = 0; for (const [m, v] of Object.entries(vol || {})) { if (BACK.includes(m)) b += v; else f += v; } return b > f ? 'back' : 'front'; };
+
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const cal = { y: null, m: null };   // the month on screen (null = this month)
 function shown() {
@@ -68,7 +72,7 @@ export function calendarGroup() {
     const cls = ['cal-c', ws.length ? 'has' : '', plan ? 'plan' : '', lift ? 'lift' : '', k === today ? 'today' : '', k > today ? 'future' : '', clip && clip.from === k ? 'src' : ''].filter(Boolean).join(' ');
     // a trained day shows a tiny front + back body with the muscles it hit lit up
     const mv = ws.length ? workoutMuscles(...ws) : null;
-    const tag = mv && mv.sets ? `<span class="cal-bodies">${miniBodySvg('front', mv.vol)}${miniBodySvg('back', mv.vol)}</span>${ws.length > 1 ? '<b class="cal-x2">x2</b>' : ''}`
+    const tag = mv && mv.sets ? `<span class="cal-bodies">${miniBodySvg(sideOf(mv.vol), mv.vol)}</span>${ws.length > 1 ? '<b class="cal-x2">x2</b>' : ''}`
       : ws.length ? `<b class="cal-tag">${esc(abbr(ws[0].name))}</b>` : plan ? `<b class="cal-tag">${esc(abbr(plan.name))}</b>` : lift ? '<i class="cal-dot"></i>' : '';
     const src = clip && clip.from === k;   // the day the copy came from: solid amber + a copy mark (dashed = planned)
     const label = `${prettyDay(k)}${ws.length ? `: ${ws.map((w) => w.name).join(', ')}` : plan ? `: planned ${plan.name}` : lift ? ': lift day' : ''}${src ? ' (copied)' : ''}`;

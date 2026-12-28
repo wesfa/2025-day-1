@@ -151,6 +151,7 @@ on({
 // The first screen takes the start-up skeleton's place with a quick wipe instead of a blink
 let booted = false;
 function bootHandoff() { if (booted) return; booted = true; handoff($app); }
+let scrTimer = 0;
 function render() {
   bootHandoff();
   if (!S.setupDone) {
@@ -175,6 +176,14 @@ function render() {
   const sameRoute = r === lastRoute;
   const y = window.scrollY;
   $app.innerHTML = SCREENS[r].render();
+  // a different screen draws its windows in (CSS #app.scr-in); a redraw of the same screen doesn't
+  if (lastRoute && !sameRoute) {
+    // between taskbar tabs it comes in from the side of the tab you picked; anything else, from the right
+    const a = tabIndex(lastRoute), b = tabIndex(r);
+    $app.style.setProperty('--scr-dx', a >= 0 && b >= 0 && b < a ? '-12px' : '12px');
+    $app.classList.remove('scr-in'); void $app.offsetWidth; $app.classList.add('scr-in');
+    clearTimeout(scrTimer); scrTimer = setTimeout(() => $app.classList.remove('scr-in'), 400);
+  }
   renderTaskbar(r);
   if (SCREENS[r].after) SCREENS[r].after();
   window.scrollTo(0, sameRoute ? y : 0);
@@ -185,9 +194,14 @@ function render() {
 }
 setRerender(render);
 
+const tabIndex = (r) => TASKS.findIndex(([k]) => k === r || (k === 'gym' && r === 'workout'));
+let tbIdx = -1;   // the tab the amber marker sat on last time, so it can step across to the new one
 function renderTaskbar(r) {
   const act = activeWorkout();
   const gymRoute = act ? 'workout' : 'gym';
+  const idx = tabIndex(r);
+  const ind = idx < 0 ? '' : `<i class="tb-ind ${tbIdx >= 0 && tbIdx !== idx ? 'move' : ''}" style="--from:${tbIdx < 0 ? idx : tbIdx};--to:${idx}" aria-hidden="true"></i>`;
+  tbIdx = idx;
   $task.innerHTML = `
     <button class="btn start-btn ${$start.classList.contains('open') ? 'on' : ''}" data-act="start">${icon(S.settings.theme === 'island' ? 'palm' : 'sun', 20)}<span>Start</span></button>
     <div class="tasks">
@@ -195,7 +209,7 @@ function renderTaskbar(r) {
         const target = k === 'gym' ? gymRoute : k;
         const on = r === k || (k === 'gym' && r === 'workout');
         return `<button class="btn task ${on ? 'on' : ''} ${k === 'gym' && act ? 'live' : ''}" data-act="nav" data-to="#/${target}">${icon(ic, 20)}<span>${l}</span></button>`;
-      }).join('')}
+      }).join('')}${ind}
     </div>
     <button class="tray sunken" data-act="tray" aria-label="Clock"><span id="tray-snd">${trayIcon()}</span><span id="clock">${clockNow()}</span></button>`;
 }
@@ -226,6 +240,7 @@ function toggleStart(open) {
   const isOpen = open ?? !$start.classList.contains('open');
   if (isOpen) renderStart();
   $start.classList.toggle('open', isOpen);
+  document.body.classList.toggle('sm-open', isOpen);   // dims the page behind the menu (tap it to close)
   const b = $task.querySelector('.start-btn');
   if (b) b.classList.toggle('on', isOpen);
 }

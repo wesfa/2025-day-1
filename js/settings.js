@@ -22,7 +22,7 @@ function dbSummary() {
 
 const fmtN = (n) => Math.round(n || 0).toLocaleString('en-US');
 
-export const APP_VERSION = '1.42.0';
+export const APP_VERSION = '1.43.0';
 
 export const THEMES = {
   dusk: 'City (live sky)',
@@ -155,7 +155,7 @@ export function renderSettings() {
     ${show('more', group('Training', `
       <label class="check"><input type="checkbox" data-change="set-coach" ${S.settings.coach !== false ? 'checked' : ''}><span>Auto weight &amp; reps: the app picks each set from how hard the last one felt (RPE)</span></label>
       <div class="row static set-db"><span class="row-main"><span class="row-name">My dumbbell set</span><span class="row-sub">${esc(dbSummary())}</span></span>${btn('Edit', 'db-set-edit')}</div>
-      ${field('Training for', select('trainGoal', [['muscle', 'Muscle gain - 6-15 reps, 2-4 hard sets'], ['strength', 'Strength - the program\'s reps (e.g. 5 x 5)']], S.settings.trainGoal || 'muscle', { data: 'data-change="set-goal"' }))}
+      ${field('Training for', select('trainGoal', [['muscle', 'Muscle gain · 6-15 reps'], ['strength', 'Strength · program reps']], S.settings.trainGoal || 'muscle', { data: 'data-change="set-goal"' }))}
       <p class="muted small">Explosive lifts (cleans, jumps, push press) always keep the program's reps at RPE 7 so they stay fast.</p>`))}
 
     ${show('more', group('Reminders', `<p>Weigh-in, meal, and gym reminders that skip school and work hours.</p>${btn('Open Reminders', 'nav', { data: 'data-to="#/reminders"', ico: 'bell', cls: 'wide' })}`))}

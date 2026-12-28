@@ -101,26 +101,29 @@ export function goalSuggestion() {
   S.targets.adj = keep;
   return { want, cur, delta, pc, ate: Math.round(ate), now, then };
 }
-// compact = two lines for Today; the full box (Weight, weekly report) previews today's new numbers
-export function goalSuggestionBox(s, compact = false) {
+// One coach card everywhere (Today, Food, Weight, weekly report): the action on top, why underneath, "Use it" on the
+// right. mode: 'today' (short), 'food' (with what's left on the new goal; pass eaten), anything else = the full card
+// with today's new numbers previewed underneath.
+export function goalSuggestionBox(s, mode = 'full', eaten = 0) {
   if (!s) return '';
+  if (mode === true) mode = 'today';
   const r = (v) => `${v > 0 ? '+' : ''}${r1(v)}`;
   const n = (v) => Math.round(v).toLocaleString('en-US');
   const fast = s.pc.status === 'fast';
   const diff = Math.round(Math.abs(s.ate - s.want) / 10) * 10;
-  const lead = `${fast ? 'Gaining' : 'Only gaining'} ${r1(s.pc.rate)} lb/wk on ~${n(s.ate)} a day (last 2 weeks; plan ${r1(s.pc.plan)}).`;
-  const text = compact
-    ? `${r(s.pc.rate)} lb/wk on ~${n(s.ate)}/day (plan ${r(s.pc.plan)})<br><b class="nw">Eat ~${n(diff)} ${fast ? 'less' : 'more'} &rarr;</b> ${s.then.cal === s.want ? `<span class="nw">${n(s.want)} today?</span>` : `<span class="nw">${n(s.want)}/day ·</span> <span class="nw">today ${n(s.then.cal)}?</span>`}`
-    : `${lead}<br><b>Eat ~${n(diff)} ${fast ? 'less' : 'more'}: about ${n(s.want)} on a normal day.</b> Log drinks and sauces too.
-       <span class="ga-prev">Today's goal ${n(s.now.cal)} &rarr; <b>${n(s.then.cal)}</b> kcal${s.then.dayType === 'train' ? ` (lift days +${n(s.then.dayDelta)})` : s.then.atFloor ? ' (rest days stay at the minimum)' : ''} · carbs ${s.now.c} &rarr; ${s.then.c}g · fat ${s.now.f} &rarr; ${s.then.f}g · protein stays ${s.then.p}g</span>`;
-  if (compact) {
-    // Today: one small context line, then the action and the button
-    return `<div class="alert soft goal-adj compact">
-      <div class="ga-top">${icon('scale', 14)}<span>${r(s.pc.rate)}/wk on ~${n(s.ate)}/day, plan ${r(s.pc.plan)}</span>${btn('Use it', 'goal-adjust', { cls: 'primary', data: `data-d="${s.delta}"` })}</div>
-      <div class="ga-act"><b>Eat ~${n(diff)} ${fast ? 'less' : 'more'} &rarr;</b> ${s.then.cal === s.want ? `${n(s.want)} today?` : `${n(s.want)}/day (today ${n(s.then.cal)})?`}</div>
-    </div>`;
-  }
-  return `<div class="alert soft goal-adj">${icon('scale', 16)}<span>${text}</span>${btn('Use it', 'goal-adjust', { cls: 'primary', data: `data-d="${s.delta}"` })}</div>`;
+  const head = `Eat ~${n(diff)} ${fast ? 'less' : 'more'} &rarr; ${n(s.want)}/day`;
+  const why = `${r(s.pc.rate)} lb/wk on ~${n(s.ate)}/day (plan ${r(s.pc.plan)})`;
+  const sub = mode === 'today' ? `${why}${s.then.cal === s.want ? '' : ` · today ${n(s.then.cal)}`}`
+    : mode === 'food' ? `${why} · ${n(Math.max(0, s.then.cal - eaten))} left on today's new goal of ${n(s.then.cal)}`
+      : `${fast ? 'Gaining' : 'Only gaining'} ${r1(s.pc.rate)} lb/wk on ~${n(s.ate)} a day (last 2 weeks; plan ${r1(s.pc.plan)}). Log drinks and sauces too.`;
+  const more = mode === 'today' || mode === 'food' ? ''
+    : `<p class="cc-more">Today's goal ${n(s.now.cal)} &rarr; <b>${n(s.then.cal)}</b> kcal${s.then.dayType === 'train' ? ` (lift days +${n(s.then.dayDelta)})` : s.then.atFloor ? ' (rest days stay at the minimum)' : ''} · carbs ${s.now.c} &rarr; ${s.then.c}g · fat ${s.now.f} &rarr; ${s.then.f}g · protein stays ${s.then.p}g</p>`;
+  return `<div class="coach-card goal-adj">
+    <span class="cc-ico">${icon('scale', 16)}</span>
+    <div class="cc-txt"><b class="cc-head">${head}</b><span class="cc-sub">${sub}</span></div>
+    ${btn('Use it', 'goal-adjust', { cls: 'primary', data: `data-d="${s.delta}"` })}
+    ${more}
+  </div>`;
 }
 
 export function renderWeight() {

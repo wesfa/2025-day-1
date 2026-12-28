@@ -151,9 +151,14 @@ function endSwipe(e) {
   wrap.classList.remove('swiping');
   if (document.activeElement && row.contains(document.activeElement)) document.activeElement.blur();
   if (armed && dx < -row.offsetWidth * DEL_AT) {
+    // the row steps off, then the gap closes in steps so the rows below don't jump (CSS .gone / .collapse)
+    wrap.classList.add('gone', 'open');
     row.style.transform = 'translateX(-110%)';
-    wrap.classList.add('open');
     const trash = wrap.querySelector('.swipe-trash');
+    setTimeout(() => {
+      wrap.style.height = `${wrap.offsetHeight}px`; void wrap.offsetHeight;
+      wrap.classList.add('collapse'); wrap.style.height = '0px';
+    }, 60);
     setTimeout(() => trash && trash.click(), 160);
   } else if (dx < -48) {
     wrap.classList.remove('arm');

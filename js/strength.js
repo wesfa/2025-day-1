@@ -14,8 +14,8 @@ import { EX_META, MUSCLES, REGIONS } from './exlib.js';
 import { dayKey, parseDay, addDays } from './util.js';
 
 export const TIERS = [
-  { name: 'Iron', color: '#8f8f96' }, { name: 'Bronze', color: '#cd7f3e' }, { name: 'Silver', color: '#c4ced8' },
-  { name: 'Gold', color: '#ffc94a' }, { name: 'Platinum', color: '#4fe0c8' }, { name: 'Diamond', color: '#7fb2ff' },
+  { name: 'Iron', color: '#acacb5' }, { name: 'Bronze', color: '#cd7f3e' }, { name: 'Silver', color: '#c4ced8' },
+  { name: 'Gold', color: '#ffc94a' }, { name: 'Platinum', color: '#4fe0c8' }, { name: 'Diamond', color: '#9cc4ff' },
   { name: 'Champion', color: '#ff6fd6' },
 ];
 const DIVS = ['III', 'II', 'I'];
