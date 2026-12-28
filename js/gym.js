@@ -5,7 +5,7 @@ import { e1rm } from './calc.js';
 import { BARS, BAR_PLATES, platesFor, dbSet, ladder, nearest } from './plates.js';
 import { rank } from './search.js';
 import { dayKey, addDays, parseDay, prettyDay, esc, r0, num, fmt, uid, fmtDuration, fmtLength, nwPairs, buzz, HAPTIC, toMin, fmtTime, inSentence } from './util.js';
-import { win, group, btn, field, select, on, actions, openModal, closeModal, closeAllModals, rerender, drawModals, toast, confirmBox, msgBox, beep, unlockAudio, formData, go } from './ui.js';
+import { win, group, hint, btn, field, select, on, actions, openModal, closeModal, closeAllModals, rerender, drawModals, toast, confirmBox, msgBox, beep, unlockAudio, formData, go } from './ui.js';
 import { icon } from './icons.js';
 import { MUSCLES, EQUIPMENT, EX_META, ALIASES, isAssist, exSearchDoc } from './exlib.js';
 import { exerciseRanks, isRanked, workoutMuscles, mainMuscles, helperMuscles } from './strength.js';
@@ -247,8 +247,8 @@ export function renderWorkout() {
       : w.past ? `<div class="wo-past">${icon('calendar', 14)}<span>Logging for <b>${esc(inSentence(prettyDay(w.date)))}</b>, ${fmtTime(hhmmOf(w.start))} · ${fmtLength(w.past.len * 60000)} <button class="link-btn" data-act="past-edit" data-id="${w.id}">change</button></span></div>` : ''}
     <div class="wo-head panel sunken">
       ${w.past || w.edit ? '' : `<span>${icon('hourglass', 16)} <b class="vt" id="wo-clock">${fmtDuration(Date.now() - w.start)}</b></span>`}
-      <span>Sets <b class="vt">${doneSets}/${allSets}</b></span>
-      <span>Vol <b class="vt">${fmt(volume(w))}</b></span>
+      <span>Sets <b class="vt"><i data-tk="sets">${doneSets}</i>/${allSets}</b></span>
+      <span>Vol <b class="vt" data-tk="vol">${fmt(volume(w))}</b></span>
     </div>
     ${blocks || '<p class="empty">Add an exercise to get started.</p>'}
     <div class="btn-row">${btn('+ Add exercise', 'wo-add-ex', { cls: 'wide' })}</div>
@@ -326,7 +326,7 @@ on({
     const eq = ex.type === 'weight' && EX_META[e.ex] ? EX_META[e.ex].eq : '';
     const bar = eq === 'barbell' || eq === 'dumbbell';   // plates make sense on a bar or an adjustable dumbbell
     const pick = await msgBox({
-      title: ex.name, ico: 'dumbbell', text: '<p class="muted small">Tip: swipe a set left to delete it.</p>', stack: true,
+      title: ex.name, ico: 'dumbbell', text: hint('setswipe', 'Swipe a set left to delete it.') || '<p class="muted small">What do you want to do?</p>', stack: true,
       buttons: [['⇄ Replace exercise', 'replace'], ...(i > 0 ? [['↑ Move up', 'up']] : []), ...(i < w.ex.length - 1 ? [['↓ Move down', 'down']] : []), ...(bar ? [[eq === 'dumbbell' ? 'Dumbbell plate calculator' : 'Plate calculator', 'plates']] : []), ['Remove exercise', 'remove', 'danger'], ['Cancel', false]],
     });
     if (pick === 'replace') replaceInWorkout(i);
@@ -615,15 +615,15 @@ function renderExPicker() {
   const cats = [...EX_CATS, 'Custom'];
   const title = xp.title || (xp.onPick ? 'Add Exercise' : 'Exercise Library');
   return win(esc(title), `
-    ${xp.single && xp.replaceOf ? `<p class="small muted xp-hint">Tap the exercise to swap in. It takes the same spot, sets and reps.</p>` : ''}
+    ${xp.single && xp.replaceOf ? hint('replace', 'Tap the exercise to swap in. It takes the same spot, sets and reps.') : ''}
     <div class="search-row"><input id="xp-q" class="inp grow" type="search" placeholder="Search ${allExercises().length} exercises..." value="${esc(xp.q)}" data-input="xp-q" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></div>
     <div class="grid2">
       ${select('cat', [['', 'All types'], ...cats.map((c) => [c, c])], xp.cat, { data: 'data-change="xp-cat"' })}
       ${select('mus', [['', 'All muscles'], ...Object.entries(MUSCLES).map(([k, m]) => [k, m.name])], xp.mus || '', { data: 'data-change="xp-mus"' })}
     </div>
     <div class="list" id="xp-list">${xpList()}</div>
-    <div class="btn-row">${btn('+ Create exercise', 'xp-create')}</div>
-    ${xp.onPick && !xp.single ? `<div class="xp-bar" id="xp-bar">${xpBar()}</div>` : ''}
+    ${xp.onPick && !xp.single ? `<div class="btn-row">${btn('+ Create exercise', 'xp-create')}</div><div class="xp-bar" id="xp-bar">${xpBar()}</div>`
+    : `<div class="btn-row sheet-foot">${btn('+ Create exercise', 'xp-create')}${btn('Done', 'modal-close', { cls: 'sheet-done' })}</div>`}
   `, { cls: 'full-win', close: 'modal-close', ico: 'book' });
 }
 // Typing only refreshes the list - the search box is never redrawn, so fast typing can't drop letters
@@ -904,7 +904,7 @@ function renderTplEditor() {
         </div>`).join('') || '<p class="empty">No exercises yet.</p>'}
     </div>
     <div class="btn-row">${btn('+ Add exercise', 'te-add', { cls: 'wide' })}</div>
-    <div class="btn-row">${btn('Save', 'te-save', { cls: 'primary grow' })}${btn('Delete day', 'te-remove', { cls: 'danger' })}${btn('Cancel', 'modal-close')}</div>
+    <div class="btn-row mb-pair">${btn('Cancel', 'modal-close')}${btn('Delete day', 'te-remove', { cls: 'danger-fill' })}${btn('Save', 'te-save', { cls: 'primary' })}</div>
   `, { cls: 'full-win', close: 'modal-close', ico: 'dumbbell' });
 }
 on({

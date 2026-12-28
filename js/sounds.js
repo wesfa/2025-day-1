@@ -333,7 +333,7 @@ export function renderSounds() {
     ${nowBar()}
     <label class="field ss-master"><span class="field-label">Volume</span>
       <input type="range" min="0" max="100" step="1" value="${c.master}" data-input="ss-master" data-change="ss-keep" aria-label="Volume"></label>
-    ${group('Sleep timer', `<div class="chips ss-timer">${TIMERS.map((m) => `<button class="btn chip ${c.timer === m ? 'on' : ''}" data-act="ss-timer" data-v="${m}">${tmin(m)}</button>`).join('')}</div>
+    ${group('Sleep timer', `<div class="chips seg ss-timer">${TIMERS.map((m) => `<button class="btn chip ${c.timer === m ? 'on' : ''}" data-act="ss-timer" data-v="${m}">${tmin(m)}</button>`).join('')}</div>
       <p class="muted small">${c.timer ? `Fades out over the last minute, then stops.` : 'Plays until you stop it.'}</p>`)}
     ${group('Mixes', `<div class="chips ss-mixes">${PRESETS.map((p) => `<button class="btn chip ${sameSet(p.mix, c.mix) ? 'on' : ''}" data-act="ss-load" data-preset="${p.id}">${esc(p.name)}</button>`).join('')}</div>
       ${saved ? `<div class="group-sub muted small">Your mixes</div><div class="chips ss-mine">${saved}</div>` : ''}

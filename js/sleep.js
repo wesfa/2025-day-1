@@ -177,7 +177,7 @@ export function sleepCard({ compact = false } = {}) {
 }
 
 function qualityChips(cur, act) {
-  return `<div class="chips sl-q">${[1, 2, 3, 4, 5].map((q) => `<button class="btn chip ${cur === q ? 'on' : ''}" data-act="${act}" data-v="${q}">${QUALITY[q]}</button>`).join('')}</div>`;
+  return `<div class="chips seg sl-q">${[1, 2, 3, 4, 5].map((q) => `<button class="btn chip ${cur === q ? 'on' : ''}" data-act="${act}" data-v="${q}">${QUALITY[q]}</button>`).join('')}</div>`;
 }
 
 // ================= Sleep screen =================
@@ -242,23 +242,25 @@ export function renderSleep() {
 
 // Bars for the last 14 nights against the goal line
 function chart() {
-  const W = 300; const Hh = 120; const top = 8; const base = 100; const max = 12 * 60;
+  // hour labels get their own gutter on the left, so bars and the goal line never run through them
+  const W = 300; const Hh = 120; const top = 8; const base = 100; const max = 12 * 60; const G = 26;
   const y = (m) => base - (Math.min(m, max) / max) * (base - top);
-  const n = 14; const bw = W / n;
+  const n = 14; const bw = (W - G) / n; const gap = 3;
   const goal = goalH() * 60;
   let bars = '';
   for (let i = 0; i < n; i++) {
     const k = addDays(dayKey(), -(n - 1 - i));
     const night = S.sleep.log[k];
     const m = night ? nightMins(night) : 0;
-    const x = i * bw + bw * 0.18;
-    if (m) bars += `<rect class="sl-bar ${m >= goal - 10 ? 'ok' : m < goal - 120 ? 'low' : ''}" x="${x.toFixed(1)}" y="${y(m).toFixed(1)}" width="${(bw * 0.64).toFixed(1)}" height="${(base - y(m)).toFixed(1)}"/>`;
-    else bars += `<rect class="sl-none" x="${x.toFixed(1)}" y="${base - 2}" width="${(bw * 0.64).toFixed(1)}" height="2"/>`;
-    bars += `<text class="sl-day" x="${(i * bw + bw / 2).toFixed(1)}" y="${base + 13}" text-anchor="middle">${DOW1[parseDay(addDays(k, -1)).getDay()]}</text>`;   // labelled by the night it started
+    const x = G + i * bw + gap / 2;
+    const w = (bw - gap).toFixed(1);
+    if (m) bars += `<rect class="sl-bar ${m >= goal - 10 ? 'ok' : m < goal - 120 ? 'low' : ''}" x="${x.toFixed(1)}" y="${y(m).toFixed(1)}" width="${w}" height="${(base - y(m)).toFixed(1)}"/>`;
+    else bars += `<rect class="sl-none" x="${x.toFixed(1)}" y="${base - 2}" width="${w}" height="2"/>`;
+    bars += `<text class="sl-day" x="${(G + i * bw + bw / 2).toFixed(1)}" y="${base + 14}" text-anchor="middle">${DOW1[parseDay(addDays(k, -1)).getDay()]}</text>`;   // labelled by the night it started
   }
   const gy = y(goal).toFixed(1);
-  const grid = [6, 9, 12].map((hh) => `<line class="sl-grid" x1="0" x2="${W}" y1="${y(hh * 60).toFixed(1)}" y2="${y(hh * 60).toFixed(1)}"/><text class="sl-ax" x="2" y="${Math.max(10, y(hh * 60) - 2).toFixed(1)}">${hh}h</text>`).join('');
-  return `<svg class="sl-chart" viewBox="0 0 ${W} ${Hh}" width="100%" role="img" aria-label="Hours slept, last 14 nights">${grid}${bars}<line class="sl-goal" x1="0" x2="${W}" y1="${gy}" y2="${gy}"/></svg>`;
+  const grid = [6, 9, 12].map((hh) => `<line class="sl-grid" x1="${G}" x2="${W}" y1="${y(hh * 60).toFixed(1)}" y2="${y(hh * 60).toFixed(1)}"/><text class="sl-ax" x="${G - 5}" y="${(y(hh * 60) + 4).toFixed(1)}" text-anchor="end">${hh}h</text>`).join('');
+  return `<svg class="sl-chart" viewBox="0 0 ${W} ${Hh}" width="100%" role="img" aria-label="Hours slept, last 14 nights">${grid}${bars}<line class="sl-goal" x1="${G}" x2="${W}" y1="${gy}" y2="${gy}"/></svg>`;
 }
 
 // ================= Log / edit a night =================

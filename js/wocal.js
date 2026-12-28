@@ -4,7 +4,7 @@
 import { S, save, getEx, activeWorkout, doneWorkouts, plannedLift, plannedWo, nextTemplate } from './store.js';
 import { dayKey, parseDay, prettyDay, esc, fmt, uid, fmtTime, fmtLength, buzz, HAPTIC, abbr, keepDay } from './util.js';
 export { abbr };
-import { win, group, btn, field, select, on, openModal, closeAllModals, drawModals, rerender, toast, go } from './ui.js';
+import { win, group, hint, btn, field, select, on, openModal, closeAllModals, drawModals, rerender, toast, go } from './ui.js';
 import { icon } from './icons.js';
 import { setLiftDay, usualLift } from './lift.js';
 import { workoutMuscles } from './strength.js';
@@ -94,7 +94,7 @@ export function calendarGroup() {
     <div class="cal-grid">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((x) => `<span class="cal-dow">${x}</span>`).join('')}${cells}</div>
     <p class="cal-sum small">${all.length ? `<b>${all.length}</b> workout${all.length > 1 ? 's' : ''} · <b>${sets}</b> sets · <b>${fmt(vol)}</b> lb` : '<span class="muted">No workouts logged this month.</span>'}</p>
     <p class="cal-key muted small"><span><i class="ck has"></i>trained</span><span><i class="ck plan"></i>planned</span><span><i class="ck lift"></i>lift day</span>${clip ? '<span><i class="ck src"></i>copied</span>' : ''}</p>
-    ${clip ? '' : '<p class="muted small">Tap a day to open its workout - <b>Edit</b> to change sets, <b>Copy</b> to reuse it on another day.</p>'}
+    ${clip ? '' : hint('wocal', 'Tap a day to open its workout - <b>Edit</b> to change sets, <b>Copy</b> to reuse it on another day.')}
   </div>`;
 }
 

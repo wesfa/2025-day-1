@@ -165,10 +165,9 @@ export function measureGroup() {
       ${PARTS.map(([p, l]) => field(`${l}${p === 'waist' ? '' : ' <span class="muted">(optional)</span>'}`, numInput(p, today ? today[p] ?? '' : '', { step: 0.25, placeholder: last && num(last[1][p]) ? r1(num(last[1][p])) : 'in' }))).join('')}
       <div class="btn-row">${btn(today ? 'Update' : 'Save', 'ms-save', { cls: 'primary grow', type: 'submit' })}</div>
     </form>
-    <p class="muted small">Tape snug, not tight. Waist at the belly button, relaxed, first thing in the morning. Arm and thigh at the biggest point.</p>
     ${bf != null && S.profile.sex !== 'f' ? `<p>Estimated body fat: <b class="vt">${r1(bf)}%</b> <span class="muted small">(tape method from waist, neck and height - rough)</span></p>` : ''}
     ${rows ? `<p class="muted small">Tap a past entry to delete it.</p>${rows}` : ''}
-  `);
+  `, { hint: ['tape', 'Tape snug, not tight. Waist at the belly button, relaxed, first thing in the morning. Arm and thigh at the biggest point.'] });
 }
 
 on({

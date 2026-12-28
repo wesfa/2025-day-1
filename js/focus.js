@@ -6,7 +6,7 @@
 import { S, save, plannedLift } from './store.js';
 import { setLiftDay } from './lift.js';
 import { dayKey, addDays, parseDay, fmtTime, toMin, esc, uid, buzz, HAPTIC, DOW, prettyDay } from './util.js';
-import { win, group, btn, field, on, openModal, closeModal, drawModals, rerender, toast, confirmBox, go, beep } from './ui.js';
+import { win, group, hint, btn, field, on, openModal, closeModal, drawModals, rerender, toast, confirmBox, go, beep } from './ui.js';
 import { icon } from './icons.js';
 
 const EARN_BLOCK = 15;   // minutes of guilt-free break per finished focus block
@@ -136,7 +136,7 @@ function weekList() {
       <input class="inp" id="wk-new" maxlength="60" placeholder="Add a task for this week" autocomplete="off" aria-label="New task for this week">
       ${btn('+ Add', 'wk-add', { type: 'submit' })}
     </form>
-    <p class="fp-status">${list.length ? (left ? `${left} to go this week` : `${icon('check', 14)} All done for the week.`) : '<span class="muted">Anything to get done this week - homework, forms, errands. Weekend must-dos you don\'t finish land here on Monday.</span>'}</p>`;
+    <p class="fp-status">${list.length ? (left ? `${left} to go this week` : `${icon('check', 14)} All done for the week.`) : '<span class="muted small">Homework, forms, errands. Unfinished weekend must-dos land here Monday.</span>'}</p>`;
 }
 // Today: every weekday; on the weekend (the day's plan comes first) only while something's left
 export function weekCard() {
@@ -171,7 +171,7 @@ function renderPlanEditor() {
   const k = fpd.k;
   return win(`Plan ${esc(prettyDay(k))}`, `
     <form id="fp-f" onsubmit="return false">
-      <p class="muted small">What makes the day a win: homework, a workout, chores. Most important first, and add as many as you need. Small and specific ("finish history reading") beats big and vague ("do homework").</p>
+      ${hint('fpwin', 'What makes the day a win: homework, a workout, chores. Most important first. Small and specific ("finish history reading") beats big and vague ("do homework").')}
       <div class="fp-rows">${fpd.rows.map((v, i) => `
         <div class="fp-row"><span class="fp-n">${i + 1}.</span><input class="inp" name="task" value="${esc(v)}" maxlength="60" placeholder="${v ? '' : hintFor(i)}" aria-label="Task ${i + 1}">${fpd.rows.length > 1 ? `<button type="button" class="btn sq" data-act="fp-row-del" data-i="${i}" aria-label="Remove task ${i + 1}">${icon('close', 8)}</button>` : ''}</div>`).join('')}
       </div>
@@ -277,7 +277,7 @@ export function quitPatterns(log) {
 function quitGroup() {
   const q = F().quit;
   if (!q) {
-    return group('Quit streak', `<p class="muted small">Trying to stop something? Track your days here. It stays private: the name you give it only shows on this screen - never in notifications or on the opening screen.</p>
+    return group('Quit streak', `<p class="muted small">Trying to stop something? Track your days here - privately.</p>
       <div class="btn-row">${btn('Start a streak', 'fq-new', { ico: 'flame' })}</div>`);
   }
   const d = streakDays(q);
@@ -399,7 +399,7 @@ function openCheckin() {
     <p><b>Did you get your must-dos done this weekend?</b></p>
     <div class="chips fc-did">${DID.map((l, i) => `<button class="btn chip ${c.did === i ? 'on' : ''}" data-act="fc-pick" data-q="did" data-v="${i}">${l}</button>`).join('')}</div>
     <p><b>How do you feel about the weekend?</b></p>
-    <div class="chips fc-feel">${FEEL.slice(1).map((l, i) => `<button class="btn chip ${c.feel === i + 1 ? 'on' : ''}" data-act="fc-pick" data-q="feel" data-v="${i + 1}">${l}</button>`).join('')}</div>
+    <div class="chips seg fc-feel">${FEEL.slice(1).map((l, i) => `<button class="btn chip ${c.feel === i + 1 ? 'on' : ''}" data-act="fc-pick" data-q="feel" data-v="${i + 1}">${l}</button>`).join('')}</div>
     <p class="muted small">Shows up in your weekly report so you can see what makes a good weekend.</p>
     <div class="btn-row">${btn('Save', 'fc-save', { cls: 'primary grow' })}${btn('Cancel', 'modal-close')}</div>
   `, { cls: 'dialog', close: 'modal-close', ico: 'trophy' }));
@@ -425,12 +425,10 @@ export function renderFocus() {
   const timer = a
     ? `<div class="fx-big"><b class="vt" id="fx-time">${mmss(a.end - Date.now())}</b><span class="muted small">${a.task && p && p.tasks.find((t) => t.id === a.task) ? esc(p.tasks.find((t) => t.id === a.task).text) : 'Focus block'}</span></div>
        <div class="progress thin"><div class="fill" id="fx-fill" style="width:${Math.min(100, ((Date.now() - a.start) / (a.end - a.start)) * 100)}%"></div></div>
-       <p class="muted small">Phone face down or in another room. The time is on the taskbar too.</p>
        <div class="btn-row">${btn('Stop early', 'fx-stop', { cls: 'danger' })}</div>`
-    : `<div class="chips fx-len">${LENGTHS.map((m) => `<button class="btn chip ${len === m ? 'on' : ''}" data-act="fx-len" data-m="${m}">${m} min</button>`).join('')}</div>
+    : `<div class="chips seg fx-len">${LENGTHS.map((m) => `<button class="btn chip ${len === m ? 'on' : ''}" data-act="fx-len" data-m="${m}">${m} min</button>`).join('')}</div>
        ${p && tasksLeft(p) ? `<div class="fx-pick">${p.tasks.filter((t) => !t.done).map((t) => btn(`Work on: ${esc(t.text)}`, 'fx-start', { cls: 'wide fx-task', ico: 'play', data: `data-task="${t.id}"` })).join('')}</div>` : ''}
-       <div class="btn-row">${btn(`Start ${len}-min block`, 'fx-start', { cls: 'primary grow', ico: 'hourglass' })}</div>
-       <p class="muted small">Each finished block adds ${EARN_BLOCK} min to your break bank (+${EARN_TASK} per must-do you check off). Short blocks are easier to start than "do homework".</p>`;
+       <div class="btn-row">${btn(`Start ${len}-min block`, 'fx-start', { cls: 'primary grow', ico: 'hourglass' })}</div>`;
   const planHtml = p && p.tasks.length
     ? `${taskList(k, p)}<p class="fp-status">${tasksLeft(p) ? `${tasksLeft(p)} to go${p.breakAt ? ` · break at <b>${fmtTime(p.breakAt)}</b>` : ''}` : `${icon('check', 14)} All done - the rest of today is yours.`}</p>
        <div class="btn-row">${btn('Edit plan', 'fp-edit', { data: `data-k="${k}"` })}</div>`
@@ -442,7 +440,7 @@ export function renderFocus() {
     ? `<div class="btn-row">${btn(planFor(tomorrow) ? `Edit ${DOW[parseDay(tomorrow).getDay()] === 'Sat' ? 'Saturday' : 'Sunday'}'s plan` : `Plan ${DOW[parseDay(tomorrow).getDay()] === 'Sat' ? 'Saturday' : 'Sunday'}`, 'fp-edit', { ico: 'calendar', data: `data-k="${tomorrow}"` })}</div>` : '';
   const wf = weekFocus();
   return win('Focus', `
-    ${group(a ? 'Focus block running' : 'Focus timer', timer)}
+    ${group(a ? 'Focus block running' : 'Focus timer', timer, { hint: a ? ['fxrun', 'Phone face down or in another room. The time is on the taskbar too.'] : ['fxbank', `Each finished block adds ${EARN_BLOCK} min to your break bank (+${EARN_TASK} per must-do you check off). Short blocks are easier to start than "do homework".`] })}
     ${group('Break bank', `<p class="fp-bank">${icon('hourglass', 14)} ${b.free ? '<b>Free day unlocked</b> - must-dos are done.' : `<b>${breakText(b.mins)}</b> of guilt-free break earned today`}</p>
       <p class="muted small">${b.blocks} block${b.blocks === 1 ? '' : 's'} today · ${wf.blocks} this week, incl. today. Spend it on YouTube, games, whatever - it's earned.</p>`)}
     ${group("Today's plan", planHtml + nextPlan)}

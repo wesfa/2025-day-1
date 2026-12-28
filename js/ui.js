@@ -2,6 +2,7 @@
 import { icon } from './icons.js';
 import { busyButton } from './wait.js';
 import { esc, clamp, r0 } from './util.js';
+import { S, save } from './store.js';
 
 // ---------- Action registry (event delegation) ----------
 // Any element with data-act="name" calls actions[name](el, event) on click.
@@ -32,8 +33,19 @@ export function win(title, body, { ico = '', cls = '', close = '', id = '' } = {
   </section>`;
 }
 
-export function group(label, body, { cls = '', right = '' } = {}) {
-  return `<section class="group ${cls} ${right ? 'has-right' : ''}"><div class="group-title">${label}</div>${right ? `<div class="group-right">${right}</div>` : ''}${body}</section>`;
+export function group(label, body, { cls = '', right = '', hint: h = null } = {}) {
+  const q = h ? hintQ(h[0]) : '';
+  return `<section class="group ${cls} ${right ? 'has-right' : ''}"><div class="group-title">${label}${q}</div>${right ? `<div class="group-right">${right}</div>` : ''}${h ? hint(h[0], h[1]) : ''}${body}</section>`;
+}
+
+// How-to tips show once as a balloon you can close; after that a small "?" in the section header brings it back
+const hintSeen = (id) => !!(S.hints && S.hints[id]);
+export function hint(id, html) {
+  if (hintSeen(id)) return '';
+  return `<div class="hint" role="note"><span class="hint-i" aria-hidden="true">?</span><div class="hint-t">${html}</div><button class="hint-x" data-act="hint-x" data-id="${id}" aria-label="Got it - hide this tip">${icon('close', 8)}</button></div>`;
+}
+export function hintQ(id) {
+  return hintSeen(id) ? `<button class="hint-q" data-act="hint-q" data-id="${id}" aria-label="Show the tip">?</button>` : '';
 }
 
 // Segmented Win95 progress bar
@@ -170,12 +182,18 @@ export function msgBox({ title = 'Macros', text = '', ico = 'warn', buttons = [[
     });
     openModal(() => win(esc(title), `
       <div class="msgbox"><div class="msgbox-ico">${icon(ico, 32)}</div><div class="msgbox-text">${text}</div></div>
-      <div class="btn-row ${stack ? 'mb-stack' : 'center'}">${buttons.map(([l, v, c]) => `<button class="btn ${c || ''}" data-act="${id}" data-v="${v}">${l}</button>`).join('')}</div>`,
+      <div class="btn-row ${stack ? 'mb-stack' : 'mb-pair'}">${buttons.map(([l, v, c]) => `<button class="btn ${c || ''}" data-act="${id}" data-v="${v}">${l}</button>`).join('')}</div>`,
     { cls: 'dialog', close: 'modal-close' }), { sticky: true, onClose: () => resolve(false) });
   });
 }
-export const confirmBox = (text, title = 'Confirm', yes = 'Yes', ico = 'warn') =>
-  msgBox({ title, text, ico, buttons: [[yes, true], ['Cancel', false]] });
+// Cancel on the left, the answer on the right; an answer that throws something away is red
+// (with no answer given, a question that starts "Delete ..." gets a Delete button instead of Yes)
+export function confirmBox(text, title = 'Confirm', yes = '', ico = 'warn') {
+  const verb = (String(text).match(/^(Delete|Remove|Replace|Restore|Turn off|Clear|Reset)\b/) || [])[1];
+  const label = yes || verb || 'Yes';
+  const bad = /^(delete|remove|clear|reset|erase|discard|replace)/i.test(label);
+  return msgBox({ title, text, ico, buttons: [['Cancel', false], [label, true, bad ? 'danger-fill' : 'primary']] });
+}
 
 export function promptBox({ title = 'Macros', label = '', value = '', type = 'text', placeholder = '' }) {
   return new Promise((resolve) => {
@@ -189,7 +207,7 @@ export function promptBox({ title = 'Macros', label = '', value = '', type = 'te
     openModal(() => win(esc(title), `
       <form onsubmit="return false">
         ${field(label, `<input id="${id}-in" class="inp" type="${type}" ${type === 'number' ? 'inputmode="decimal" step="any"' : ''} value="${esc(value)}" placeholder="${esc(placeholder)}" autofocus>`)}
-        <div class="btn-row center"><button type="submit" class="btn" data-act="${id}" data-v="ok">OK</button><button type="button" class="btn" data-act="${id}" data-v="cancel">Cancel</button></div>
+        <div class="btn-row mb-pair"><button type="button" class="btn" data-act="${id}" data-v="cancel">Cancel</button><button type="submit" class="btn primary" data-act="${id}" data-v="ok">OK</button></div>
       </form>`, { cls: 'dialog', close: 'modal-close' }), { sticky: true, onClose: () => resolve(null) });
   });
 }
@@ -209,6 +227,8 @@ export function toast(text, ico = 'check', opts = {}) {
   toastTimer = setTimeout(() => { el.classList.remove('show'); toastUndo = null; }, toastUndo ? 5000 : 2000);
 }
 on({
+  'hint-x': (el) => { S.hints = { ...(S.hints || {}), [el.dataset.id]: 1 }; save(); rerender(); },
+  'hint-q': (el) => { const h = { ...(S.hints || {}) }; delete h[el.dataset.id]; S.hints = h; save(); rerender(); },
   'toast-undo': () => {
     const fn = toastUndo; toastUndo = null;
     const el = document.getElementById('toast');

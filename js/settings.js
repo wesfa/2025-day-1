@@ -22,7 +22,7 @@ function dbSummary() {
 
 const fmtN = (n) => Math.round(n || 0).toLocaleString('en-US');
 
-export const APP_VERSION = '1.43.0';
+export const APP_VERSION = '1.44.0';
 
 export const THEMES = {
   dusk: 'City (live sky)',
@@ -471,23 +471,17 @@ export function renderReminders() {
   const pushOn = N.method === 'ntfy' && N.topic;
   return win('Reminders', `
     ${pushOn ? '' : `<div class="alert soft push-banner">${icon('bell', 16)}<span><b>Reminders can't buzz your phone yet.</b> Set up phone alerts (2 minutes, free).</span>${btn('Set up', 'rem-goto-push', { cls: 'primary' })}</div>`}
-    <p class="muted small">Tell Macros when you're at school or work. Reminders that land in those blocks get moved to right before or after, and nothing fires while you're asleep.</p>
     ${group('My week', `
       ${busyRows || '<p class="empty">No school/work blocks yet.</p>'}
       <div class="btn-row">${btn('+ Add school / work / practice', 'busy-add')}</div>
       <div class="grid2">
         ${field('Wake up', `<input class="inp" type="time" value="${sch.wake}" data-change="sch-wake">`)}
         ${field('Bedtime', `<input class="inp" type="time" value="${sch.sleep}" data-change="sch-sleep">`)}
-      </div>`)}
+      </div>`, { hint: ['remweek', 'Tell Macros when you\'re at school or work. Reminders that land in those blocks get moved to right before or after, and nothing fires while you\'re asleep.'] })}
     ${group('Days off & trips', `
-      <ul class="muted small kind-help">
-        <li><b>No school</b>: school blocks are skipped that day.</li>
-        <li><b>Early dismissal</b>: school ends at the time you set.</li>
-        <li><b>Out of town</b>: school and work are skipped; weigh-in, gym and after-school fuel reminders pause (meal reminders keep going).</li>
-      </ul>
       ${dateRows || '<p class="empty">No upcoming days off.</p>'}
       ${past ? `<p class="muted small">${past} past date${past > 1 ? 's' : ''} hidden.</p>` : ''}
-      <div class="btn-row">${btn('+ Add dates', 'date-add')}${btn('Import schedule file', 'sched-import', { ico: 'floppy' })}</div>`)}
+      <div class="btn-row">${btn('+ Add dates', 'date-add')}${btn('Import schedule file', 'sched-import', { ico: 'floppy' })}</div>`, { hint: ['remdates', '<b>No school</b>: school blocks are skipped that day. <b>Early dismissal</b>: school ends at the time you set. <b>Out of town</b>: school and work are skipped; weigh-in, gym and after-school fuel reminders pause (meal reminders keep going).'] })}
     ${group('Reminders', remRows + `<div class="btn-row">${btn('+ Custom reminder', 'rem-add')}${btn('Restore defaults', 'rem-reset')}</div>`)}
     ${group('Next 7 days', `<p class="muted small">Striped = busy.${anyMoved ? ' <span class="moved-key">Highlighted</span> = moved to fit around school/work.' : ''} Tap a day to see its times.</p>${grid}`)}
     <div id="push-setup">${group('Phone alerts (push notifications)', push)}</div>

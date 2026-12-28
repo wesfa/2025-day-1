@@ -118,10 +118,12 @@ export function goalSuggestionBox(s, mode = 'full', eaten = 0) {
       : `${fast ? 'Gaining' : 'Only gaining'} ${r1(s.pc.rate)} lb/wk on ~${n(s.ate)} a day (last 2 weeks; plan ${r1(s.pc.plan)}). Log drinks and sauces too.`;
   const more = mode === 'today' || mode === 'food' ? ''
     : `<p class="cc-more">Today's goal ${n(s.now.cal)} &rarr; <b>${n(s.then.cal)}</b> kcal${s.then.dayType === 'train' ? ` (lift days +${n(s.then.dayDelta)})` : s.then.atFloor ? ' (rest days stay at the minimum)' : ''} · carbs ${s.now.c} &rarr; ${s.then.c}g · fat ${s.now.f} &rarr; ${s.then.f}g · protein stays ${s.then.p}g</p>`;
-  return `<div class="coach-card goal-adj">
+  // on Food it's one line (the reasons are on Today and Weight); the button is outlined so the screen keeps one main action
+  const line = mode === 'food';
+  return `<div class="coach-card goal-adj ${line ? 'cc-line' : ''}">
     <span class="cc-ico">${icon('scale', 16)}</span>
-    <div class="cc-txt"><b class="cc-head">${head}</b><span class="cc-sub">${sub}</span></div>
-    ${btn('Use it', 'goal-adjust', { cls: 'primary', data: `data-d="${s.delta}"` })}
+    <div class="cc-txt"><b class="cc-head">${head}</b>${line ? '' : `<span class="cc-sub">${sub}</span>`}</div>
+    ${btn('Use it', 'goal-adjust', { cls: 'cc-use', data: `data-d="${s.delta}"` })}
     ${more}
   </div>`;
 }
@@ -164,7 +166,7 @@ export function renderWeight() {
         <span class="unit">lb</span>
         ${btn(logged != null ? 'Update' : 'Save', 'w-save', { cls: 'primary', type: 'submit' })}
       </form>
-      <p class="muted small">Same time daily: right after you wake up + bathroom, before food or water.</p>`)}
+`, { hint: ['weigh', 'Same time daily: right after you wake up + bathroom, before food or water.'] })}
 
     <div class="stat-grid">
       <div class="stat sunken"><span>Start</span><b class="vt">${r1(st.start)}</b></div>
@@ -179,7 +181,7 @@ export function renderWeight() {
     ${bulkGroup()}
 
     ${group('Chart', `
-      <div class="chips">${[[14, '2W'], [30, '1M'], [90, '3M'], [365, '1Y'], [9999, 'All']].map(([d, l]) => `<button class="btn chip ${wv.range === d ? 'on' : ''}" data-act="w-range" data-r="${d}">${l}</button>`).join('')}</div>
+      <div class="chips seg">${[[14, '2W'], [30, '1M'], [90, '3M'], [365, '1Y'], [9999, 'All']].map(([d, l]) => `<button class="btn chip ${wv.range === d ? 'on' : ''}" data-act="w-range" data-r="${d}">${l}</button>`).join('')}</div>
       <div class="chart-wrap sunken"><canvas id="w-chart" aria-label="Weight chart"></canvas><div class="chart-lbl" id="w-lbl"></div></div>
       <div class="legend"><span><i class="lg-dot"></i>weigh-in</span><span><i class="lg-line"></i>7-day avg</span><span><i class="lg-goal"></i>goal</span></div>`)}
 

@@ -155,11 +155,20 @@ function endSwipe(e) {
     wrap.classList.add('gone', 'open');
     row.style.transform = 'translateX(-110%)';
     const trash = wrap.querySelector('.swipe-trash');
+    // once it's off, delete for real (totals change right away); a stand-in of the same height then closes the gap
     setTimeout(() => {
-      wrap.style.height = `${wrap.offsetHeight}px`; void wrap.offsetHeight;
-      wrap.classList.add('collapse'); wrap.style.height = '0px';
+      if (!trash) return;
+      const h = wrap.offsetHeight, parent = wrap.parentElement;
+      const at = [...parent.children].indexOf(wrap), path = pathTo(parent), cls = parent.className;
+      trash.click();
+      const p2 = path && nodeAt(path);
+      if (!p2 || p2.className !== cls || reduceMotion()) return;
+      const gap = document.createElement('div');
+      gap.className = 'swipe-gap'; gap.setAttribute('aria-hidden', 'true'); gap.style.height = `${h}px`;
+      p2.insertBefore(gap, p2.children[at] || null);
+      void gap.offsetHeight; gap.classList.add('collapse'); gap.style.height = '0px';
+      setTimeout(() => gap.remove(), 140);
     }, 60);
-    setTimeout(() => trash && trash.click(), 160);
   } else if (dx < -48) {
     wrap.classList.remove('arm');
     row.style.transform = `translateX(${-OPEN_AT}px)`; wrap.classList.add('open');
@@ -176,3 +185,16 @@ window.addEventListener('click', (e) => {
   if (!swallow.row || Date.now() > swallow.until) return;
   if (swallow.row.contains(e.target)) { swallow.row = null; e.preventDefault(); e.stopPropagation(); }
 }, true);
+
+// Where a node sits under #app as child positions, so the same spot can be found again after a redraw
+const reduceMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+function pathTo(n) {
+  const app = document.getElementById('app'); const out = [];
+  while (n && n !== app) { const p = n.parentElement; if (!p) return null; out.unshift([...p.children].indexOf(n)); n = p; }
+  return n === app ? out : null;
+}
+function nodeAt(path) {
+  let n = document.getElementById('app');
+  for (const i of path) { n = n && n.children[i]; }
+  return n || null;
+}

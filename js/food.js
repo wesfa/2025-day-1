@@ -19,6 +19,10 @@ export function macroGrid(t, tg) {
       </div>`).join('')}
   </div>`;
 }
+// One line of macros for the Food screen (the full bars live on Today)
+function macroSumLine(t, tg) {
+  return `<div class="mac-line">${[['p', 'Protein'], ['c', 'Carbs'], ['f', 'Fat']].map(([m, l]) => `<span><i class="c-${m}">${l}</i> <b class="vt" data-tk="mac-${m}">${r0(t[m])}</b>/${tg[m]}g</span>`).join('')}</div>`;
+}
 export function microStrip(t, tg) {
   const cell = ([m, l, u]) => `<div class="mi">
       <span class="mi-l c-${m}">${m === 'na' ? 'Sodium (max)' : l}</span>
@@ -32,7 +36,7 @@ export function microStrip(t, tg) {
 }
 import { FOODS, FOOD_CATEGORIES } from './foods.js';
 import { dayKey, addDays, prettyDay, esc, r0, r1, num, fmt, uid, buzz, HAPTIC } from './util.js';
-import { win, group, bar, btn, field, numInput, select, on, openModal, closeModal, closeAllModals, rerender, drawModals, toast, confirmBox, promptBox, formData } from './ui.js';
+import { win, group, hint, bar, btn, field, numInput, select, on, openModal, closeModal, closeAllModals, rerender, drawModals, toast, confirmBox, promptBox, formData } from './ui.js';
 import { icon } from './icons.js';
 import { foodIco } from './foodicons.js';
 import './swipe.js';
@@ -69,7 +73,7 @@ export function renderFood() {
   const yesterday = addDays(k, -1);
   const d = peekDay(k);
 
-  const meals = MEALS.map((meal) => {
+  const meals = MEALS.map((meal, mi) => {
     const items = d.food.filter((e) => e.meal === meal);
     const mt = mealTotals(k, meal);
     const yItems = peekDay(yesterday).food.filter((e) => e.meal === meal);
@@ -84,10 +88,10 @@ export function renderFood() {
     return group(`${meal}`, `
       ${rows || '<p class="empty">Nothing logged yet.</p>'}
       <div class="btn-row">
-        ${btn('Add food', 'open-add', { data: `data-meal="${meal}"`, cls: 'primary' })}
+        ${btn('+ Add food', 'open-add', { data: `data-meal="${meal}"`, cls: 'add-food' })}
         ${!items.length && yItems.length ? btn('Copy yesterday', 'copy-meal', { data: `data-meal="${meal}"` }) : ''}
         ${items.length ? btn('Save as meal', 'save-meal', { data: `data-meal="${meal}"` }) : ''}
-      </div>`, { right: `<b class="vt">${fmt(mt.cal)}</b> kcal` });
+      </div>`, { right: `<b class="vt" data-tk="m-${meal}">${fmt(mt.cal)}</b> kcal`, hint: mi === 0 ? ['diary', 'Tap a food to change the amount or move it. Swipe it left to delete.'] : null });
   }).join('');
 
   const left = tg.cal - t.cal;
@@ -102,13 +106,10 @@ export function renderFood() {
     ${tg.dayType ? `<div class="day-type"><span class="tag dt-${tg.dayType}">${tg.dayType === 'train' ? 'Training day' : 'Rest day'}</span><span class="muted small">goal ${fmt(tg.cal)} kcal</span></div>` : ''}
     ${high && left >= 0 ? goalSuggestionBox(high, 'food', t.cal) : ''}
     <div class="panel sunken summary">
-      <div class="sum-row"><span>Eaten <b class="vt">${fmt(t.cal)}</b></span><span>Goal <b class="vt">${fmt(tg.cal)}</b></span><span class="${high ? 'caution' : ''}">${left >= 0 ? 'Left' : 'Over'} <b class="vt ${left < 0 ? 'bad' : ''}">${fmt(Math.abs(left))}</b></span></div>
-
+      <div class="sum-row"><span>Eaten <b class="vt" data-tk="eaten">${fmt(t.cal)}</b></span><span>Goal <b class="vt">${fmt(tg.cal)}</b></span><span class="${high ? 'caution' : ''}">${left >= 0 ? 'Left' : 'Over'} <b class="vt ${left < 0 ? 'bad' : ''}" data-tk="left">${fmt(Math.abs(left))}</b></span></div>
       ${bar(t.cal, tg.cal)}
-      ${macroGrid(t, tg)}
-      ${microStrip(t, tg)}
+      ${macroSumLine(t, tg)}
     </div>
-    <p class="muted small diary-hint">Tap a food to change the amount or move it. Swipe it left to delete.</p>
     ${meals}
     ${group('Tools', `<div class="btn-grid">
       ${btn('AI photo log', 'ai-open', { ico: 'camera', data: `data-meal="${mealForNow()}" data-date="${k}"` })}
@@ -292,14 +293,14 @@ function renderAddFood() {
       <input id="af-q" class="inp grow" type="search" placeholder="Search foods..." value="${esc(af.q)}" data-input="af-q" autocomplete="off" enterkeyhint="search">
     </div>
     <div class="btn-grid af-tools">
-      ${btn('AI photo', 'af-ai', { ico: 'camera', cls: 'primary' })}
+      ${btn('AI photo', 'af-ai', { ico: 'camera' })}
       ${btn('Barcode', 'scan-barcode', { ico: 'phone' })}
-      ${btn('Quick add', 'quick-add-af')}
-      ${btn('Create food', 'create-food')}
+      ${btn('Quick add', 'quick-add-af', { ico: 'flame' })}
+      ${btn('Create food', 'create-food', { ico: 'plate' })}
     </div>
     <div id="af-tabs">${afTabs()}</div>
     <div class="tab-body list" id="af-list">${afList()}</div>
-    <div class="select-meal">Adding to: ${select('meal', MEALS.map((m) => [m, m]), af.meal, { data: 'data-change="af-meal"' })} ${af.date !== dayKey() ? `<span class="muted">${esc(prettyDay(af.date))}</span>` : ''}</div>
+    <div class="select-meal"><span>Adding to</span> ${select('meal', MEALS.map((m) => [m, m]), af.meal, { data: 'data-change="af-meal"' })} ${af.date !== dayKey() ? `<span class="muted">${esc(prettyDay(af.date))}</span>` : ''}${btn('Done', 'modal-close', { cls: 'sheet-done' })}</div>
   `, { ico: 'burger', cls: 'full-win', close: 'modal-close' });
 }
 
@@ -420,26 +421,26 @@ function renderFoodDetail() {
       <span class="fd-btns">${f.cat !== 'Fast Food' ? `<button class="btn fd-ico" data-act="fd-grocery" aria-label="Add to grocery list">${icon('cart', 18)}<small>List</small></button>` : ''}${f.id ? `<button class="btn fd-ico ${fav ? 'on' : ''}" data-act="fd-fav" aria-label="Favorite">${icon(fav ? 'star' : 'starOff', 18)}<small>${fav ? 'Fav' : 'Fav'}</small></button>` : ''}</span>
     </div>
     <div class="qty-row">
-      <button class="btn sq big" data-act="fd-step" data-d="-1">-</button>
-      <input id="fd-qty" class="inp qty" type="number" inputmode="decimal" step="any" value="${qtyVal}" data-input="fd-qty">
-      <button class="btn sq big" data-act="fd-step" data-d="1">+</button>
+      <button class="btn sq step" data-act="fd-step" data-d="-1" aria-label="Less">-</button>
+      <input id="fd-qty" class="inp qty" type="number" inputmode="decimal" step="any" value="${qtyVal}" data-input="fd-qty" aria-label="Servings">
+      <button class="btn sq step" data-act="fd-step" data-d="1" aria-label="More">+</button>
       ${canGram ? `<button class="btn" data-act="fd-unit">${fd.unit === 'g' ? 'grams' : esc(unitWord)}</button>` : `<span class="unit">${esc(unitWord)}</span>`}
     </div>
-    <div class="chips fd-chips">${[0.5, 1, 1.5, 2, 3].map((v) => `<button class="btn chip ${q === v ? 'on' : ''}" data-act="fd-set" data-v="${v}"><b>${v === 0.5 ? '1/2' : v === 1.5 ? '1 1/2' : v}</b>${main ? `<small>${esc(main.short(v))}</small>` : ''}</button>`).join('')}</div>
-    ${main ? `<div class="qty-row amt-row">
-      <span class="amt-lbl muted small">or by amount</span>
-      <button class="btn sq" data-act="fd-amt-step" data-d="-1" aria-label="Less">-</button>
+    <div class="chips seg fd-chips">${[0.5, 1, 1.5, 2, 3].map((v) => `<button class="btn chip ${q === v ? 'on' : ''}" data-act="fd-set" data-v="${v}"><b>${v === 0.5 ? '1/2' : v === 1.5 ? '1 1/2' : v}</b>${main ? `<small>${esc(main.short(v))}</small>` : ''}</button>`).join('')}</div>
+    ${main ? `<span class="amt-lbl">or by amount</span>
+    <div class="qty-row amt-row">
+      <button class="btn sq step" data-act="fd-amt-step" data-d="-1" aria-label="Less">-</button>
       <input id="fd-amt-in" class="inp qty" type="number" inputmode="decimal" step="any" value="${r2(main.n * q)}" data-input="fd-amt-in" aria-label="Amount in ${esc(main.unit)}">
-      <button class="btn sq" data-act="fd-amt-step" data-d="1" aria-label="More">+</button>
+      <button class="btn sq step" data-act="fd-amt-step" data-d="1" aria-label="More">+</button>
       <span class="unit">${esc(main.unit)}</span>
     </div>` : ''}
     <div class="panel sunken fd-macros" id="fd-macros">${fdMacros()}</div>
     <p class="muted small fd-after" id="fd-after">${afterLine()}</p>
     ${field('Meal', select('meal', MEALS.map((m) => [m, m]), fd.meal, { data: 'data-change="fd-meal"' }))}
-    <div class="btn-row">
-      ${btn(fd.entry ? 'Save' : `Add to ${fd.meal}`, 'fd-add', { cls: 'primary grow' })}
-      ${fd.entry ? btn('Delete', 'fd-del', { cls: 'danger' }) : ''}
+    <div class="btn-row mb-pair">
       ${btn('Cancel', 'modal-close')}
+      ${fd.entry ? btn('Delete', 'fd-del', { cls: 'danger-fill' }) : ''}
+      ${btn(fd.entry ? 'Save' : `Add to ${fd.meal}`, 'fd-add', { cls: 'primary' })}
     </div>
   `, { cls: 'dialog', close: 'modal-close', ico: 'burger' });
 }

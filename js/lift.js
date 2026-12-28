@@ -59,8 +59,8 @@ function chipStrip(k0, n, wo = false) {
 export function liftPlanGroup() {
   const k0 = dayKey();
   return group('Lift plan', chipStrip(k0, 7, true)
-    + `<p class="muted small">Tap a day to change it (<b class="acc">*</b> = changed for that day only). Lift days get training-day calories, a pre-lift fuel reminder and a "time to lift" push.</p>
-    <div class="btn-row">${btn('Plan my lifts', 'lp-open', { ico: 'calendar', cls: 'grow' })}</div>`);
+    + `<div class="btn-row">${btn('Plan my lifts', 'lp-open', { ico: 'calendar', cls: 'grow' })}</div>`,
+  { hint: ['liftplan', 'Tap a day to change it (<b class="acc">*</b> = changed for that day only). Lift days get training-day calories, a pre-lift fuel reminder and a "time to lift" push.'] });
 }
 
 // One line for Today
@@ -95,7 +95,7 @@ export function openLiftPlan() {
       ${group('Changed days', `${rows ? `<div class="list">${rows}</div>` : '<p class="muted small">None - every day follows your usual week.</p>'}
         <p class="muted small">To change one date (a Saturday lift, a skipped day), tap it:</p>${chipStrip(k0, 14)}`)}
       ${group('Notifications', `${field('Pre-lift fuel', select('lpPre', [[0, 'Off'], [45, '45 min before'], [60, '1 hour before'], [75, '75 min before'], [90, '1.5 hours before'], [120, '2 hours before']], pre, { data: 'data-change="lp-pre"' }))}
-        <p class="muted small">Then a "Time to lift" push at your lift time. If the fuel reminder lands in class it waits for the bell (and is skipped if that's right before you lift). Both come from one reminder in Reminders: <button class="link-btn" data-act="nav" data-to="#/reminders">Lift day reminder</button></p>`)}
+        <p class="muted small">Then a "Time to lift" push at your lift time. <button class="link-btn" data-act="nav" data-to="#/reminders">Lift day reminder</button></p>`, { hint: ['liftnotif', 'If the fuel reminder lands in class it waits for the bell (and is skipped if that\'s right before you lift). Both come from one reminder in Reminders.'] })}
       <div class="btn-row">${btn('Done', 'modal-close', { cls: 'primary grow', ico: 'check' })}</div>
       <p class="muted small center">Changes save as you make them.</p>
     `, { cls: 'full-win', close: 'modal-close', ico: 'dumbbell' });

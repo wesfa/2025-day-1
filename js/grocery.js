@@ -4,7 +4,7 @@ import { S, save, getFood } from './store.js';
 import { dayKey, addDays, daysBetween, prettyDay, esc, uid, r0, r1, fmt, buzz, HAPTIC } from './util.js';
 import { buildList, weekReview, descFor, CAT_BY_ID, SECTIONS, STORES, NEED_LABEL } from './smartlist.js';
 import { goalSuggestion } from './weight.js';
-import { win, group, btn, field, select, on, rerender, toast, confirmBox, openModal, closeModal, formData } from './ui.js';
+import { win, group, hint, btn, field, select, on, rerender, toast, confirmBox, openModal, closeModal, formData } from './ui.js';
 import { icon } from './icons.js';
 import { foodIco } from './foodicons.js';
 
@@ -169,13 +169,13 @@ export function renderGrocery() {
 
   return win('Grocery List', `
     <div class="sg-stores"><span class="muted small">Shopping at</span>
-      <div class="chips sg-stores">${STORES.map(([k, l], i) => `<button class="btn chip ${k === store ? 'on' : ''}" data-act="sg-store" data-s="${k}">${k === 'any' ? l : `${i + 1}. ${l}`}</button>`).join('')}</div>
+      <div class="chips seg sg-stores">${STORES.map(([k, l], i) => `<button class="btn chip ${k === store ? 'on' : ''}" data-act="sg-store" data-s="${k}">${k === 'any' ? l : `${i + 1}. ${l}`}</button>`).join('')}</div>
     </div>
     ${group('Your last 7 days', rv.days < 3
       ? '<p class="muted small">Log food for a few days and this list adapts to what you\'re missing. For now it\'s a balanced list for a lifting athlete.</p>'
       : `<p class="muted small">The last 7 full days, through yesterday.</p>${reviewRows(rv)}${plan.focus && plan.focus.length ? `<p class="bq-advice">${icon('up', 10)} This week's list leans on ${esc(plan.focus.map((k) => NEED_LABEL[k]).join(', '))}.</p>` : '<p class="ok-line">' + icon('check', 16) + ' Eating well - this is a balanced restock.</p>'}`)}
     ${group(`This week's list${left ? ` (${left} to get)` : ''}`, `
-      <p class="muted small">Tap an item to check it off. Press and hold one to copy its name.</p>
+      ${hint('grocery', 'Tap an item to check it off. Press and hold one to copy its name.')}
       <div class="list">${smart}</div>
       <div class="btn-row">${btn('Copy list', 'sg-copy-all', { cls: 'primary grow' })}${btn('Share', 'gr-share')}${btn('Rebuild', 'sg-rebuild')}</div>
       <p class="muted small">Built ${esc(prettyDay(plan.built).toLowerCase())} from your last 7 days. It rebuilds itself next week, or tap Rebuild after more logging.</p>`)}

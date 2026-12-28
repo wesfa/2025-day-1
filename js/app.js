@@ -175,12 +175,16 @@ function render() {
   const r = route();
   const sameRoute = r === lastRoute;
   const y = window.scrollY;
+  const was = sameRoute ? tickSnap() : null;
   $app.innerHTML = SCREENS[r].render();
+  if (was) tickRun(was);
   // a different screen draws its windows in (CSS #app.scr-in); a redraw of the same screen doesn't
   if (lastRoute && !sameRoute) {
     // between taskbar tabs it comes in from the side of the tab you picked; anything else, from the right
     const a = tabIndex(lastRoute), b = tabIndex(r);
-    $app.style.setProperty('--scr-dx', a >= 0 && b >= 0 && b < a ? '-12px' : '12px');
+    const back = a >= 0 && b >= 0 && b < a;
+    $app.style.setProperty('--scr-dx', back ? '-12px' : '12px');
+    $app.style.setProperty('--scr-clip', back ? 'inset(0 75% 0 0)' : 'inset(0 0 0 75%)');
     $app.classList.remove('scr-in'); void $app.offsetWidth; $app.classList.add('scr-in');
     clearTimeout(scrTimer); scrTimer = setTimeout(() => $app.classList.remove('scr-in'), 400);
   }
@@ -193,6 +197,33 @@ function render() {
   drawModals();
 }
 setRerender(render);
+
+// Numbers that change on a redraw (Eaten, Left, a meal's total, sets done) count to the new value in a few
+// hard steps with a one-frame amber flash, instead of just jumping. Mark them with data-tk="name".
+const tickTimers = new Set();
+function tickSnap() {
+  const m = new Map();
+  for (const el of $app.querySelectorAll('[data-tk]')) m.set(el.dataset.tk, el.textContent);
+  return m;
+}
+function tickRun(was) {
+  for (const t of tickTimers) clearTimeout(t);
+  tickTimers.clear();
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const val = (t) => (/^-?[\d,]+$/.test(t.trim()) ? Number(t.replace(/,/g, '')) : NaN);
+  for (const el of $app.querySelectorAll('[data-tk]')) {
+    const old = was.get(el.dataset.tk);
+    if (old == null || old === el.textContent) continue;
+    const a = val(old), b = val(el.textContent), end = el.textContent, comma = /,/.test(old + end);
+    el.classList.add('tk-hit');
+    tickTimers.add(setTimeout(() => el.classList.remove('tk-hit'), 90));
+    if (Number.isNaN(a) || Number.isNaN(b)) continue;
+    const show = (v) => { const r = Math.round(v); el.textContent = comma ? r.toLocaleString('en-US') : String(r); };
+    show(a + (b - a) * 0.25);
+    [0.5, 0.75].forEach((k, i) => tickTimers.add(setTimeout(() => show(a + (b - a) * k), 40 * (i + 1))));
+    tickTimers.add(setTimeout(() => { el.textContent = end; }, 120));
+  }
+}
 
 const tabIndex = (r) => TASKS.findIndex(([k]) => k === r || (k === 'gym' && r === 'workout'));
 let tbIdx = -1;   // the tab the amber marker sat on last time, so it can step across to the new one
@@ -236,10 +267,18 @@ function renderStart() {
       ${item('', 'About', 'sun', 'sm-about')}
     </div>`;
 }
+let smTimer = 0;
 function toggleStart(open) {
-  const isOpen = open ?? !$start.classList.contains('open');
+  const wasOpen = $start.classList.contains('open') && !$start.classList.contains('closing');
+  const isOpen = open ?? !wasOpen;
+  clearTimeout(smTimer);
+  $start.classList.remove('closing'); document.body.classList.remove('sm-closing');
   if (isOpen) renderStart();
-  $start.classList.toggle('open', isOpen);
+  if (!isOpen && wasOpen && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    // it folds back down into the taskbar and the dim thins out, then it's gone
+    $start.classList.add('closing'); document.body.classList.add('sm-closing');
+    smTimer = setTimeout(() => { $start.classList.remove('open', 'closing'); document.body.classList.remove('sm-closing'); }, 90);
+  } else $start.classList.toggle('open', isOpen);
   document.body.classList.toggle('sm-open', isOpen);   // dims the page behind the menu (tap it to close)
   const b = $task.querySelector('.start-btn');
   if (b) b.classList.toggle('on', isOpen);
