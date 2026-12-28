@@ -22,7 +22,7 @@ function dbSummary() {
 
 const fmtN = (n) => Math.round(n || 0).toLocaleString('en-US');
 
-export const APP_VERSION = '1.44.0';
+export const APP_VERSION = '1.45.0';
 
 export const THEMES = {
   dusk: 'City (live sky)',
@@ -108,9 +108,10 @@ export function renderSettings() {
           ${field('Start weight (lb)', numInput('startWeight', p.startWeight))}
           ${field('Goal weight (lb)', numInput('goalWeight', p.goalWeight))}
           ${field('Pace (lb/week)', select('rate', [[0.25, '0.25 (lean)'], [0.5, '0.5 (best)'], [0.75, '0.75'], [1, '1.0 (fast)']], p.rate))}
-          ${field('Sex (for calorie math)', select('sex', [['m', 'Male'], ['f', 'Female']], p.sex))}
+          ${field('Sex', select('sex', [['m', 'Male'], ['f', 'Female']], p.sex))}
+          ${field('Training phase', select('phase', Object.entries(PHASES).map(([k, v]) => [k, v.label]), p.phase))}
         </div>
-        ${field('Training phase', select('phase', Object.entries(PHASES).map(([k, v]) => [k, v.label]), p.phase))}
+        <p class="muted small">Sex, age, height and weight set your calorie math.</p>
         <div class="btn-row">${btn('Save profile', 'prof-save', { cls: 'primary grow', type: 'submit' })}</div>
       </form>`))}
 
@@ -345,8 +346,13 @@ function queueAlerts(first) {
       const r = await syncPush({ force: true, onProgress: (d, t) => { if (t) c.set('Queuing', d / t, (d + 1) / t); } });
       c.done(r.queued ? `Queued ${r.queued}` : 'Up to date');
       toast(first ? `Queued ${r.queued} reminders` : r.queued ? `Queued ${r.queued} new reminders` : 'Already up to date', 'bell');
-    } catch (e) { toast(first ? 'Could not reach ntfy - check your connection' : 'Sync failed - check your connection', 'warn'); }
+    } catch (e) { ntfyProblem(e, e.queued ? `Queued ${e.queued}, then it stopped.` : ''); }
   });
+}
+// Say what went wrong in a box you can read, not a two-second toast
+function ntfyProblem(e, lead = '') {
+  const title = { offline: 'Can\'t reach ntfy.sh', limit: 'ntfy.sh is rate-limiting', refused: 'Topic refused', server: 'ntfy.sh is down' }[e.kind] || 'Alert not sent';
+  msgBox({ title, ico: 'warn', text: `${lead ? `<p>${esc(lead)}</p>` : ''}<p>${esc(e.message || String(e))}</p>` });
 }
 
 // ================= Restore points =================
@@ -458,6 +464,7 @@ export function renderReminders() {
 
   const push = N.method === 'ntfy' && N.topic
     ? `<p class="ok-line">${icon('check', 16)} Phone alerts ON - ${esc(untilText())}</p>
+       ${N.lastErr ? `<p class="caution-note">${icon('warn', 16)} Last try failed ${esc(fmtTime(`${new Date(N.lastErr.at).getHours()}:${new Date(N.lastErr.at).getMinutes()}`))}: ${esc(N.lastErr.text)}</p>` : ''}
        <p class="muted small">Topic: <code class="sel">${esc(N.topic)}</code></p>
        <p class="muted small">Alerts get queued ~2 days ahead every time you open Macros, so just keep using the app. Changed your schedule? Old alerts already queued (up to 2 days) still go out.</p>
        <div class="btn-row">${btn('Send test', 'ntfy-test')}${btn('Sync now', 'ntfy-sync')}${btn('Turn off', 'ntfy-off', { cls: 'danger' })}</div>`
@@ -644,7 +651,7 @@ on({
     rerender();
   },
   'ntfy-test': () => withBusy('ntfy-test', { label: 'Sending', ms: 1500 }, async (c) => {
-    try { await sendTest(); c.done('Sent'); toast('Test sent - check your phone', 'bell'); } catch (e) { toast('Send failed - check your connection', 'warn'); }
+    try { await sendTest(); c.done('Sent'); toast('Test sent - check your phone', 'bell'); rerender(); } catch (e) { ntfyProblem(e); rerender(); }
   }),
   'ntfy-sync': async () => {
     await queueAlerts(false);

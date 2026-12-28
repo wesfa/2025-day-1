@@ -2183,3 +2183,61 @@ i[data-tk] { font-style: normal; }
 .sl-key i:not(.ok):not(.low):not(.none):not(.goal) { background: #d98a34; }
 .full-win .select-meal, .full-win .sheet-foot { bottom: -12px; }
 .sg-stores > .chips.sg-stores { flex: 1 1 100%; width: 100%; }
+
+/* ---------- v1.45: third review ---------- */
+/* pixel fonts have no bold: never let the browser smear a fake one. Emphasis is brighter color instead */
+html { font-synthesis: none; }
+[data-theme="dusk"] b, [data-theme="dusk"] strong { font-weight: 400; color: #fff3dc; }
+[data-theme="dusk"] .muted b, [data-theme="dusk"] .small b, [data-theme="dusk"] .row-sub b { color: var(--text); }
+[data-theme="dusk"] .btn b, [data-theme="dusk"] .btn.primary b, [data-theme="dusk"] .chip b { color: inherit; }
+/* small print that has to be read is 14px; 12px is left only for tiny labels (taskbar, calendar cells, chart axes) */
+small, .small, .hint, .row-sub, .sug small, .co-why, .coach-tip, .ai-body small, .micro-note, .ga-prev, .split-grid small,
+.rpe-pick .rpe-q, .sg-row .sg-alt, .ff-mac, .ff-better, .rk-tag, .rk-std-row, .wo-rank, .mu-legend, .mu-row, .caution-note,
+.wo-past, .wd-ex-mus, .wd-ex-help, .wd-pr, .coach-card .cc-sub, .coach-card .cc-more, .link-btn, .amt-lbl, .th-date,
+.day-type .due-now, .sum-row, .mac-line, .legend, .ss-name { font-size: 14px; }
+/* only protein / carbs / fat get their own colors; fiber, sodium and potassium are plain (red only when over) */
+[data-theme="dusk"] { --mfib: #c9ad86; --mna: #c9ad86; --mpot: #c9ad86; }
+/* lift-plan day chips: the time sits inside the dashed box with room to spare */
+.lp-chip b { padding: 0 3px; white-space: nowrap; }
+/* pixel drawings are single images now (js/pximg.js) */
+.f-ico img { width: 100%; height: 100%; display: block; }
+img.px-ico, img.rk-badge, img.body-svg, img.mini-body { -webkit-user-drag: none; user-select: none; -webkit-touch-callout: none; }
+[data-theme="meadow"] .tb-btn .px-ico { filter: brightness(0) invert(1); }
+[data-theme="night"] .tb-btn .px-ico { filter: invert(1); }
+/* Wallpaper motion runs on the graphics chip: sliding the layer (transform) instead of its background
+   (background-position), which made the phone repaint a full-screen layer every frame - even with birds hidden. */
+#city .cx-birds b { left: -400px; right: 0; width: auto; animation: birdflyT 50s linear infinite, frame4 0.9s steps(1) infinite; }
+@keyframes birdflyT { to { transform: translateX(400px); } }
+#city .cx-fog { left: -512px; }
+#city[data-kind="fog"] .cx-fog, #city[data-kind="rain"] .cx-fog, #city[data-kind="storm"] .cx-fog { animation: fogdriftT 120s linear infinite; }
+@keyframes fogdriftT { to { transform: translateX(512px); } }
+#city .cx-rain { inset: -192px -32px 0 0; }
+#city .cx-rain.far { inset: -144px -24px 0 0; }
+#city[data-kind="rain"] .cx-rain, #city[data-kind="drizzle"] .cx-rain, #city[data-kind="storm"] .cx-rain { animation: rainfallT 0.42s linear infinite; }
+#city[data-kind="rain"] .cx-rain.far, #city[data-kind="drizzle"] .cx-rain.far, #city[data-kind="storm"] .cx-rain.far { animation: rainfarT 0.75s linear infinite; }
+@keyframes rainfallT { to { transform: translate(-32px, 192px); } }
+@keyframes rainfarT { to { transform: translate(-24px, 144px); } }
+#city .cx-snow { inset: -192px 0 0 -48px; }
+#city .cx-snow.far { inset: -144px -36px 0 0; }
+#city[data-kind="snow"] .cx-snow { animation: snowfallT 10s linear infinite; }
+#city[data-kind="snow"] .cx-snow.far { animation: snowfarT 17s linear infinite; }
+@keyframes snowfallT { to { transform: translate(48px, 192px); } }
+@keyframes snowfarT { to { transform: translate(-36px, 144px); } }
+/* birds off (night, rain, fog): no animation at all */
+#city:not(.birds-on) .cx-birds { display: none; }
+@media (prefers-reduced-motion: reduce) { #city .cx-birds b, #city .cx-fog, #city .cx-rain, #city .cx-snow { animation: none !important; } }
+/* calorie suggestion: Not now */
+.coach-card .cc-x { flex: none; width: 44px; min-width: 44px; height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: transparent; border: 1px solid var(--line); }
+.coach-card.cc-line .cc-x { height: 40px; }
+/* rank ladder: one row of the 7 tier shields, label under each; yours boxed, tiers ahead drawn darker */
+.rk-ladder { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.rk-ladder span.rk-step { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px 0 3px; background: none; text-shadow: none; }
+.rk-ladder .rk-step i { font: 16px/1 'VT323', monospace; font-style: normal; color: var(--tc); }
+.rk-ladder .rk-step.ahead i { color: #8a7a64; }
+.rk-ladder .rk-step.on { border: 1px dashed var(--accent); background: rgba(255, 165, 60, 0.08); }
+/* Food's one-line calorie card keeps Use it and the x on the same row */
+.coach-card.goal-adj { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+.coach-card.goal-adj .cc-more { grid-column: 1 / -1; }
+/* changing screens: the old screen waits underneath (behind the new one, above the wallpaper) until the wipe ends */
+#scr-ghost { position: fixed; z-index: -1; padding: 8px 8px 0; box-sizing: border-box; pointer-events: none; overflow: hidden; height: 100vh; }
+@media (prefers-reduced-motion: reduce) { #scr-ghost { display: none; } }

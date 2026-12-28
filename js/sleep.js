@@ -135,7 +135,7 @@ export function sleepCard({ compact = false } = {}) {
   const bedAt = S.sleep.bedAt && Date.now() - S.sleep.bedAt < 16 * HOUR ? S.sleep.bedAt : 0;
   const morning = h >= 3 && h < 17;
   const evening = nowM >= toMin(S.schedule.sleep || '22:30') - 150 || h < 3;
-  const link = compact ? '' : `<button class="link small" data-act="nav" data-to="#/sleep">Sleep history</button>`;
+  const link = compact ? '' : `<div class="btn-row"><button class="btn" data-act="nav" data-to="#/sleep">${icon('moon', 16)} Sleep history</button></div>`;
 
   if (bedAt && !night && morning) {
     return `<div class="sleep-card">

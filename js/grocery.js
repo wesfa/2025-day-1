@@ -95,9 +95,9 @@ function reviewRows(rv) {
     ['Fiber', `${r0(a.fib)} / ${r0(g.fib)} g a day`, lvl(pct(a.fib, g.fib) >= 0.8, pct(a.fib, g.fib) >= 0.6)],
     ['Potassium', `${fmt(a.pot)} / ${fmt(g.pot)} mg a day`, lvl(pct(a.pot, g.pot) >= 0.8, pct(a.pot, g.pot) >= 0.6)],
     ['Fruit & veg', `${r1(rv.produce)} servings a day (aim for 4+)`, lvl(rv.produce >= 4, rv.produce >= 2)],
-    ['Fast food & snacks', `${r0(rv.junkShare * 100)}% of calories`, lvl(rv.junkShare <= 0.15, rv.junkShare <= 0.3)],
+    ['Fast food', `${r0(rv.junkShare * 100)}% of calories`, lvl(rv.junkShare <= 0.15, rv.junkShare <= 0.3)],
   ];
-  return `<ul class="bq-list">${rows.map(([l, v, c]) => `<li class="bq-${c}"><span class="bq-dot"></span><b>${l}</b> ${esc(v)}</li>`).join('')}</ul>`;
+  return `<ul class="bq-list">${rows.map(([l, v, c]) => `<li class="bq-${c}"><span class="bq-dot"></span><b>${l}</b><span>${esc(v)}</span></li>`).join('')}</ul>`;
 }
 
 async function copyItem(id) {

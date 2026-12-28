@@ -254,6 +254,7 @@ export function beep(freqs = [880, 660, 880], dur = 0.12) {
 }
 // iOS needs audio unlocked from a user gesture
 export function unlockAudio() {
+  if (ctx && ctx.state === 'running') return;   // every tap calls this: keep it free once audio is on
   try {
     ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
     if (ctx.state === 'suspended') ctx.resume();

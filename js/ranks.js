@@ -3,6 +3,7 @@
 import { S, getEx, currentWeight, allExercises } from './store.js';
 import { TIERS, exerciseRanks, overallRank, boundaries, rankOf, scoreOf, muscleVolume, isRanked, metaFor, nextTarget } from './strength.js';
 import { bodySvg, radarSvg, HEAT, heatOf } from './bodymap.js';
+import { pxImg } from './pximg.js';
 import { MUSCLES, EQUIPMENT } from './exlib.js';
 import { esc, r0, fmt, prettyDay, parseDay, nwPairs } from './util.js';
 import { win, group, btn, on, openModal, drawModals, rerender } from './ui.js';
@@ -16,9 +17,12 @@ const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
 const mixc = (a, b, t) => '#' + hex(a).map((v, i) => Math.round(v + (hex(b)[i] - v) * t).toString(16).padStart(2, '0')).join('');
 
 // Pixel shield in the tier colour. Chevrons show the division (III = 1, II = 2, I = 3); Champion gets a star.
-export function badge(rank, size = 28) {
+const badgeCache = {};
+export function badge(rank, size = 28, dim = false) {
   const W = 15; const H = 17; const cx = 7;
-  const col = TIERS[rank.tier].color;
+  const bk = `${rank.tier}|${rank.div || ''}|${dim ? 1 : 0}`;
+  if (badgeCache[bk]) return pxImg(badgeCache[bk], { cls: 'rk-badge', w: size, h: Math.round(size * H / W) });
+  const col = dim ? mixc(TIERS[rank.tier].color, '#000000', 0.62) : TIERS[rank.tier].color;   // tiers still ahead: a darker shield, not see-through
   const dark = mixc(col, '#000000', 0.55); const light = mixc(col, '#ffffff', 0.45);
   const hw = (y) => (y < 10 ? 7 : Math.max(0, 7 - Math.round((y - 9) * 1.05)));
   let r = '';
@@ -40,7 +44,8 @@ export function badge(rank, size = 28) {
       pix(7, y0); pix(6, y0 + 1); pix(8, y0 + 1); pix(5, y0 + 2); pix(9, y0 + 2);
     }
   }
-  return `<svg class="rk-badge" viewBox="0 0 ${W} ${H}" width="${size}" height="${Math.round(size * H / W)}" shape-rendering="crispEdges" aria-hidden="true">${r}</svg>`;
+  badgeCache[bk] = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" shape-rendering="crispEdges">${r}</svg>`;
+  return pxImg(badgeCache[bk], { cls: 'rk-badge', w: size, h: Math.round(size * H / W) });
 }
 
 const fmtW = (w) => (Math.round(w * 2) / 2).toString();
@@ -79,7 +84,9 @@ function ranksView() {
 }
 
 function ladder(cur = -1) {
-  return `<div class="rk-ladder">${TIERS.map((t, i) => `<span class="${i === cur ? 'on' : ''}" style="--tc:${t.color}">${t.name}</span>`).join('')}</div>`;
+  // one row of all 7 tiers: reached ones in full color, the ones ahead darker, yours boxed
+  const short = { Platinum: 'Plat', Champion: 'Champ' };
+  return `<div class="rk-ladder" role="list">${TIERS.map((t, i) => `<span class="rk-step ${i === cur ? 'on' : ''} ${i > cur ? 'ahead' : ''}" role="listitem" style="--tc:${t.color}" aria-label="${t.name}${i === cur ? ' (you)' : ''}">${badge({ tier: i, div: '' }, 20, i > cur)}<i>${short[t.name] || t.name}</i></span>`).join('')}</div>`;
 }
 
 function rankRow(x) {

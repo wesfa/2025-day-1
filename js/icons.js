@@ -1,3 +1,4 @@
+import { pxImg } from './pximg.js';
 // Hand-drawn pixel icons. Each row is a string; each character is one pixel.
 // '.' = transparent. Rendered to crisp SVG (shape-rendering: crispEdges).
 
@@ -1033,7 +1034,7 @@ export function icon(name, size) {
   const scale = size ? size / rows[0].length : 2;
   const w = rows[0].length * scale;
   const h = rows.length * scale;
-  return cache[key].replace(/width="\d+" height="\d+"/, `width="${w}" height="${h}" class="px-ico"`);
+  return pxImg(cache[key], { cls: 'px-ico', w, h });
 }
 
 export const ICON_NAMES = Object.keys(ART);

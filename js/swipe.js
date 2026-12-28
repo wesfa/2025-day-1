@@ -33,21 +33,23 @@ function closeSwipes(except) {
 }
 
 // iPhone: a switch under the finger stops iOS from scrolling, so touches that start on one move the page here.
-// They must NOT change the real scroll position while the finger is down or the page is gliding: iOS keeps its
-// own copy of it, the two overwrite each other every frame, and the page flips between them and goes blank.
-// So the page content (#app) slides with `top`, and the real scroll position is set once, when the slide ends
-// (or the next touch starts). The body has no rubber band, so neither does this: it stops at the ends.
-const DECEL = 0.998;  // per ms: iOS's normal scroll deceleration
+// While the finger is down the page content (#app) slides with `top` and the real scroll position is left alone
+// (iOS keeps its own copy of it; writing it every frame makes the two fight and the page flicker). The moment the
+// finger lifts, the real scroll position takes over in one write and Safari itself does the glide (a native smooth
+// scroll). Never keep gliding by hand: iOS's copy would go stale, and the next ordinary flick would start from the
+// old spot - the page jumped back to where the drag began, then scrolled down again.
+const DECEL = 0.002;  // per ms: about iOS's normal scroll deceleration
 const MAX_V = 6;      // px/ms: fastest glide start
-let pan = null;       // { app, y0, lo, hi, off, raf }
+let pan = null;       // { app, y0, lo, hi, off }
 
 function panStart() {
   const app = document.getElementById('app');
   if (!app) return false;
   const se = document.scrollingElement || document.documentElement;
+  window.scrollTo(0, window.scrollY);   // stops a glide that's still running, so y0 is where the page really is
   const y0 = window.scrollY;
   const max = Math.max(0, se.scrollHeight - window.innerHeight);
-  pan = { app, y0, lo: Math.min(0, y0 - max), hi: y0, off: 0, raf: 0 };
+  pan = { app, y0, lo: Math.min(0, y0 - max), hi: y0, off: 0 };
   app.classList.add('hx-pan');
   return true;
 }
@@ -57,27 +59,18 @@ function panTo(off) {
   pan.app.style.top = `${Math.round(off)}px`;
   return off;
 }
-function panEnd() {   // hand the final spot to the real scroll position, in the same frame the slide is removed
+function panEnd(v = 0) {   // v: px/ms the finger was moving when it let go (+ = down). Hand over, then glide natively.
   if (!pan) return;
-  const { app, y0, off, raf } = pan;
+  const { app, y0, off, lo, hi } = pan;
   pan = null;
-  if (raf) cancelAnimationFrame(raf);
   app.style.top = '';
   app.classList.remove('hx-pan');
-  window.scrollTo(0, y0 - Math.round(off));
-}
-function panGlide(v) {   // v: px/ms the finger was moving when it let go (+ = down)
-  let last = performance.now();
-  const step = (now) => {
-    if (!pan) return;
-    const dt = Math.min(32, now - last); last = now;
-    const want = pan.off + v * dt;
-    const got = panTo(want);
-    v *= Math.pow(DECEL, dt);
-    if (Math.abs(v) > 0.02 && got === want) pan.raf = requestAnimationFrame(step);
-    else panEnd();
-  };
-  pan.raf = requestAnimationFrame(step);
+  const at = y0 - Math.round(off);
+  window.scrollTo(0, at);
+  if (Math.abs(v) > 0.1) {
+    const dist = Math.max(lo - off, Math.min(hi - off, v / DECEL));   // how far a flick that fast coasts, kept in the page
+    if (Math.abs(dist) > 4) window.scrollTo({ top: at - dist, behavior: 'smooth' });
+  }
 }
 
 document.addEventListener('pointerdown', (e) => {
@@ -134,7 +127,7 @@ function endSwipe(e) {
     // speed over the last 100ms of movement; a finger that stopped before lifting doesn't glide
     let v = b[0] > a[0] && e && e.timeStamp - b[0] < 60 ? (b[1] - a[1]) / (b[0] - a[0]) : 0;
     v = Math.max(-MAX_V, Math.min(MAX_V, v));
-    if (pan && e && e.type === 'pointerup' && Math.abs(v) > 0.1) panGlide(v); else panEnd();
+    panEnd(e && e.type === 'pointerup' ? v : 0);
     return;
   }
   if (!on) {

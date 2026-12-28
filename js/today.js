@@ -40,7 +40,7 @@ export function renderToday() {
   const due = dueNow().filter((r) => r.kind !== 'weigh');
   const rule = dateRule(k);
   const hour = new Date().getHours();
-  const hello = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const hello = hour < 5 ? 'Up late' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
 
   // --- weigh-in ---
   const weigh = weighed != null
@@ -123,13 +123,6 @@ export function renderToday() {
       ${st ? `<span class="streak">${icon('flame', 16)} ${st}-day streak</span>` : '<span class="muted small">Log food to start a streak</span>'}
     </div>
     ${rule ? `<div class="day-rule"><span class="tag kind-${rule.kind}">${DATE_KINDS[rule.kind]}</span> ${esc(rule.label)}${rule.kind === 'early' && rule.end ? ` - out at ${fmtTime(rule.end)}` : ''}</div>` : ''}
-    ${weigh}
-    ${tg.dayType || due.length ? `<div class="day-type">
-      ${tg.dayType ? `<span class="tag dt-${tg.dayType}">${tg.dayType === 'train' ? 'Training day' : 'Rest day'}</span>
-      <span class="muted small">${tg.dayType === 'train' && liftLine(k) ? `${liftLine(k).replace('Lift', 'lift')} · ` : ''}${tg.atFloor ? 'at the minimum' : `${tg.dayDelta > 0 ? '+' : ''}${fmt(tg.dayDelta)} kcal${tg.dayType === 'train' ? ' for lifting' : ''}`}</span>` : ''}
-      ${due.length ? `<span class="due-now">${icon('bell', 14)} ${due.map((r) => esc(r.label)).join(' · ')}</span>` : ''}
-    </div>` : ''}
-    ${gsug ? goalSuggestionBox(gsug, 'today') : ''}
     <div class="cal-box panel sunken">
       <div class="cal-nums">
         <div><span>Eaten</span><b class="vt" data-tk="eaten">${fmt(t.cal)}</b></div>
@@ -139,8 +132,15 @@ export function renderToday() {
       </div>
       ${bar(t.cal, tg.cal, { label: 'Calories' })}
     </div>
+    ${gsug ? goalSuggestionBox(gsug, 'food', t.cal) : ''}
     ${macroGrid(t, tg)}
     ${microStrip(t, tg)}
+    ${weigh}
+    ${tg.dayType || due.length ? `<div class="day-type">
+      ${tg.dayType ? `<span class="tag dt-${tg.dayType}">${tg.dayType === 'train' ? 'Training day' : 'Rest day'}</span>
+      <span class="muted small">${tg.dayType === 'train' && liftLine(k) ? `${liftLine(k).replace('Lift', 'lift')} · ` : ''}${tg.atFloor ? 'at the minimum' : `${tg.dayDelta > 0 ? '+' : ''}${fmt(tg.dayDelta)} kcal${tg.dayType === 'train' ? ' for lifting' : ''}`}</span>` : ''}
+      ${due.length ? `<span class="due-now">${icon('bell', 14)} ${due.map((r) => esc(r.label)).join(' · ')}</span>` : ''}
+    </div>` : ''}
   `, { ico: 'calendar', cls: 'today-main' })}
   ${nudges}
 

@@ -323,19 +323,46 @@ function appUrl() {
   return location.origin + location.pathname.replace(/index\.html$/, '');
 }
 
+// A failed send says what actually went wrong, so "check your connection" only shows when it's really the connection.
+// kind: offline | limit | refused | server | other
+export class NtfyError extends Error {
+  constructor(kind, text, status = 0) { super(text); this.kind = kind; this.status = status; }
+}
 async function postNtfy(title, message, extra = {}) {
   const params = { title, ...extra };
   // Android can open the installed app from the link. On iPhone a link would open Safari
   // (separate storage from the home-screen app), so we leave it off there.
   if (isAndroid()) params.click = appUrl();
-  const res = await fetch(ntfyUrl(params), { method: 'POST', body: message });
-  if (!res.ok) throw new Error('ntfy ' + res.status);
+  let res;
+  try {
+    res = await fetch(ntfyUrl(params), { method: 'POST', body: message });
+  } catch (e) {
+    throw new NtfyError('offline', navigator.onLine
+      ? 'Couldn\'t reach ntfy.sh. Your internet works, so something is blocking it: a VPN, a content blocker, or a school/work Wi-Fi filter. Try on cell data to check.'
+      : 'You\'re offline. Alerts queue the next time you open the app with a connection.');
+  }
+  if (!res.ok) {
+    let said = '';
+    try { const j = await res.json(); said = String(j.error || '').slice(0, 140); } catch (e) { /* not JSON */ }
+    const q = said ? ` (ntfy said: "${said}")` : '';
+    if (res.status === 429) {
+      throw new NtfyError('limit', `ntfy.sh is limiting alerts from your internet address${q}. Its free limit counts per address. If iCloud Private Relay is on, you share an address with lots of strangers who use up that limit - turn off "Limit IP address tracking" for this Wi-Fi in Settings > Wi-Fi > (i), or try on cell data. Otherwise wait a few minutes and tap Sync now.`, 429);
+    }
+    if (res.status === 401 || res.status === 403) throw new NtfyError('refused', `ntfy.sh won't take alerts on this topic${q} - someone may have reserved the name. Tap Turn off, then turn phone alerts back on to get a new private topic.`, res.status);
+    if (res.status >= 500) throw new NtfyError('server', `ntfy.sh is having problems right now (error ${res.status})${q}. Try again in a while - nothing is wrong on your phone.`, res.status);
+    throw new NtfyError('other', `ntfy.sh turned the alert down (error ${res.status})${q}.`, res.status);
+  }
+  S.notify.lastErr = null;
   return res;
+}
+function noteErr(e) {
+  S.notify.lastErr = { at: Date.now(), kind: e.kind || 'other', text: e.message || String(e) };
+  save();
 }
 
 export async function sendTest() {
   if (!S.notify.topic) throw new Error('No topic');
-  await postNtfy('Macros test', 'Notifications are working. Go eat.', { tags: 'palm_tree' });
+  try { await postNtfy('Macros test', 'Notifications are working. Go eat.', { tags: 'palm_tree' }); save(); } catch (e) { noteErr(e); throw e; }
 }
 
 // onProgress(done, total) follows the sending, for the Sync now button
@@ -389,7 +416,11 @@ export async function syncPush({ force = false, onProgress } = {}) {
       if (onProgress) onProgress(queued, todo.length);
     } catch (e) {
       console.warn('ntfy failed', e);
-      save();
+      // keep what did go out (so the status doesn't claim nothing is queued), and try the rest on a later open
+      N.until = latest;
+      N.lastSync = now - 8 * 60 * 1000;   // the next open (after ~2 min) tries again
+      noteErr(e);
+      e.queued = queued;
       throw e;
     }
   }

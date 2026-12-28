@@ -2,6 +2,7 @@
 // "body regions worked" hexagon. Both are plain SVG so they stay crisp and pixel-y.
 import { BODY_FRONT, BODY_BACK, BODY_W, BODY_H } from './body-grid.js';
 import { MUSCLES, REGIONS } from './exlib.js';
+import { pxImg } from './pximg.js';
 
 const LETTER = {
   C: 'chest', S: 'delts', R: 'reardelts', T: 'traps', N: 'neck', B: 'biceps', I: 'triceps', F: 'forearms',
@@ -66,7 +67,8 @@ export function bodySvg(view, vol, scale = 3) {
     }
   }
   const label = view === 'back' ? 'Back' : 'Front';
-  return `<svg class="body-svg" viewBox="0 0 ${BODY_W} ${BODY_H}" width="${BODY_W * scale}" height="${BODY_H * scale}" shape-rendering="crispEdges" role="img" aria-label="${label} muscle map">${rects}</svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${BODY_W} ${BODY_H}" width="${BODY_W}" height="${BODY_H}" shape-rendering="crispEdges">${rects}</svg>`;
+  return pxImg(svg, { cls: 'body-svg', w: Math.round(BODY_W * scale), h: Math.round(BODY_H * scale), alt: `${label} muscle map` });
 }
 
 // Hexagon chart: Back, Chest, Core, Arms, Shoulders, Legs (clockwise from top-left)
@@ -129,7 +131,7 @@ export function miniBodySvg(view, vol) {
       x += run;
     }
   }
-  return (miniCache[key] = `<svg class="mini-body" viewBox="0 0 ${W} ${H}" shape-rendering="crispEdges" aria-hidden="true">${rects}</svg>`);
+  return (miniCache[key] = pxImg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" shape-rendering="crispEdges">${rects}</svg>`, { cls: 'mini-body' }));
 }
 
 export { MUSCLES, REGIONS };

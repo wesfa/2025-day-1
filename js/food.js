@@ -55,6 +55,8 @@ export function mealForNow() {
   const h = new Date().getHours() + new Date().getMinutes() / 60;
   const d = peekDay(dayKey());
   const has = (m) => d.food.some((e) => e.meal === m);
+  // the first thing you eat in a day is breakfast, whenever you get to it (change the meal if it wasn't)
+  if (!d.food.length) return 'Breakfast';
   // late evening: still dinner until it's logged
   const byClock = h < 10.5 ? 'Breakfast' : h < 14 ? 'Lunch' : h >= 17 && (h < 21 || !has('Dinner')) ? 'Dinner' : 'Snacks';
   if (byClock === 'Snacks') return byClock;
@@ -104,12 +106,12 @@ export function renderFood() {
       <button class="btn sq" data-act="diary-day" data-d="1" aria-label="Next day">${icon('right', 10)}</button>
     </div>
     ${tg.dayType ? `<div class="day-type"><span class="tag dt-${tg.dayType}">${tg.dayType === 'train' ? 'Training day' : 'Rest day'}</span><span class="muted small">goal ${fmt(tg.cal)} kcal</span></div>` : ''}
-    ${high && left >= 0 ? goalSuggestionBox(high, 'food', t.cal) : ''}
     <div class="panel sunken summary">
       <div class="sum-row"><span>Eaten <b class="vt" data-tk="eaten">${fmt(t.cal)}</b></span><span>Goal <b class="vt">${fmt(tg.cal)}</b></span><span class="${high ? 'caution' : ''}">${left >= 0 ? 'Left' : 'Over'} <b class="vt ${left < 0 ? 'bad' : ''}" data-tk="left">${fmt(Math.abs(left))}</b></span></div>
       ${bar(t.cal, tg.cal)}
       ${macroSumLine(t, tg)}
     </div>
+    ${high && left >= 0 ? goalSuggestionBox(high, 'food', t.cal) : ''}
     ${meals}
     ${group('Tools', `<div class="btn-grid">
       ${btn('AI photo log', 'ai-open', { ico: 'camera', data: `data-meal="${mealForNow()}" data-date="${k}"` })}

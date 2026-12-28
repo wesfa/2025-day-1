@@ -1,3 +1,4 @@
+import { pxImg } from './pximg.js';
 // Little 12x12 pixel icons for the sleep sounds - original art in the same style and colors as the food icons.
 // Each icon is 12 rows of 12 characters; each character is a FOOD_PAL color, "." is transparent.
 import { FOOD_PAL } from './foodart.js';
@@ -664,5 +665,5 @@ function svgOf(id) {
 
 // <span class="f-ico"> with the sound's pixel icon, size in CSS px
 export function soundIco(id, size = 24) {
-  return `<span class="f-ico ss-ico" aria-hidden="true"${size !== 24 ? ` style="--fi:${size}px"` : ''}>${svgOf(id)}</span>`;
+  return `<span class="f-ico ss-ico" aria-hidden="true"${size !== 24 ? ` style="--fi:${size}px"` : ''}>${pxImg(svgOf(id))}</span>`;
 }

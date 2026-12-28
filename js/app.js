@@ -122,7 +122,7 @@ function renderGlance() {
   const left = tg.cal - t.cal;
   const pct = Math.max(0, Math.min(100, (t.cal / (tg.cal || 1)) * 100));
   const h = new Date().getHours();
-  const hello = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+  const hello = h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
   document.body.classList.toggle('bb-on', fillFacade(t, tg));
   return `<button class="glance-view" data-act="glance-open" aria-label="Today: ${fmt(t.cal)} of ${fmt(tg.cal)} calories, ${fmt(t.p)} of ${tg.p} grams protein, ${fmt(t.c)} of ${tg.c} carbs, ${fmt(t.f)} of ${tg.f} fat. Tap to open.">
     <span class="gl-box">
@@ -176,6 +176,7 @@ function render() {
   const sameRoute = r === lastRoute;
   const y = window.scrollY;
   const was = sameRoute ? tickSnap() : null;
+  if (lastRoute && !sameRoute) ghostScreen();
   $app.innerHTML = SCREENS[r].render();
   if (was) tickRun(was);
   // a different screen draws its windows in (CSS #app.scr-in); a redraw of the same screen doesn't
@@ -185,7 +186,8 @@ function render() {
     const back = a >= 0 && b >= 0 && b < a;
     $app.style.setProperty('--scr-dx', back ? '-12px' : '12px');
     $app.style.setProperty('--scr-clip', back ? 'inset(0 75% 0 0)' : 'inset(0 0 0 75%)');
-    $app.classList.remove('scr-in'); void $app.offsetWidth; $app.classList.add('scr-in');
+    // the windows are brand-new elements, so their animation starts by itself - no forced layout to restart it
+    $app.classList.add('scr-in');
     clearTimeout(scrTimer); scrTimer = setTimeout(() => $app.classList.remove('scr-in'), 400);
   }
   renderTaskbar(r);
@@ -197,6 +199,21 @@ function render() {
   drawModals();
 }
 setRerender(render);
+
+// Changing screens: the old screen stays put underneath (pointer-free, no ids) while the new one wipes in over it,
+// so the wipe never shows bare wallpaper. Gone as soon as the wipe ends.
+function ghostScreen() {
+  const old = document.getElementById('scr-ghost'); if (old) old.remove();
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !$app.firstChild) return;
+  const r = $app.getBoundingClientRect();
+  const g = document.createElement('div');
+  g.id = 'scr-ghost'; g.setAttribute('aria-hidden', 'true'); g.inert = true;
+  g.style.cssText = `top:${r.top}px;left:${r.left}px;width:${r.width}px`;
+  while ($app.firstChild) g.appendChild($app.firstChild);
+  g.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'));
+  document.body.appendChild(g);
+  setTimeout(() => g.remove(), 125);
+}
 
 // Numbers that change on a redraw (Eaten, Left, a meal's total, sets done) count to the new value in a few
 // hard steps with a one-frame amber flash, instead of just jumping. Mark them with data-tk="name".

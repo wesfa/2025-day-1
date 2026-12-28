@@ -270,8 +270,10 @@ on({
     const w = activeWorkout(); if (!w) return;
     const i = Number(el.dataset.i); const j = Number(el.dataset.j);
     const e = w.ex[i]; const s = e.sets[j];
-    // read whatever is typed right now (the change event may not have fired yet)
-    const [inW, inR] = el.closest('.set').querySelectorAll('input');
+    // read whatever is typed right now (the change event may not have fired yet). Pick the boxes by name: on
+    // iPhones the row also holds invisible haptic switches (swipe.js), and they come before the weight box.
+    const row = el.closest('.set');
+    const inW = row.querySelector('input[data-k="w"]'); const inR = row.querySelector('input[data-k="r"]');
     s.w = inW.value; s.r = inR.value;
     if (!s.done) {
       // empty fields + a coach suggestion: checking it off means "did what you said"

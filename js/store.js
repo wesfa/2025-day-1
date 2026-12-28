@@ -126,6 +126,12 @@ export function normalize(data) {
 
 function migrate(s) {
   const d = defaults();
+  // v1.45: on iPhones, checking off a set used to save the swipe-tick switch's value ("on") as its weight and reps.
+  // A number box can't show "on", so those sets looked blank. Clear them so they read as empty, not as garbage.
+  for (const w of s.workouts || []) for (const e of w.ex || []) for (const st of e.sets || []) {
+    if (st.w === 'on') st.w = '';
+    if (st.r === 'on') st.r = '';
+  }
   // the app doesn't use a name anywhere - forget any that was saved
   if (s.profile && s.profile.name) s.profile.name = '';
   // v1.2: Island became the default scheme. Move anyone still on the old default over once;

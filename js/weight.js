@@ -93,6 +93,9 @@ export function goalSuggestion() {
   if ((pc.status === 'fast' && want >= ate - 50) || (pc.status === 'slow' && want <= ate + 50)) return null;
   if (Math.abs(want - cur) < 150) return null;
   if (Math.sign(want - cur) !== (pc.status === 'fast' ? -1 : 1) * Math.sign(pc.plan || 1)) return null;
+  // "Not now": stays hidden for 10 days, unless the trend flips or the suggestion moves by 150+ kcal
+  const no = S.targets.sugNo;
+  if (no && no.dir === pc.status && Date.now() - no.at < 10 * 86400000 && Math.abs(no.want - want) < 150) return null;
   // what today's numbers become if he taps "Use it"
   const now = targets(today);
   const keep = S.targets.adj;
@@ -124,6 +127,7 @@ export function goalSuggestionBox(s, mode = 'full', eaten = 0) {
     <span class="cc-ico">${icon('scale', 16)}</span>
     <div class="cc-txt"><b class="cc-head">${head}</b>${line ? '' : `<span class="cc-sub">${sub}</span>`}</div>
     ${btn('Use it', 'goal-adjust', { cls: 'cc-use', data: `data-d="${s.delta}"` })}
+    <button class="btn sq cc-x" data-act="goal-skip" data-w="${s.want}" data-dir="${s.pc.status}" aria-label="Not now - hide this suggestion">${icon('close', 8)}</button>
     ${more}
   </div>`;
 }
@@ -158,7 +162,7 @@ export function renderWeight() {
     ${group(k === dayKey() ? 'Today\'s weigh-in' : `Weigh-in for ${esc(prettyDay(k))}`, `
       <div class="datenav small-nav">
         <button class="btn sq" data-act="w-day" data-d="-1" aria-label="Previous day">${icon('left', 10)}</button>
-        <span class="grow center">${esc(prettyDay(k))}</span>
+        <button class="btn grow" data-act="w-today" aria-label="${esc(prettyDay(k))} - go to today">${esc(prettyDay(k))}</button>
         <button class="btn sq" data-act="w-day" data-d="1" ${k >= dayKey() ? 'disabled' : ''} aria-label="Next day">${icon('right', 10)}</button>
       </div>
       <form class="weigh-form" onsubmit="return false">
@@ -200,6 +204,7 @@ on({
     const v = document.getElementById('w-in').value;
     if (logWeight(wv.date, v)) { toast(`Logged ${r1(num(v))} lb`, 'scale'); rerender(); }
   },
+  'w-today': () => { wv.date = dayKey(); rerender(); },
   'w-day': (el) => { const n = addDays(wv.date, Number(el.dataset.d)); if (n <= dayKey()) { wv.date = n; rerender(); } },
   'w-range': (el) => { wv.range = Number(el.dataset.r); rerender(); },
   'goal-adjust': (el) => {
@@ -210,6 +215,12 @@ on({
     save(); buzz(HAPTIC.success);
     toast(`Goal is now ${targets().avgCal.toLocaleString('en-US')} kcal a day (training days a bit more)`, 'check');
     rerender();
+  },
+  'goal-skip': (el) => {
+    const was = S.targets.sugNo;
+    S.targets.sugNo = { at: Date.now(), want: Number(el.dataset.w) || 0, dir: el.dataset.dir };
+    save(); rerender();
+    toast('Hidden for 10 days - it comes back sooner if your weight trend changes', 'check', { undo: () => { S.targets.sugNo = was; save(); rerender(); } });
   },
   // tap a weigh-in in the list to fix or delete it
   'w-pick': (el) => openWeighEdit(el.dataset.k),

@@ -46,13 +46,15 @@ function setWeek(dow, t) {
 // A row of day chips: "Tue / 3:45 PM", "Thu* / rest" (* = changed for that date only)
 function chipStrip(k0, n, wo = false) {
   const chips = Array.from({ length: n }, (_, i) => addDays(k0, i)).map((k) => {
-    const t = plannedLift(k);
+    // a day you actually lifted is a lift day, whatever the plan said: it shows when you started
+    const did = S.workouts.filter((w) => w.date === k).sort((a, b) => a.start - b.start)[0];
+    const t = did ? `${new Date(did.start).getHours()}:${String(new Date(did.start).getMinutes()).padStart(2, '0')}` : plannedLift(k);
     // on the Gym screen, a pasted plan shows which workout ("D4")
     const pl = wo ? plannedWo(k) : null;
     const tm = t ? fmtTime(t).replace(':00 ', ' ') : '';
     const lbl = `${k === dayKey() ? 'Today' : DOW[parseDay(k).getDay()]}`;
     return `<button class="lp-chip ${t ? 'on' : ''} ${isChanged(k) ? 'chg' : ''}" data-act="lp-day" data-k="${k}" aria-label="${esc(dayLabel(k))}: ${t ? `lift ${fmtTime(t)}` : 'rest'}${pl ? `, planned ${esc(pl.name)}` : ''}${isChanged(k) ? ' (changed)' : ''}">
-      <span>${lbl}</span><b>${t ? `${tm.split(' ')[0]}<small> ${tm.split(' ')[1]}</small>` : 'rest'}</b>${n > 7 ? `<i>${parseDay(k).getDate()}</i>` : ''}${pl ? `<em class="lp-wo">${esc(abbr(pl.name))}</em>` : ''}</button>`;
+      <span>${lbl}</span><b>${t ? `${tm.split(' ')[0]}${tm.split(' ')[1] === 'AM' ? '<small>am</small>' : ''}` : 'rest'}</b>${n > 7 ? `<i>${parseDay(k).getDate()}</i>` : ''}${pl ? `<em class="lp-wo">${esc(abbr(pl.name))}</em>` : ''}</button>`;
   }).join('');
   return `<div class="lp-strip">${chips}</div>`;
 }
@@ -65,6 +67,8 @@ export function liftPlanGroup() {
 
 // One line for Today
 export function liftLine(key = dayKey()) {
+  const did = S.workouts.find((w) => w.date === key);
+  if (did) return did.end ? (key === dayKey() ? 'Lifted today' : 'Lifted') : 'Lifting now';
   const t = plannedLift(key);
   return t ? `Lift at ${fmtTime(t)}` : '';
 }

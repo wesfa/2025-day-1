@@ -1,3 +1,4 @@
+import { pxImg } from './pximg.js';
 // Little pixel food icons next to food names, so you can spot a food at a glance.
 // The art lives in foodart.js (made by tools/foodicons.py). Here every food gets matched to one: the AI scanner picks
 // an icon for each food it adds (food.ico); everything else is matched by name, then by category, then by its macros.
@@ -611,7 +612,7 @@ function svgFor(key) {
 export function foodIco(f, size) {
   const key = typeof f === 'string' ? (has(f) ? f : 'meal_prep') : foodIcon(f);
   const st = size && size !== 24 ? ` style="--fi:${size}px"` : '';
-  return `<span class="f-ico" data-ico="${key}" aria-hidden="true"${st}>${svgFor(key)}</span>`;
+  return `<span class="f-ico" data-ico="${key}" aria-hidden="true"${st}>${pxImg(svgFor(key))}</span>`;
 }
 
 // For the AI scanner prompt: the icon names grouped loosely so the model can pick the closest one

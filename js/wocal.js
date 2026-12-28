@@ -87,8 +87,7 @@ export function calendarGroup() {
     ${clip ? `<div class="cal-clip">${icon('copy', 14)}<span>Copied <b>${esc(clip.name)}</b> <span class="muted">(${esc(prettyDay(clip.from, { short: true }))})</span>. Tap a day to paste it.</span><button class="link-btn" data-act="clip-clear">clear</button></div>` : ''}
     <div class="cal-head">
       <button class="btn sq" data-act="cal-step" data-d="-1" aria-label="Previous month">${icon('left', 10)}</button>
-      <b class="cal-title">${MONTHS[m]} ${y}</b>
-      ${isNow ? '' : '<button class="link-btn" data-act="cal-step" data-d="0">this month</button>'}
+      <button class="btn grow cal-title" data-act="cal-step" data-d="0" aria-label="${MONTHS[m]} ${y}${isNow ? '' : ' - go to this month'}">${MONTHS[m]} ${y}</button>
       <button class="btn sq" data-act="cal-step" data-d="1" aria-label="Next month">${icon('right', 10)}</button>
     </div>
     <div class="cal-grid">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((x) => `<span class="cal-dow">${x}</span>`).join('')}${cells}</div>
@@ -117,7 +116,9 @@ function renderDay() {
   const planned = plan ? group('Planned', `<p><b>${esc(plan.name)}</b> <span class="muted small">(copy of ${esc(prettyDay(plan.from, { short: true }))})</span></p>
       <p class="muted small">${esc(snapLine(plan))}</p>
       <div class="btn-row">${k === today && !act ? btn('Start it', 'start-planned', { cls: 'primary grow', ico: 'dumbbell', data: `data-k="${k}"` }) : ''}${btn('Remove', 'plan-del', { cls: 'danger', data: `data-k="${k}"` })}</div>`) : '';
-  const status = k >= today ? `<p class="muted small">${t ? `${icon('dumbbell', 12)} Lift day at ${fmtTime(t)} in your lift plan.` : 'Rest day in your lift plan.'}</p>` : '';
+  const lifted = S.workouts.some((w) => w.date === k);
+  const status = lifted ? `<p class="muted small">${icon('dumbbell', 12)} Training day - you logged a workout.</p>`
+    : k >= today ? `<p class="muted small">${t ? `${icon('dumbbell', 12)} Lift day at ${fmtTime(t)} in your lift plan.` : 'Rest day in your lift plan.'}</p>` : '';
   const empty = !ws.length && !plan ? `<p class="empty">${k > today ? (t ? 'No workout picked for this lift yet.' : 'Nothing planned.') : k === today ? 'No workout logged yet.' : 'No workout logged.'}</p>` : '';
   const paste = clip ? pasteBox(k, clip, act)
     : k < today && !act && !ws.length ? `<div class="btn-row">${btn('Log a workout for this day', 'past-open', { ico: 'dumbbell', cls: 'grow', data: `data-k="${k}"` })}</div>` : '';
