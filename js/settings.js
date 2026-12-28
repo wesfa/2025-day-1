@@ -22,7 +22,7 @@ function dbSummary() {
 
 const fmtN = (n) => Math.round(n || 0).toLocaleString('en-US');
 
-export const APP_VERSION = '1.45.0';
+export const APP_VERSION = '1.46.0';
 
 export const THEMES = {
   dusk: 'City (live sky)',

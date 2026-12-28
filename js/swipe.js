@@ -5,24 +5,16 @@
 //     <div|button class="swipe-front">the row itself</div>
 //   </div>
 // A short swipe reveals the red delete button (tap it to delete); a long one (past ~45% of the row) deletes when you
-// let go. The moment the row passes that point - finger still down - the phone gives one small tick and the trash
-// lights up, so you know letting go will delete. Slide back and it un-arms. No "are you sure?": Undo is in the toast.
+// let go. The moment the row passes that point the trash lights up (and phones that can, tick), so you know letting
+// go will delete. Slide back and it un-arms. No "are you sure?": Undo is in the toast.
+// Rows never get in the way of scrolling: an up/down drag that starts on a row is Safari's own scroll, the same
+// momentum, the same tap-to-stop, as everywhere else in the app.
 import { buzz, HAPTIC } from './util.js';
-import { dragSurface, engine } from './haptics.js';
 
 const OPEN_AT = 84;     // px the row slides to show the delete button
 const DEL_AT = 0.45;    // past this share of the row's width, letting go deletes
 let sw = null;
 let swallow = { row: null, until: 0 };  // a swipe (or a tap that closes an open row) must not also count as a tap on that row
-
-// iPhone: a tick mid-swipe needs an invisible switch under the finger (haptics.js). Food rows get one over the
-// whole row; set rows only over the set number and "previous" cells so the weight/reps boxes still type normally.
-const SURF = '.fd-swipe > .swipe-front:not(.hx-host), .set-swipe .set-n:not(.hx-host), .set-swipe .set-prev:not(.hx-host)';
-if (engine === 'ios-old' || engine === 'ios-tap') {
-  const add = () => document.querySelectorAll(SURF).forEach((el) => { if (dragSurface(el)) el.classList.add('hx-host'); });
-  new MutationObserver(add).observe(document.documentElement, { childList: true, subtree: true });
-  add();
-}
 
 function closeSwipes(except) {
   document.querySelectorAll('.swipe-row.open').forEach((w) => {
@@ -32,76 +24,21 @@ function closeSwipes(except) {
   });
 }
 
-// iPhone: a switch under the finger stops iOS from scrolling, so touches that start on one move the page here.
-// While the finger is down the page content (#app) slides with `top` and the real scroll position is left alone
-// (iOS keeps its own copy of it; writing it every frame makes the two fight and the page flicker). The moment the
-// finger lifts, the real scroll position takes over in one write and Safari itself does the glide (a native smooth
-// scroll). Never keep gliding by hand: iOS's copy would go stale, and the next ordinary flick would start from the
-// old spot - the page jumped back to where the drag began, then scrolled down again.
-const DECEL = 0.002;  // per ms: about iOS's normal scroll deceleration
-const MAX_V = 6;      // px/ms: fastest glide start
-let pan = null;       // { app, y0, lo, hi, off }
-
-function panStart() {
-  const app = document.getElementById('app');
-  if (!app) return false;
-  const se = document.scrollingElement || document.documentElement;
-  window.scrollTo(0, window.scrollY);   // stops a glide that's still running, so y0 is where the page really is
-  const y0 = window.scrollY;
-  const max = Math.max(0, se.scrollHeight - window.innerHeight);
-  pan = { app, y0, lo: Math.min(0, y0 - max), hi: y0, off: 0 };
-  app.classList.add('hx-pan');
-  return true;
-}
-function panTo(off) {
-  off = Math.max(pan.lo, Math.min(pan.hi, off));
-  pan.off = off;
-  pan.app.style.top = `${Math.round(off)}px`;
-  return off;
-}
-function panEnd(v = 0) {   // v: px/ms the finger was moving when it let go (+ = down). Hand over, then glide natively.
-  if (!pan) return;
-  const { app, y0, off, lo, hi } = pan;
-  pan = null;
-  app.style.top = '';
-  app.classList.remove('hx-pan');
-  const at = y0 - Math.round(off);
-  window.scrollTo(0, at);
-  if (Math.abs(v) > 0.1) {
-    const dist = Math.max(lo - off, Math.min(hi - off, v / DECEL));   // how far a flick that fast coasts, kept in the page
-    if (Math.abs(dist) > 4) window.scrollTo({ top: at - dist, behavior: 'smooth' });
-  }
-}
-
 document.addEventListener('pointerdown', (e) => {
-  if (pan) panEnd();   // a new touch stops a glide where it is
   const row = e.target.closest && e.target.closest('.swipe-row > .swipe-front');
   const trash = e.target.closest && e.target.closest('.swipe-trash');
   closeSwipes(row ? row.parentElement : trash ? trash.parentElement : null);
   if (!row || e.button > 0 || row.classList.contains('set-head')) return;
   const open = row.parentElement.classList.contains('open');
   sw = { row, wrap: row.parentElement, x0: e.clientX, y0: e.clientY, dx: 0, base: open ? -OPEN_AT : 0, on: false, id: e.pointerId,
-    armed: false, surf: !!e.target.closest('.hx-drag'), scroll: null };
+    armed: false };
 });
 
 document.addEventListener('pointermove', (e) => {
   if (!sw || e.pointerId !== sw.id) return;
   const dx = e.clientX - sw.x0; const dy = e.clientY - sw.y0;
-  if (sw.scroll) {
-    const s = sw.scroll;
-    if (pan) panTo(dy - s.dy0);
-    s.pts.push([e.timeStamp, e.clientY]);
-    while (s.pts.length > 2 && e.timeStamp - s.pts[0][0] > 100) s.pts.shift();
-    return;
-  }
   if (!sw.on) {
-    if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) {   // it's a scroll
-      if (!sw.surf) { sw = null; return; }                      // the browser scrolls it
-      sw.scroll = { dy0: dy, pts: [[e.timeStamp, e.clientY]] };
-      sw.row.classList.add('hx-panning');                       // it's a scroll, not a press: no pressed look
-      panStart();
-      return;
-    }
+    if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { sw = null; return; }   // it's a scroll: Safari's own
     if (Math.abs(dx) < 10 || (dx > 0 && !sw.base)) return;
     sw.on = true;
     sw.wrap.classList.add('swiping');
@@ -119,31 +56,18 @@ document.addEventListener('pointermove', (e) => {
 
 function endSwipe(e) {
   if (!sw || (e && e.pointerId !== sw.id)) return;
-  const { row, wrap, dx, on, base, surf, scroll, armed } = sw;
+  const { row, wrap, dx, on, base, armed } = sw;
   sw = null;
-  if (scroll) {
-    row.classList.remove('hx-panning');
-    const p = scroll.pts; const a = p[0], b = p[p.length - 1];
-    // speed over the last 100ms of movement; a finger that stopped before lifting doesn't glide
-    let v = b[0] > a[0] && e && e.timeStamp - b[0] < 60 ? (b[1] - a[1]) / (b[0] - a[0]) : 0;
-    v = Math.max(-MAX_V, Math.min(MAX_V, v));
-    panEnd(e && e.type === 'pointerup' ? v : 0);
-    return;
-  }
   if (!on) {
     // tapping a row that's slid open just closes it
-    if (base) { swallow = { row, until: Date.now() + 400 }; row.style.transform = ''; wrap.classList.remove('open'); return; }
-    // a touch that started on an iPhone tick switch makes no click of its own: pass the tap on to what's under it
-    if (surf && e && e.type === 'pointerup') {
-      const under = document.elementsFromPoint(e.clientX, e.clientY).find((n) => !n.closest('.hx-drag'));
-      if (under && row.contains(under)) under.click();
-    }
+    if (base) { swallow = { row, until: Date.now() + 400 }; row.style.transform = ''; wrap.classList.remove('open'); }
     return;
   }
   swallow = { row, until: Date.now() + 400 };
   wrap.classList.remove('swiping');
   if (document.activeElement && row.contains(document.activeElement)) document.activeElement.blur();
   if (armed && dx < -row.offsetWidth * DEL_AT) {
+    if (e && e.type === 'pointerup') buzz(HAPTIC.tick);   // and one as it goes (letting go counts as a tap, so iPhones play it)
     // the row steps off, then the gap closes in steps so the rows below don't jump (CSS .gone / .collapse)
     wrap.classList.add('gone', 'open');
     row.style.transform = 'translateX(-110%)';

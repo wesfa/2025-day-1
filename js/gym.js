@@ -2,7 +2,9 @@
 import { S, save, getEx, allExercises, activeWorkout, doneWorkouts, lastSetsFor, nextTemplate, plannedLift, plannedWo, currentWeight } from './store.js';
 import { EX_CATS, SET_LABELS, DEFAULT_TEMPLATES } from './program.js';
 import { e1rm } from './calc.js';
-import { BARS, BAR_PLATES, platesFor, dbSet, ladder, nearest } from './plates.js';
+import { BARS, BAR_KIND, BAR_PLATES, barForExercise, platesFor, dbSet, ladder, nearest } from './plates.js';
+import { barArt } from './barart.js';
+import { skLine } from './wait.js';
 import { rank } from './search.js';
 import { dayKey, addDays, parseDay, prettyDay, esc, r0, num, fmt, uid, fmtDuration, fmtLength, nwPairs, buzz, HAPTIC, toMin, fmtTime, inSentence } from './util.js';
 import { win, group, hint, btn, field, select, on, actions, openModal, closeModal, closeAllModals, rerender, drawModals, toast, confirmBox, msgBox, beep, unlockAudio, formData, go } from './ui.js';
@@ -229,6 +231,7 @@ export function renderWorkout() {
     return `<section class="group ex-block">
       <div class="ex-head"><button class="ex-name" data-act="ex-info" data-id="${e.ex}">${esc(ex.name)}</button>
         ${co && (co.setNo || rating) ? `<span class="ex-setno">set ${rating ? lastDone + 1 : co.setNo}/${co.sets}</span>` : ''}
+        ${ex.type === 'weight' && EX_META[e.ex] && (EX_META[e.ex].eq === 'barbell' || EX_META[e.ex].eq === 'dumbbell') ? `<button class="ex-plates" data-act="plate-calc-ex" data-i="${i}" aria-label="Plate calculator for ${esc(ex.name)}">${icon('plate', 20)}</button>` : ''}
         <button class="ex-more" data-act="ex-menu" data-i="${i}" aria-label="More for ${esc(ex.name)}">&middot;&middot;&middot;</button></div>
       ${!w.edit && ((e.target && !co) || !(last || co)) ? `<div class="ex-meta">${e.target && !co ? `<span class="tag">Goal ${esc(e.target)}</span>` : ''}${last || co ? '' : '<span class="muted small">First time - start light, own the form</span>'}</div>` : ''}
       ${rk && !w.edit ? `<button class="wo-rank" data-act="rk-open" data-id="${esc(e.ex)}">${badge(rk.rank, 20)}<b style="color:${rk.rank.color}">${esc(rk.rank.name)}</b>${rk.next && rk.rank.tier < 6 ? `<span class="muted">· rank up at ${nwPairs(rk.next.label)}</span>` : ''}</button>` : ''}
@@ -325,14 +328,11 @@ on({
   'ex-menu': async (el) => {
     const w = activeWorkout(); const i = Number(el.dataset.i); const e = w.ex[i];
     const ex = getEx(e.ex);
-    const eq = ex.type === 'weight' && EX_META[e.ex] ? EX_META[e.ex].eq : '';
-    const bar = eq === 'barbell' || eq === 'dumbbell';   // plates make sense on a bar or an adjustable dumbbell
     const pick = await msgBox({
       title: ex.name, ico: 'dumbbell', text: hint('setswipe', 'Swipe a set left to delete it.') || '<p class="muted small">What do you want to do?</p>', stack: true,
-      buttons: [['⇄ Replace exercise', 'replace'], ...(i > 0 ? [['↑ Move up', 'up']] : []), ...(i < w.ex.length - 1 ? [['↓ Move down', 'down']] : []), ...(bar ? [[eq === 'dumbbell' ? 'Dumbbell plate calculator' : 'Plate calculator', 'plates']] : []), ['Remove exercise', 'remove', 'danger'], ['Cancel', false]],
+      buttons: [['⇄ Replace exercise', 'replace'], ...(i > 0 ? [['↑ Move up', 'up']] : []), ...(i < w.ex.length - 1 ? [['↓ Move down', 'down']] : []), ['Remove exercise', 'remove', 'danger'], ['Cancel', false]],
     });
     if (pick === 'replace') replaceInWorkout(i);
-    else if (pick === 'plates') actions['plate-calc-ex'](el);
     else if (pick === 'up') { [w.ex[i - 1], w.ex[i]] = [w.ex[i], w.ex[i - 1]]; rpeAsk = null; save(); rerender(); }
     else if (pick === 'down') { [w.ex[i + 1], w.ex[i]] = [w.ex[i], w.ex[i + 1]]; rpeAsk = null; save(); rerender(); }
     else if (pick === 'remove') {
@@ -340,13 +340,17 @@ on({
       w.ex.splice(i, 1); save(); rerender();
     }
   },
+  // the plate icon on an exercise: opens on the bar that exercise uses, with nothing loaded yet, and can put the
+  // weight you build into that exercise's next set
   'plate-calc-ex': (el) => {
-    const w = activeWorkout(); const e = w.ex[el.dataset.i];
-    const s = [...e.sets].reverse().find((x) => num(x.w));
-    const ls = lastSetsFor(e.ex, w.id, w.start);
-    const db = EX_META[e.ex] && EX_META[e.ex].eq === 'dumbbell';
-    const last = s ? num(s.w) : ls ? num(ls.sets[0].w) : 0;
-    openPlates(last || (db ? 0 : 135), db ? 'db' : pc.bar === 'db' ? '45' : pc.bar);
+    const w = activeWorkout(); if (!w) return;
+    const i = Number(el.dataset.i); const e = w.ex[i]; if (!e) return;
+    const ex = getEx(e.ex);
+    const bar = barForExercise(e.ex, ex.name, EX_META[e.ex] && EX_META[e.ex].eq, S.settings);
+    pc.bar = bar;
+    if (bar === 'db') pc.dw = dbSet(S.settings).w; else pc.w = Number(bar);
+    pc.target = { wid: w.id, i, ex: e.ex, name: ex.name };
+    openModal(renderPlates);
   },
   'wo-add-ex': () => openExPicker((ids) => {
     const w = activeWorkout(); for (const id of ids) w.ex.push(makeExEntry(id, 1, ''));
@@ -682,8 +686,27 @@ function exHistory(exId) {
   return out;
 }
 
+// the how-to guide for every exercise is big, so it loads the first time you open one (then it's cached offline)
+let GUIDE = null; let GUIDE_EQ = {};
+let guideLoad = null;
+const loadGuide = () => guideLoad || (guideLoad = import('./exguide.js').then((m) => { GUIDE = m.GUIDE; GUIDE_EQ = m.EQ; }).catch(() => { guideLoad = null; }));
+const EQ_ICO = { barbell: 'plate', dumbbell: 'dumbbell', kettlebell: 'dumbbell', machine: 'gear', cable: 'gear', band: 'gear', body: 'flame', other: 'gear', balance: 'gear' };
+function guideHtml(id) {
+  if (!GUIDE) return `<div class="ex-guide" aria-busy="true">${skLine(70)}${skLine(92)}${skLine(84)}${skLine(60)}</div>`;
+  const g = GUIDE[id];
+  if (!g) return '';
+  const [eq, steps, watch] = g;
+  const meta = EX_META[id] || {};
+  return `<div class="ex-guide">
+    <p class="eq-line">${icon(EQ_ICO[meta.eq] || 'gear', 16)}<span><b>Equipment:</b> ${esc(GUIDE_EQ[eq] || eq)}</span></p>
+    <div class="sub-head">How to do it</div>
+    <ol class="cues how">${steps.split('|').map((x) => `<li>${esc(x.trim())}</li>`).join('')}</ol>
+    <p class="caution-note watch"><b>Watch out:</b> ${esc(watch)}</p>
+  </div>`;
+}
 function openExInfo(id) {
   const ex = getEx(id);
+  if (!GUIDE) loadGuide().then(() => { if (document.querySelector('.ex-guide[aria-busy]')) drawModals(); });
   const hist = exHistory(id);
   let best = null;
   for (const h of hist) for (const s of h.sets) { const v = setE1(id, s); if (v && (!best || v > best.e)) best = { e: v, w: wTxt(id, s), r: s.r, date: h.date }; }
@@ -694,6 +717,7 @@ function openExInfo(id) {
   openModal(() => win(esc(ex.name), `
     ${mus}
     ${aka.length ? `<p class="small muted">Also called: ${esc(aka.join(', '))}</p>` : ''}
+    ${guideHtml(id)}
     ${rk ? `<button class="row rk-row" data-act="rk-open" data-id="${esc(id)}">${badge(rk.rank, 26)}<span class="row-main"><span class="row-name" style="color:${rk.rank.color}">${esc(rk.rank.name)}</span><span class="row-sub">Tap for your rank graph and standards</span></span></button>` : isRanked(id) ? '<p class="muted small">Ranked lift - log a set to get your rank.</p>' : ''}
     ${ex.why ? `<p class="why">${esc(ex.why)}</p>` : ''}
     ${ex.cues && ex.cues.length ? group('Coaching cues', `<ol class="cues">${ex.cues.map((c) => `<li>${esc(c)}</li>`).join('')}</ol>`) : ''}
@@ -939,10 +963,11 @@ export function resetProgram() {
 // ================= Plate calculator =================
 // Barbells, or the adjustable dumbbell handle ('db': its weight and plate sizes are in Settings - default a
 // 5.5 lb handle with 5 / 2.5 / 1.5 lb plates). Type a target to see what to load, or tap plates to build a total.
-const pc = { w: 225, dw: 15.5, bar: '45' };
+const pc = { w: 225, dw: 15.5, bar: '45', target: null };
 const PLATE_CLS = { 45: 'p45', 35: 'p35', 25: 'p25', 10: 'p10', 5: 'p5', 2.5: 'p2', 1.5: 'p1', 1.25: 'p1' };
 const lbTxt = (v) => String(Math.round(v * 100) / 100);
 function openPlates(w, bar) {
+  pc.target = null;   // opened on its own: just a calculator
   if (bar) pc.bar = String(bar);
   if (w > 0) { if (pc.bar === 'db') pc.dw = w; else pc.w = w; }
   openModal(renderPlates);
@@ -955,8 +980,9 @@ function renderPlates() {
   const c = pcCfg();
   const { plates, leftover } = platesFor(c.total, c.base, c.plates);
   const made = Math.round((c.base + 2 * plates.reduce((a, p) => a + p, 0)) * 100) / 100;
-  const plateBtn = (p) => `<button class="pl ${PLATE_CLS[p] || 'p1'}" data-act="pc-rm" data-p="${p}" aria-label="Take off a pair of ${p} lb plates">${lbTxt(p)}</button>`;
-  const vis = plates.map(plateBtn).join('');
+  // the left-side copy of each plate is a mirror image: still tappable, but screen readers and Tab hear one of each
+  const plateBtn = (p, mirror) => `<button class="pl ${PLATE_CLS[p] || 'p1'}" data-act="pc-rm" data-p="${p}" ${mirror ? 'tabindex="-1" aria-hidden="true"' : `aria-label="Take off a pair of ${p} lb plates"`}>${lbTxt(p)}</button>`;
+  const vis = plates.map((p) => plateBtn(p)).join('');
   const thing = c.db ? 'handle' : 'bar';
   // quick totals: barbell classics, or a spread of weights the dumbbell set can actually make
   let quick;
@@ -975,7 +1001,9 @@ function renderPlates() {
     </div>
     <div class="chips pc-quick">${quick.map((v) => `<button class="btn chip ${Math.abs(c.total - v) < 0.01 ? 'on' : ''}" data-act="pc-set" data-v="${v}">${lbTxt(v)}</button>`).join('')}</div>
     ${c.db ? `<div class="bar-vis sunken db-vis" aria-label="The dumbbell: plates on both sides of the handle">${plates.length ? '' : '<span class="db-empty muted small">just the handle</span>'}<span class="db-side db-left">${[...plates].reverse().map((p) => plateBtn(p)).join('')}</span><span class="db-collar"></span><span class="db-grip"></span><span class="db-collar"></span><span class="db-side">${vis}</span></div>`
-      : `<div class="bar-vis sunken" aria-label="Plates on one side"><span class="sleeve"></span>${vis || `<span class="muted small">just the ${thing}</span>`}</div>`}
+      : `<div class="bar-vis sunken bar2 k-${BAR_KIND[pc.bar] || 'straight'}${plates.length > 4 ? ' many' : ''}" role="group" aria-label="${esc(barName(pc.bar))}${plates.length ? `, ${plates.map(lbTxt).join(' + ')} on each side` : ', empty'}">
+          <span class="b-sleeve b-l">${[...plates].reverse().map((p) => plateBtn(p, true)).join('')}</span><span class="b-stop"></span>${barArt(BAR_KIND[pc.bar] || 'straight')}<span class="b-stop"></span><span class="b-sleeve b-r">${vis}</span>
+          ${plates.length ? '' : `<span class="db-empty muted small">just the ${thing}</span>`}</div>`}
     <p class="big-cal">Each side: <b class="vt">${plates.length ? plates.map(lbTxt).join(' + ') : '0'}</b></p>
     <p class="small pc-sum">${sum}${c.db ? ` <span class="muted">· pair ${lbTxt(made * 2)} lb</span>` : ''}</p>
     ${c.total < c.base ? `<p class="muted small">That's lighter than the ${thing} (${lbTxt(c.base)} lb).</p>`
@@ -984,8 +1012,26 @@ function renderPlates() {
     <div class="sub-head">Tap to add a pair</div>
     <div class="chips pc-add">${c.plates.map((p) => `<button class="btn chip" data-act="pc-add" data-p="${p}" aria-label="Add a pair of ${p} lb plates">+${lbTxt(p)}</button>`).join('')}${btn('Clear', 'pc-clear', { cls: 'chip' })}</div>
     <p class="muted small">Tap a plate on the ${thing} to take that pair off.</p>
+    ${useLine(made)}
     <div class="btn-row">${c.db ? btn('My dumbbell set', 'db-set-edit', { ico: 'gear' }) : ''}${btn('Close', 'modal-close', { cls: 'grow' })}</div>
   `, { cls: 'dialog', close: 'modal-close', ico: 'plate' });
+}
+const barName = (v) => { const b = BARS.find(([k]) => k === String(v)); return b ? b[1] : `${v} lb bar`; };
+// Opened from an exercise: where "Use" puts the weight - the first set you haven't checked off, or a new set
+function pcAim() {
+  const t = pc.target; const w = activeWorkout();
+  if (!t || !w || w.id !== t.wid) return null;
+  const i = w.ex[t.i] && w.ex[t.i].ex === t.ex ? t.i : w.ex.findIndex((x) => x.ex === t.ex);
+  if (i < 0) return null;
+  const e = w.ex[i]; const j = e.sets.findIndex((x) => !x.done);
+  return { w, i, e, j, name: t.name };
+}
+function useLine(made) {
+  const a = pcAim(); if (!a || !(made > 0)) return '';
+  const each = pc.bar === 'db' ? ' each' : '';
+  const label = a.j >= 0 ? `Use ${lbTxt(made)} lb${each} for set ${a.j + 1}` : `Add set ${a.e.sets.length + 1} at ${lbTxt(made)} lb${each}`;
+  return `<div class="btn-row">${btn(label, 'pc-use', { cls: 'primary wide', ico: 'check', data: `data-v="${lbTxt(made)}"` })}</div>
+    <p class="muted small pc-for">Goes into ${esc(a.name)}.</p>`;
 }
 function nearestTotals(c) {
   return nearest(c.total, c.base, c.plates, c.db && c.set.max > 0 ? c.set.max : undefined);
@@ -995,6 +1041,10 @@ on({
   'pc-w': (el) => { pcSetTotal(num(el.value, pcCfg().total)); drawModals(); },
   'pc-bar': (el) => {
     const was = pc.bar; pc.bar = el.value;
+    const kind = BAR_KIND[pc.bar];
+    if (kind === 'hex' || kind === 'ez') { S.settings.barPick = { ...(S.settings.barPick || {}), [kind]: pc.bar }; save(); }
+    // an empty bar stays empty on the new bar; a total you typed stays the total
+    if (pc.bar !== 'db' && was !== 'db' && pc.w === Number(was)) pc.w = Number(pc.bar);
     if (pc.bar === 'db' && was !== 'db' && !(pc.dw > 0)) pc.dw = dbSet(S.settings).w + 10;
     drawModals();
   },
@@ -1014,6 +1064,19 @@ on({
     buzz(HAPTIC.press); drawModals();
   },
   'pc-clear': () => { pcSetTotal(pcCfg().base); drawModals(); },
+  'pc-use': (el) => {
+    const a = pcAim(); const v = el.dataset.v; if (!a || !(Number(v) > 0)) return;
+    let j = a.j;
+    if (j < 0) { const last = a.e.sets[a.e.sets.length - 1] || { r: '' }; a.e.sets.push({ w: v, r: last.r, done: false }); j = a.e.sets.length - 1; }
+    else a.e.sets[j].w = v;
+    save(); buzz(HAPTIC.press);
+    closeModal(); drawModals(); rerender();
+    const inp = document.querySelector(`input[data-k="w"][data-i="${a.i}"][data-j="${j}"]`);
+    if (inp) {
+      inp.closest('.set')?.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+      inp.classList.add('pc-filled'); setTimeout(() => inp.classList.remove('pc-filled'), 1400);
+    }
+  },
   // the adjustable dumbbell set: handle weight, plate sizes, heaviest it loads to, and whether the coach uses it
   'db-set-edit': () => openModal(renderDbSet),
   'db-set-save': () => {

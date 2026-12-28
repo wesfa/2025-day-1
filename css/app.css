@@ -2238,6 +2238,38 @@ img.px-ico, img.rk-badge, img.body-svg, img.mini-body { -webkit-user-drag: none;
 /* Food's one-line calorie card keeps Use it and the x on the same row */
 .coach-card.goal-adj { grid-template-columns: auto minmax(0, 1fr) auto auto; }
 .coach-card.goal-adj .cc-more { grid-column: 1 / -1; }
-/* changing screens: the old screen waits underneath (behind the new one, above the wallpaper) until the wipe ends */
-#scr-ghost { position: fixed; z-index: -1; padding: 8px 8px 0; box-sizing: border-box; pointer-events: none; overflow: hidden; height: 100vh; }
-@media (prefers-reduced-motion: reduce) { #scr-ghost { display: none; } }
+/* ---------- v1.46: plate calculator ---------- */
+/* the plate icon sits next to the ... on every barbell / dumbbell exercise */
+.ex-plates { margin-left: auto; width: 44px; height: 44px; flex: none; display: grid; place-items: center; border: 0; background: none; padding: 0; cursor: pointer; }
+.ex-plates + .ex-more { margin-left: 0; }
+.ex-plates:active { transform: translateY(1px); }
+/* the whole bar, loaded on both sides: sleeve, stop, the bar's own middle (straight / EZ / hex), stop, sleeve */
+.bar-vis.bar2 { justify-content: flex-start; gap: 0; position: relative; min-height: 104px; padding: 8px 4px 18px; }
+.bar2 > :first-child { margin-left: auto; }
+.bar2 > .b-r { margin-right: auto; }
+.b-sleeve { display: flex; align-items: center; gap: 2px; min-width: 16px; flex: none; align-self: stretch;
+  background: linear-gradient(transparent calc(50% - 5px), #cfc8ba calc(50% - 5px), #cfc8ba calc(50% - 3px), #8f897e calc(50% - 3px), #8f897e calc(50% + 3px), #57524a calc(50% + 3px), #57524a calc(50% + 5px), transparent calc(50% + 5px)); }
+.b-l { justify-content: flex-end; padding-left: 12px; }
+.b-r { justify-content: flex-start; padding-right: 12px; }
+.b-stop { width: 8px; height: 26px; flex: none; background: #3a3028; box-shadow: inset -1px -1px 0 rgba(0, 0, 0, 0.5), inset 1px 1px 0 rgba(255, 255, 255, 0.15); }
+.bar-art { display: block; flex: none; image-rendering: pixelated; }
+.bar2 .pl { width: 18px; }
+.bar2 .p10 { width: 15px; }
+.bar2 .p5 { width: 13px; }
+.bar2 .p2, .bar2 .p1 { width: 11px; font-size: 10px; }
+.bar2.many .pl { width: 14px; font-size: 11px; }
+.bar2.many .p2, .bar2.many .p1 { width: 9px; font-size: 9px; }
+.bar2 .db-empty { bottom: 2px; }
+.pc-for { margin: -2px 0 6px; }
+input.pc-filled { outline: 2px solid var(--accent); outline-offset: -2px; background: rgba(255, 165, 60, 0.16); }
+/* the bar's middle shrinks (keeping its shape) before the plates do, so a heavy bar still fits */
+.bar2 .bar-art { flex: 0 1 auto; min-width: 72px; height: auto; object-fit: contain; }
+/* exercise how-to: equipment first (what you need to grab), then the steps, then the one thing to watch */
+.ex-guide { margin: 6px 0 10px; }
+.ex-guide .sk-line { display: block; height: 14px; margin: 8px 0; }
+.eq-line { display: flex; gap: 8px; align-items: flex-start; margin: 4px 0 8px; padding: 8px 10px; background: var(--field); border: 1px solid var(--line-soft); }
+.eq-line img { flex: none; margin-top: 2px; }
+.eq-line b { color: var(--accent); font-weight: 400; }
+.cues.how li { margin: 6px 0; line-height: 1.35; }
+.ex-guide .watch { display: block; margin-top: 8px; font-size: 14px; line-height: 1.35; }
+.ex-guide .watch b { font-weight: 400; color: var(--text); }

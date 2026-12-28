@@ -3,7 +3,21 @@
 // (3 lb a side is 1.5 + 1.5, not 2.5 + nothing), so this finds the best load exactly.
 
 export const BAR_PLATES = [45, 35, 25, 10, 5, 2.5];
-export const BARS = [['45', 'Barbell 45'], ['35', 'Light bar 35'], ['55', 'Trap bar 55'], ['60', 'Trap bar 60'], ['25', 'EZ bar 25'], ['db', 'Dumbbell handle']];
+export const BARS = [['45', 'Barbell 45'], ['35', 'Light bar 35'], ['55', 'Hex bar 55'], ['60', 'Hex bar 60'], ['25', 'EZ bar 25'], ['15', 'EZ bar 15'], ['db', 'Dumbbell handle']];
+// what each bar looks like in the calculator's picture
+export const BAR_KIND = { 45: 'straight', 35: 'straight', 55: 'hex', 60: 'hex', 25: 'ez', 15: 'ez', db: 'db' };
+
+// The bar an exercise is normally done with, so the calculator opens on it: dumbbell moves get the dumbbell handle,
+// trap/hex bar lifts the hex bar, EZ-bar moves (and skull crushers / preacher curls) the EZ bar, everything else a
+// 45 lb barbell. For hex and EZ the last weight you picked for that kind of bar is remembered.
+export function barForExercise(id, name, eq, settings = {}) {
+  const pick = settings.barPick || {};
+  const s = `${id} ${name}`.toLowerCase();
+  if (eq === 'dumbbell') return 'db';
+  if (/\btrap[- ]?(bar|dl|shrug|carry|jump)|hex/.test(s)) return pick.hex || '55';
+  if (/\bez\b|^ez-|skull|preacher/.test(s)) return pick.ez || '25';
+  return '45';
+}
 // The adjustable dumbbell set: handle weight (weighed: 5.5 lb) and the plate sizes it takes.
 // coach: the workout coach picks dumbbell weights this set can make. max: heaviest one dumbbell loads to (0 = no limit).
 export const DB_DEFAULT = { w: 5.5, plates: [5, 2.5, 1.5], max: 0, coach: false };
