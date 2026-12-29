@@ -53,7 +53,7 @@ function chipStrip(k0, n, wo = false) {
     const pl = wo ? plannedWo(k) : null;
     const tm = t ? fmtTime(t).replace(':00 ', ' ') : '';
     const lbl = `${k === dayKey() ? 'Today' : DOW[parseDay(k).getDay()]}`;
-    return `<button class="lp-chip ${t ? 'on' : ''} ${isChanged(k) ? 'chg' : ''}" data-act="lp-day" data-k="${k}" aria-label="${esc(dayLabel(k))}: ${t ? `lift ${fmtTime(t)}` : 'rest'}${pl ? `, planned ${esc(pl.name)}` : ''}${isChanged(k) ? ' (changed)' : ''}">
+    return `<button class="lp-chip ${t ? 'on' : ''} ${k === dayKey() ? 'today' : ''} ${isChanged(k) ? 'chg' : ''}" data-act="lp-day" data-k="${k}" aria-label="${esc(dayLabel(k))}: ${t ? `lift ${fmtTime(t)}` : 'rest'}${pl ? `, planned ${esc(pl.name)}` : ''}${isChanged(k) ? ' (changed)' : ''}">
       <span>${lbl}</span><b>${t ? `${tm.split(' ')[0]}${tm.split(' ')[1] === 'AM' ? '<small>am</small>' : ''}` : 'rest'}</b>${n > 7 ? `<i>${parseDay(k).getDate()}</i>` : ''}${pl ? `<em class="lp-wo">${esc(abbr(pl.name))}</em>` : ''}</button>`;
   }).join('');
   return `<div class="lp-strip">${chips}</div>`;

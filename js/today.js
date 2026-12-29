@@ -125,7 +125,7 @@ export function renderToday() {
     <div class="th-date">${esc(longDate(new Date()))}${st ? ` <button class="th-streak" data-act="streak-info">${icon('flame', 14)} ${st}-day streak${fzChip}</button>` : ''}</div>
   </div></div>
   ${planTop ? plan : ''}
-  ${win(hello, `
+  ${win(S.settings.theme === 'dusk' ? 'Today' : hello, `
     <div class="today-top">
       <span>${esc(longDate(new Date()))}</span>
       ${st ? `<button class="streak" data-act="streak-info">${icon('flame', 16)} ${st}-day streak${fzChip}</button>` : '<span class="muted small">Log food to start a streak</span>'}

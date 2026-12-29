@@ -494,7 +494,7 @@ button.streak { color: inherit; }
 .th-hello { font-size: 24px; color: var(--text); }
 .th-date { font-size: 12px; color: var(--accent); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; letter-spacing: 0.5px; }
 .th-streak { display: inline-flex; align-items: center; gap: 4px; color: var(--text); }
-[data-theme="dusk"] .today-main > .titlebar, [data-theme="dusk"] .today-main .today-top { display: none; }
+[data-theme="dusk"] .today-main .today-top { display: none; }
 .meal-btn.now { border-color: var(--accent); }
 .mb-dot { display: inline-block; width: 6px; height: 6px; background: var(--accent); margin-right: 4px; vertical-align: 2px; }
 .mb-next { font-style: normal; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: var(--accent); margin-left: 5px; vertical-align: 2px; }
@@ -2433,11 +2433,12 @@ html { touch-action: manipulation; }   /* pinch zoom works; double-tap zoom does
 /* changing screens: the window face stays put (it's opaque) and only its contents wipe in, so the city never flashes through */
 #app.scr-in > .win { animation: scrNudge 0.12s steps(3, jump-start); }
 @keyframes scrNudge { from { transform: translateX(var(--scr-dx, 12px)); } to { transform: none; } }
-#app.scr-in > .win::after { content: ''; position: absolute; inset: 0; z-index: 20; pointer-events: none; background: var(--face);
+#app.scr-in > .win > .win-body { position: relative; }
+#app.scr-in > .win > .win-body::after { content: ''; position: absolute; inset: 0; z-index: 20; pointer-events: none; background: var(--face);
   transform-origin: var(--scr-org, left); transform: scaleX(0); animation: scrCover 0.12s steps(3, jump-start); }
 @keyframes scrCover { from { transform: scaleX(0.75); } to { transform: scaleX(0); } }
-#app.scr-in > .win:has(.edit-bar), #app.scr-in > .win:has(.edit-bar)::after { animation: none; }
-@media (prefers-reduced-motion: reduce) { #app.scr-in > .win, #app.scr-in > .win::after { animation: none; } }
+#app.scr-in > .win:has(.edit-bar), #app.scr-in > .win:has(.edit-bar) > .win-body::after { animation: none; }
+@media (prefers-reduced-motion: reduce) { #app.scr-in > .win, #app.scr-in > .win > .win-body::after { animation: none; } }
 /* Today greeting sits on its own solid plate: the sky shows above it, never behind the words */
 [data-theme="dusk"] .today-hero { align-items: flex-start; text-shadow: none; }
 [data-theme="dusk"] .today-hero::before { display: none; }
@@ -2458,3 +2459,95 @@ details.wg-day[open] > summary::after { content: '▾'; }
 .coach-card.goal-adj:not(.cc-line) > .cc-use { grid-column: 2 / 4; grid-row: 2; justify-self: start; }
 .coach-card.goal-adj:not(.cc-line) > .cc-more { grid-row: 3; font-size: 14px; }
 .coach-card .cc-sub { font-size: 14px; line-height: 1.4; }
+
+/* ---------- v1.50 judge round 6 ---------- */
+/* 12px is only for caps labels: short labels become caps, values and sub-lines move up to 14px */
+.mac-l, .mi-l, .stat span, .mac3 span, .cal-nums > div > span, .mu-bodies figcaption {
+  font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
+.mac-v, .mi-v, .cal-left .cal-new, .ex-setno, .lp-chip b, .lp-chip b small, .tag, .row .tag, .mac-line, .btn small { font-size: 14px; }
+.mac-v, .mi-v { text-transform: none; letter-spacing: 0; }
+.cal-left .cal-new b { font-size: 22px; }
+/* small controls: bigger visible boxes (the invisible hit areas around them already reach 44px) */
+.link-btn { min-height: 36px; }
+.ifthen, .wo-short-line { line-height: 2.6; }
+.ifthen .link-btn, .wo-short-line .link-btn { line-height: 1.2; vertical-align: middle; }
+.link-btn::before { inset: -4px -2px; }
+[data-theme="dusk"] .tb-btn:not(.deco) { width: 34px; height: 28px; border-color: var(--ctl); }
+.hint-q { width: 26px; height: 24px; line-height: 22px; font-size: 14px; }
+.hint-q::before { inset: -10px -9px; }
+.check.inline input[type="checkbox"], .gr-row .check input { width: 30px; height: 30px; }
+.ex-more, .ex-plates { border: 1px solid var(--line); height: 40px; min-width: 44px; margin-top: 2px; margin-bottom: 2px; }
+.ex-plates + .ex-more { margin-left: 4px; }
+[data-theme="dusk"] .check input, [data-theme="dusk"] .check-inp { border-color: var(--ctl); }
+/* weight chart: high/low labels in a left gutter, dates and the goal note in a band under the plot: nothing sits on the points */
+.chart-wrap:has(#w-chart) { padding: 6px 6px 26px 58px; }
+.chart-wrap:has(#w-chart) .chart-lbl { inset: 0; }
+.chart-wrap:has(#w-chart) .cl-hi { top: 6px; left: 6px; bottom: auto; }
+.chart-wrap:has(#w-chart) .cl-lo { bottom: 26px; left: 6px; top: auto; }
+.chart-wrap:has(#w-chart) .cl-from { bottom: 4px; left: 58px; }
+.chart-wrap:has(#w-chart) .cl-to { bottom: 4px; right: 6px; }
+.chart-wrap:has(#w-chart) .cl-goal { top: auto; bottom: 4px; right: auto; left: 50%; transform: translateX(-30%); }
+.chart-wrap:has(#w-chart) .chart-lbl span { background: none; }
+/* numbers set inside a sentence match the sentence's size (VT323 draws small, so it gets 1.375x) */
+p > b.vt, li > b.vt, p > span.vt { font-size: 1.375em; line-height: 1; }
+/* sleep chart: bars and legend swatches read the same variables, so they can't drift apart */
+:root { --sl-under: #c9a06a; --sl-ok: #b9cf72; --sl-low: #ff6b4a; }
+.sl-chart .sl-bar:not(.ok):not(.low) { fill: var(--sl-under); } .sl-chart .sl-bar.ok { fill: var(--sl-ok); } .sl-chart .sl-bar.low { fill: var(--sl-low); }
+.sl-key i:not(.ok):not(.low):not(.none):not(.goal) { background: var(--sl-under); } .sl-key i.ok { background: var(--sl-ok); } .sl-key i.low { background: var(--sl-low); }
+/* workout calendar key: "trained" is a tiny copy of a trained day (dim box, little body figure) */
+.ck.has { width: 14px; height: 16px; border: 1px solid var(--lo); background: var(--field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 9' shape-rendering='crispEdges'%3E%3Cpath fill='%23e8d2b0' d='M3 0h1v2H3zM1 2h5v1H1zM2 3h3v3H2zM2 6h1v3H2zM4 6h1v3H4z'/%3E%3C/svg%3E") center / 7px 9px no-repeat; }
+.rk-legend { font-size: 14px; margin: 6px 0 10px; } .rk-legend i { border: 1px solid #000; }
+.bq-list li { align-items: start; }
+.bq-dot { align-self: start; margin-top: 2px; }
+.sg-at { display: block; margin: 0 0 6px; font-size: 12px; font-weight: 400; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+.row-sub .seg, .row-sub .mac { white-space: nowrap; }
+/* segmented bars end on a whole segment (8px = 6px block + 2px gap); anything above zero shows at least one block */
+@supports (width: round(down, 50%, 8px)) {
+  [data-theme="dusk"] .progress .fill { width: max(round(down, var(--pw, 0%), 8px), var(--pmin, 0px)) !important; }
+}
+.progress .fill { transition: width 0.24s steps(6); }
+/* one selected look everywhere: tinted fill, solid accent border and a 3px accent underline */
+[data-theme="dusk"] .rk-tabs > .btn.on, [data-theme="dusk"] .cp-cats > .btn.on, [data-theme="dusk"] .chips.seg > .btn.chip.on, [data-theme="dusk"] .chips.pc-quick > .btn.chip.on {
+  background: rgba(255, 165, 60, 0.24); border-color: var(--accent); color: #ffc27a; font-weight: 700;
+  box-shadow: inset 0 0 0 1px var(--accent), inset 0 -3px 0 var(--accent); }
+[data-theme="dusk"] .rk-tabs > .btn:not(.on), [data-theme="dusk"] .cp-cats > .btn:not(.on) { background: rgba(0, 0, 0, 0.22); color: var(--text); }
+/* lift plan: today is solid, other lift days stay dashed */
+[data-theme="dusk"] .lp-chip.today { border: 2px solid var(--accent); background: rgba(255, 165, 60, 0.16); }
+/* the greeting plate lines up with the window edges */
+[data-theme="dusk"] .today-hero { padding-left: 0; padding-right: 0; }
+/* workout details sets table: four equal number columns, numbers right-aligned under right-aligned headers */
+.wd-sets th, .wd-sets td { width: 25%; text-align: right; padding-left: 4px; padding-right: 14px; }
+.wd-sets th:first-child, .wd-sets td:first-child { text-align: left; padding-left: 12px; }
+/* Reminders week: each day lists one reminder per line, time first */
+.wg-day .wg-item, [data-theme="dusk"] .wg-day .wg-busy { display: flex; width: 100%; }
+.wg-item > b, .wg-busy > b { min-width: 76px; flex: none; }
+/* toast leaves the way it arrives: 3 hard steps */
+.toast { transition: transform 0.09s steps(3, jump-start), visibility 0s linear 0.09s; }
+/* RPE picker: the space opens in the same 3 steps as the picture, so the row below doesn't jump first */
+.rpe-pick.pop { animation: unroll 0.12s steps(3, jump-start), unrollH 0.12s steps(3, jump-start); overflow: hidden; }
+@keyframes unrollH { from { max-height: 0; } to { max-height: 72px; } }
+/* skeleton rows: the shimmer steps every 0.32s, so the rows are offset by whole steps and the wave can be seen */
+[data-theme="dusk"] { --sk-hi: rgba(255, 165, 60, 0.32); }
+.sk-row:nth-child(2) .sk, .sk-card:nth-child(2) { animation-delay: 0.32s; }
+.sk-row:nth-child(3) .sk, .sk-card:nth-child(3) { animation-delay: 0.64s; }
+.sk-row:nth-child(4) .sk, .sk-card:nth-child(4) { animation-delay: 0.96s; }
+.sk-row:nth-child(5) .sk, .sk-card:nth-child(5) { animation-delay: 1.28s; }
+.sk-row:nth-child(6) .sk, .sk-card:nth-child(6) { animation-delay: 1.6s; }
+/* swipe-delete: once the row is gone, the closing gap is plain window, not a red bar */
+.swipe-gap { background: var(--face); }
+/* reduced motion: no zoom frames at all on dialogs */
+@media (prefers-reduced-motion: reduce) {
+  .modal-wrap > .win::before, #modal-ghosts .modal-ghost > .win::before { animation: none !important; visibility: hidden !important; }
+  .modal-wrap.m-in > .win, .modal-wrap.m-in > .modal-back, .rpe-pick.pop, .q-new { animation: none !important; }
+  .toast { transition: none; }
+}
+/* hit areas are measured from inside the 1px border, so they reach a little further; the "?" grows mostly upward so it doesn't eat the row below */
+.link-btn::before { inset: -5px -2px; }
+.hint-q::before { inset: -15px -11px -7px; }
+.chips.seg.sg-stores { gap: 4px; }
+.link-btn::before { inset: -6px -2px; }
+/* workout header controls reach 44px */
+.ex-name, .wo-rank { min-height: 44px; }
+.ex-more, .ex-plates { height: 44px; margin-top: 0; margin-bottom: 0; }
+.lift-line { margin-bottom: 10px; }   /* room for both rows of link buttons to keep a full 44px tap area */
+label.check:not(.inline) { min-height: 44px; }

@@ -102,6 +102,7 @@ function muscleRankGroup(list) {
       <figure>${bodySvg('front', {}, 3, paint, 'Front muscles colored by rank')}<figcaption>Front</figcaption></figure>
       <figure>${bodySvg('back', {}, 3, paint, 'Back muscles colored by rank')}<figcaption>Back</figcaption></figure>
     </div>
+    <div class="mu-legend rk-legend">${TIERS.map((t) => `<span><i style="background:${t.color}"></i>${esc(t.name)}</span>`).join('')}<span><i style="background:${UNRANKED}"></i>None yet</span></div>
     <div class="mr-lines">
       <div>Strongest: ${line(top)}</div>
       ${low !== top ? `<div>Weakest: ${line(low)}</div>` : ''}

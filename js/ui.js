@@ -54,7 +54,7 @@ export function bar(value, max, { cls = '', label = '', cap = true } = {}) {
   value = Number.isFinite(value) ? value : 0;
   const pct = max > 0 ? clamp((value / max) * 100, 0, 100) : 0;
   const over = cap && max > 0 && value > max * 1.05;
-  return `<div class="progress ${cls} ${over ? 'over' : ''}" role="progressbar" aria-valuenow="${r0(value)}" aria-valuemax="${r0(max)}" ${label ? `aria-label="${esc(label)}"` : ''}><div class="fill" style="width:${pct}%"></div></div>`;
+  return `<div class="progress ${cls} ${over ? 'over' : ''}" role="progressbar" aria-valuenow="${r0(value)}" aria-valuemax="${r0(max)}" ${label ? `aria-label="${esc(label)}"` : ''}><div class="fill" style="width:${pct}%;--pw:${pct}%${pct > 0 ? ';--pmin:8px' : ''}"></div></div>`;
 }
 
 export function btn(label, act, { cls = '', data = '', ico = '', type = 'button', disabled = false } = {}) {

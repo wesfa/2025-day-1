@@ -23,7 +23,7 @@ function dbSummary() {
 
 const fmtN = (n) => Math.round(n || 0).toLocaleString('en-US');
 
-export const APP_VERSION = '1.49.0';
+export const APP_VERSION = '1.50.0';
 
 export const THEMES = {
   dusk: 'City (live sky)',
@@ -454,8 +454,10 @@ export function renderReminders() {
     if (plan.some((it) => it.moved)) anyMoved = true;
     const busy = busyOn(key);
     const body = `${rule ? `<div class="wg-rule kind-${rule.kind}">${esc(rule.label)}</div>` : ''}
-      ${busy.map(([s, e, l]) => `<div class="wg-busy">${esc(l)} ${fmtTime(toHHMM(s))}-${fmtTime(toHHMM(e))}</div>`).join('')}
-      ${plan.map((it) => `<div class="wg-item ${it.moved ? 'moved' : ''}"><b>${fmtTime(it.time)}</b> ${esc(it.labels.join(' + '))}</div>`).join('') || '<div class="muted small">-</div>'}`;
+      ${[
+    ...busy.map(([s, e, l]) => [s, `<div class="wg-busy"><b>${fmtTime(toHHMM(s))}</b> ${esc(l)} until ${fmtTime(toHHMM(e))}</div>`]),
+    ...plan.map((it) => [Number(it.time.slice(0, 2)) * 60 + Number(it.time.slice(3, 5)), `<div class="wg-item ${it.moved ? 'moved' : ''}"><b>${fmtTime(it.time)}</b> ${esc(it.labels.join(' + '))}</div>`]),
+  ].sort((a, b) => a[0] - b[0]).map((x) => x[1]).join('') || '<div class="muted small">-</div>'}`;   // one time-sorted list: busy blocks sit among the reminders
     const head = `${i === 0 ? 'Today' : DOW[parseDay(key).getDay()]} ${shortDate(key)}`;
     // today is open; tap another day to see its times
     return i === 0
@@ -491,7 +493,7 @@ export function renderReminders() {
       ${past ? `<p class="muted small">${past} past date${past > 1 ? 's' : ''} hidden.</p>` : ''}
       <div class="btn-row">${btn('+ Add dates', 'date-add')}${btn('Import schedule file', 'sched-import', { ico: 'floppy' })}</div>`, { hint: ['remdates', '<b>No school</b>: school blocks are skipped that day. <b>Early dismissal</b>: school ends at the time you set. <b>Out of town</b>: school and work are skipped; weigh-in, gym and after-school fuel reminders pause (meal reminders keep going).'] })}
     ${group('Reminders', remRows + `<div class="btn-row">${btn('+ Custom reminder', 'rem-add')}${btn('Restore defaults', 'rem-reset')}</div>`)}
-    ${group('Next 7 days', `<p class="muted small">Striped = busy.${anyMoved ? ' <span class="moved-key">Highlighted</span> = moved to fit around school/work.' : ''} Tap a day to see its times.</p>${grid}`)}
+    ${group('Next 7 days', `<p class="muted small">A striped edge = school or work (busy).${anyMoved ? ' <span class="moved-key">Highlighted</span> = moved to fit around school/work.' : ''} Tap a day to see its times.</p>${grid}`)}
     <div id="push-setup">${group('Phone alerts (push notifications)', push)}</div>
     ${group('Calendar alerts (backup option)', `
       <p class="muted small">Adds repeating events with alerts to your phone's calendar. Works with no extra app, but it only knows your normal week - not days off or trips (phone alerts do). Re-download if your schedule changes (delete the old "Macros" events first).</p>

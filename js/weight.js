@@ -290,7 +290,7 @@ export function drawWeightChart() {
     goal: '#d40000',
   };
   const PX = 3; // css px per chart pixel
-  const wCss = cv.parentElement.clientWidth - 8;
+  const wCss = cv.parentElement.clientWidth - 8 - 52;   // 52px gutter on the left holds the high/low labels, outside the plot
   const W = Math.max(60, Math.floor(wCss / PX));
   const H = 60;
   cv.width = W; cv.height = H;

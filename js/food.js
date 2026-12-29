@@ -65,6 +65,13 @@ export function mealForNow() {
   return order.slice(order.indexOf(byClock) + 1).find((m) => !has(m)) || 'Snacks';
 }
 
+// serving and macros on one line when they fit (about 34 characters at row width); otherwise the macros get their own line,
+// so a "·" never dangles at the end or start of a wrapped line
+const subLine = (serving, o, q = 1) => {
+  const m = `P ${r0(o.p * q)} · C ${r0(o.c * q)} · F ${r0(o.f * q)}`;
+  if (!serving) return macroLine(o, q);
+  return serving.length + m.length + 3 <= 34 ? `<span class="seg">${esc(serving)}</span> · ${macroLine(o, q)}` : `<span class="seg">${esc(serving)}</span><br>${macroLine(o, q)}`;
+};
 const macroLine = (o, q = 1) => `<span class="mac"><span class="c-p">P ${r0(o.p * q)}</span> · <span class="c-c">C ${r0(o.c * q)}</span> · <span class="c-f">F ${r0(o.f * q)}</span></span>`;
 
 // ================= Diary screen =================
@@ -84,7 +91,7 @@ export function renderFood() {
       <button class="set-trash swipe-trash" data-act="entry-del" data-id="${e.id}" aria-label="Delete ${esc(e.name)}">${icon('trash', 20)}</button>
       <button class="row swipe-front" data-act="edit-entry" data-id="${e.id}">${foodIco(e)}
         <span class="row-main"><span class="row-name">${esc(e.name)}</span>
-        <span class="row-sub">${e.serving === 'entry' ? '' : `${e.qty === 1 ? '' : `${r1(e.qty)} × `}${esc(e.serving)} · `}${macroLine(e, e.qty)}</span></span>
+        <span class="row-sub">${subLine(e.serving === 'entry' ? '' : `${e.qty === 1 ? '' : `${r1(e.qty)} × `}${e.serving}`, e, e.qty)}</span></span>
         <span class="row-num">${fmt(e.cal * e.qty)}</span>
       </button></div>`).join('');
     return group(`${meal}`, `
@@ -254,7 +261,7 @@ function foodRow(f) {
   return `<div class="row static food-row">
     <span class="f-ico-tap" data-act="pick-food" data-fid="${esc(f.id)}">${foodIco(f)}</span>
     <button class="row-main link-row" data-act="pick-food" data-fid="${esc(f.id)}"><span class="row-name">${fav ? icon('star', 12) + ' ' : ''}${esc(f.name)}</span>
-    <span class="row-sub">${esc(f.serving)} · ${macroLine(f)}</span></button>
+    <span class="row-sub">${subLine(f.serving, f)}</span></button>
     <span class="row-num">${fmt(f.cal)}</span>
     <button class="btn sq quick-plus ${af.added && af.added.has(f.id) ? 'added' : ''}" data-act="af-plus" data-fid="${esc(f.id)}" aria-label="Add 1 serving of ${esc(f.name)}">${af.added && af.added.has(f.id) ? '✓' : '+'}</button></div>`;
 }

@@ -97,7 +97,7 @@ function reviewRows(rv) {
     ['Fruit & veg', `${r1(rv.produce)} servings a day (aim for 4+)`, lvl(rv.produce >= 4, rv.produce >= 2)],
     ['Fast food', `${r0(rv.junkShare * 100)}% of calories`, lvl(rv.junkShare <= 0.15, rv.junkShare <= 0.3)],
   ];
-  return `<ul class="bq-list">${rows.map(([l, v, c]) => `<li class="bq-${c}"><span class="bq-dot" aria-hidden="true">${{ good: '+', ok: '-', bad: '!' }[c]}</span><b>${l}</b><span>${esc(v)}</span><em class="bq-word">${{ good: 'on track', ok: 'close', bad: 'off' }[c]}</em></li>`).join('')}</ul>`;
+  return `<ul class="bq-list">${rows.map(([l, v, c]) => `<li class="bq-${c}"><span class="bq-dot" aria-hidden="true">${{ good: '+', ok: '-', bad: '!' }[c]}</span><b>${l}</b><span>${esc(v)}</span><em class="bq-word">${{ good: 'on track', ok: 'near', bad: 'off' }[c]}</em></li>`).join('')}</ul>`;
 }
 
 async function copyItem(id) {
@@ -168,7 +168,7 @@ export function renderGrocery() {
   }).join('');
 
   return win('Grocery List', `
-    <div class="sg-stores"><span class="muted small">Shopping at</span>
+    <div class="sg-stores"><span class="sub-head sg-at">Shopping at</span>
       <div class="chips seg sg-stores">${STORES.map(([k, l], i) => `<button class="btn chip ${k === store ? 'on' : ''}" data-act="sg-store" data-s="${k}">${k === 'any' ? l : `${i + 1}. ${l}`}</button>`).join('')}</div>
     </div>
     ${group('Your last 7 days', rv.days < 3
