@@ -112,7 +112,7 @@ function muscleRankGroup(list) {
 
 function ladder(cur = -1) {
   // one row of all 7 tiers: reached ones in full color, the ones ahead darker, yours boxed
-  return `<div class="rk-ladder" role="list">${TIERS.map((t, i) => `<span class="rk-step ${i === cur ? 'on' : ''} ${i > cur ? 'ahead' : ''}" role="listitem" style="--tc:${t.color}" aria-label="${t.name}${i === cur ? ' (you)' : ''}">${badge({ tier: i, div: '' }, 20, i > cur)}<i>${t.name}</i></span>`).join('')}</div>`;
+  return `<div class="rk-ladder" role="list">${TIERS.map((t, i) => `<span class="rk-step ${i === cur ? 'on' : ''} ${i > cur ? 'ahead' : ''}" role="listitem" style="--tc:${t.color}" aria-label="${t.name}${i === cur ? ' (you)' : ''}">${badge({ tier: i, div: '' }, 20, i > cur)}${i === cur || i === cur + 1 ? `<i>${t.name}</i>` : ''}</span>`).join('')}</div>`;
 }
 
 function rankRow(x) {

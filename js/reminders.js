@@ -1,5 +1,5 @@
 // Reminder scheduling around school / work, calendar export, and phone push via ntfy.
-// Two layers: busy blocks repeat every week (school Mon-Fri 8:35-3:25, work shifts...), and
+// Two layers: busy blocks repeat every week (school on weekdays, work shifts...), and
 // dated exceptions change a specific day (no school, early dismissal, out of town).
 import { S, save, peekDay, plannedLift, plannedWo, nextTemplate, totals, targets, streakInfo } from './store.js';
 import { toMin, fromMin, fmtTime, dayKey, addDays, parseDay, pad2, uid, isAndroid } from './util.js';
@@ -197,7 +197,7 @@ export function importSchedule(data) {
       if (!okDay(d.from) || !DATE_KINDS[d.kind]) continue;
       const item = { id: d.id || 'd' + uid(), label: String(d.label || DATE_KINDS[d.kind]), kind: d.kind, from: d.from, to: okDay(d.to) ? d.to : d.from };
       if (d.kind === 'early') {
-        item.end = okTime(d.end) ? d.end : '13:25';
+        item.end = okTime(d.end) ? d.end : '12:00';
         const sch2 = Array.isArray(d.school) ? d.school.filter((x) => okTime(x.start) && okTime(x.end) && toMin(x.end) > toMin(x.start)) : [];
         if (sch2.length) item.school = sch2.map((x) => ({ start: x.start, end: x.end }));
       }

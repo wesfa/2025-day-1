@@ -92,7 +92,7 @@ export function renderFood() {
       </button></div>`).join('');
     return group(`${meal}`, `
       ${rows || '<p class="empty">Nothing logged yet.</p>'}
-      <div class="btn-row">
+      <div class="btn-row cols-11 meal-acts">
         ${btn('+ Add food', 'open-add', { data: `data-meal="${meal}"`, cls: 'add-food' })}
         ${!items.length && yItems.length ? btn('Copy yesterday', 'copy-meal', { data: `data-meal="${meal}"` }) : ''}
         ${items.length ? btn('Save as meal', 'save-meal', { data: `data-meal="${meal}"` }) : ''}

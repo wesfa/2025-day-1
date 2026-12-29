@@ -107,7 +107,7 @@ export function drawCard(data) {
       const cx = f.x + i * cw;
       px(g, cx + 8, y, cw - 16, 190, '#1a1210');
       g.strokeStyle = '#3a2a1e'; g.lineWidth = 4; g.strokeRect(cx + 10, y + 2, cw - 20, 186);
-      text(g, label.toUpperCase(), cx + cw / 2, y + 54, 36, FONT, MUTED, 'center');
+      text(g, label.toUpperCase(), cx + cw / 2, y + 56, 40, FONT, MUTED, 'center');
       text(g, String(value), cx + cw / 2, y + 152, fit(g, String(value), cw - 40, 104, VT), VT, LIGHT, 'center');
     });
     y += 240;
@@ -121,11 +121,11 @@ export function drawCard(data) {
     const sub = r.rank ? r.rank.name + (r.pr ? '  · NEW PR' : '') : r.pr ? 'NEW PR' : '';
     const nameY = sub ? y + 50 : y + 66;
     text(g, r.name, nx, nameY, fit(g, r.name, f.w - (nx - f.x) - setW - 40, 44, FONT), FONT, '#f3e6d0');
-    if (sub) text(g, sub, nx, y + 92, 36, FONT, r.rank ? r.rank.color : AMBER);
+    if (sub) text(g, sub, nx, y + 94, 40, FONT, r.rank ? r.rank.color : AMBER);
     text(g, r.set, f.x + f.w, y + 74, 64, VT, r.pr ? AMBER : LIGHT, 'right');   // centred on the row
     y += 124;
   }
-  if (data.foot) text(g, data.foot, W / 2, y + 52, 38, FONT, MUTED, 'center');
+  if (data.foot) text(g, data.foot, W / 2, y + 54, 42, FONT, MUTED, 'center');
   return cv;
 }
 

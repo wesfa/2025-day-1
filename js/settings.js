@@ -23,7 +23,7 @@ function dbSummary() {
 
 const fmtN = (n) => Math.round(n || 0).toLocaleString('en-US');
 
-export const APP_VERSION = '1.53.0';
+export const APP_VERSION = '1.54.0';
 
 export const THEMES = {
   dusk: 'City (live sky)',
@@ -525,7 +525,7 @@ function openBusy(b) {
 // ---- days off / early dismissal / trip editor ----
 function openDate(d) {
   const isNew = !d;
-  d = d || { id: 'd' + uid(), label: '', kind: 'off', from: dayKey(), to: dayKey(), end: '13:25' };
+  d = d || { id: 'd' + uid(), label: '', kind: 'off', from: dayKey(), to: dayKey(), end: '12:00' };
   openModal(() => win(isNew ? 'Add Dates' : 'Edit Dates', `
     <form id="dt" onsubmit="return false">
       ${field('What is it?', `<input class="inp" name="label" value="${esc(d.label)}" placeholder="e.g. Thanksgiving break">`)}
@@ -534,7 +534,7 @@ function openDate(d) {
         ${field('From', `<input class="inp" type="date" name="from" value="${d.from}">`)}
         ${field('To', `<input class="inp" type="date" name="to" value="${d.to || d.from}">`)}
       </div>
-      ${field('School lets out at (early dismissal only)', `<input class="inp" type="time" name="end" value="${d.end || '13:25'}">`)}
+      ${field('School lets out at (early dismissal only)', `<input class="inp" type="time" name="end" value="${d.end || '12:00'}">`)}
       <div class="btn-row">${btn('Save', 'date-save', { cls: 'primary grow', type: 'submit', data: `data-id="${d.id}"` })}${isNew ? '' : btn('Delete', 'date-del', { cls: 'danger', data: `data-id="${d.id}"` })}${btn('Cancel', 'modal-close')}</div>
     </form>`, { cls: 'dialog', close: 'modal-close', ico: 'calendar' }));
 }
@@ -611,7 +611,7 @@ on({
     if (!v.from) { toast('Pick a start date', 'warn'); return; }
     const to = v.to && v.to >= v.from ? v.to : v.from;
     const d = { id: el.dataset.id, label: v.label.trim() || DATE_KINDS[v.kind], kind: v.kind, from: v.from, to };
-    if (v.kind === 'early') d.end = v.end || '13:25';
+    if (v.kind === 'early') d.end = v.end || '12:00';
     S.schedule.dates = (S.schedule.dates || []).filter((x) => x.id !== d.id).concat(d).sort((x, y) => (x.from < y.from ? -1 : 1));
     closeModal(); schedChanged();
   },

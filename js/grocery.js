@@ -147,7 +147,7 @@ export function renderGrocery() {
         <span class="row-name">${esc(descFor(it, store))}</span>
         <span class="row-sub"><b class="sg-qty">${esc(x.qty)}</b>${x.why ? ` · ${esc(x.why)}` : ''}</span>
       </button>
-      <button class="btn sq sg-x" data-act="sg-hide" data-id="${x.id}" aria-label="Take off the list">${icon('close', 8)}</button>
+      <button class="btn sq sg-x row-x" data-act="sg-hide" data-id="${x.id}" aria-label="Take off the list"></button>
     </div>`;
   };
   const smart = SECTIONS.map((sec) => {
@@ -160,7 +160,7 @@ export function renderGrocery() {
     <div class="row static gr-row ${g.done ? 'done' : ''}">
       <label class="check inline"><input type="checkbox" data-change="gr-toggle" data-id="${g.id}" ${g.done ? 'checked' : ''}><span class="sr">Got it</span></label>
       ${foodIco(g)}<button class="row-main link-row" data-act="gr-edit" data-id="${g.id}"><span class="row-name">${esc(g.name)}</span>${g.qty ? `<span class="row-sub">${esc(g.qty)}</span>` : ''}</button>
-      <button class="btn sq" data-act="gr-del" data-id="${g.id}" aria-label="Remove ${esc(g.name)}">${icon('close', 8)}</button>
+      <button class="btn sq row-x" data-act="gr-del" data-id="${g.id}" aria-label="Remove ${esc(g.name)}"></button>
     </div>`;
   const byAisle = AISLES.map((a) => {
     const list = todo.filter((g) => (g.aisle || 'Other') === a);

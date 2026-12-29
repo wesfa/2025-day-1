@@ -138,16 +138,14 @@ export function goalSuggestionBox(s, mode = 'full', eaten = 0) {
     : `<p class="cc-more">${s.then.dayType === 'train' ? `Today is a lift day (+${n(s.then.dayDelta)}), so today` : s.then.atFloor ? 'Today (rest days stay at the minimum)' : 'Today'}: ${n(s.now.cal)} &rarr; <b>${n(s.then.cal)}</b> kcal · carbs ${s.now.c} &rarr; ${s.then.c}g · fat ${s.now.f} &rarr; ${s.then.f}g · protein stays ${s.then.p}g</p>`;
   // the full card lives on Weight; Today and Food get one tappable line that leads there
   if (mode === 'today' || mode === 'food') {
-    const lft = s.then.cal - eaten;
-    const today = lft >= 0 ? `${n(lft)} left of ${n(s.then.cal)} today` : `${n(-lft)} over ${n(s.then.cal)} today`;
-    return `<button class="cc-link" data-act="nav" data-to="#/weight" aria-label="New calorie goal suggested: about ${n(s.want)} a day. ${today}. Open Weight">${icon('scale', 16)}<span><b>New goal</b> <span class="muted">· ${today}</span></span><span class="cc-go" aria-hidden="true">▸</span></button>`;
+    return `<button class="cc-link cc-sug" data-act="nav" data-to="#/weight" aria-label="Suggested calorie goal: about ${n(s.want)} a day (${n(s.then.cal)} today). Review it on Weight">${icon('scale', 16)}<span>Suggested goal <b>${n(s.then.cal)}</b> today <span class="muted">· review</span></span><span class="cc-go" aria-hidden="true">▸</span></button>`;
   }
   const line = false;
   return `<div class="coach-card goal-adj ${line ? 'cc-line' : ''}">
     <span class="cc-ico">${icon('scale', 16)}</span>
     <div class="cc-txt"><b class="cc-head">${head}</b>${line ? '' : `<span class="cc-sub">${sub}</span>`}</div>
     ${more}
-    <div class="cc-acts">
+    <div class="cc-acts btn-row cols-11">
       <button class="btn cc-skip" data-act="goal-skip" data-w="${s.want}" data-dir="${s.pc.status}" aria-label="Not now - hide this suggestion">Not now</button>
       ${btn('Use it', 'goal-adjust', { cls: 'primary', data: `data-d="${s.delta}"` })}
     </div>

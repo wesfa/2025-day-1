@@ -2068,7 +2068,7 @@ input[type="time"]::-webkit-calendar-picker-indicator { display: none; }
 [data-theme="dusk"] .chips.seg, [data-theme="dusk"] .chips.pc-quick { gap: 0; padding: 1px 0 0 1px; }
 [data-theme="dusk"] .chips.seg > .btn.chip, [data-theme="dusk"] .chips.pc-quick > .btn.chip { margin: -1px 0 0 -1px; min-width: 0; border: 1px solid var(--line); background: rgba(0, 0, 0, 0.22); }
 [data-theme="dusk"] .chips.seg > .btn.chip.on, [data-theme="dusk"] .chips.pc-quick > .btn.chip.on { position: relative; z-index: 1; background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
-[data-theme="dusk"] .lp-chip.on, .rk-ladder span.on, .wg-item.moved, .moved-key, .cal-c.today { border-style: dashed; }
+[data-theme="dusk"] .lp-chip.on { border-style: dashed; }   /* dashed means planned, nothing else */
 .rk-ladder span { opacity: 1; }
 
 /* AI photo / Barcode / Quick add / Create food: four equal ways in, none looks "picked" */
@@ -2364,7 +2364,7 @@ p.burn { display: flex; gap: 6px; align-items: center; }
 /* controls get a 3:1 edge so empty fields and outlined buttons read as things you can tap */
 [data-theme="dusk"] .inp, [data-theme="dusk"] select.inp { border-color: var(--ctl); }
 [data-theme="dusk"] .set .inp:placeholder-shown { border-color: #9a6a30; }
-[data-theme="dusk"] .btn:not(.primary):not(.add-food):not(.cc-use):not(:disabled) { border-color: var(--ctl); }
+[data-theme="dusk"] .btn:not(.primary):not(.add-food):not(.cc-use):not(.row-x):not(:disabled) { border-color: var(--ctl); }
 [data-theme="dusk"] .btn.tab, [data-theme="dusk"] .taskbar .btn, [data-theme="dusk"] .tb-btn { border-color: transparent; }
 /* one look for "selected" everywhere: tinted, amber inset edge, bright label. Solid amber is only the main button. */
 [data-theme="dusk"] .chips.seg > .btn.chip.on, [data-theme="dusk"] .chips.pc-quick > .btn.chip.on {
@@ -2610,10 +2610,6 @@ label.check:not(.inline) { min-height: 44px; }
 .btn-row + label.check, .btn-row + .check { margin-top: 10px; }
 /* the workout header keeps "set 1/3" in place whether or not the exercise has a plate button */
 .ex-plates.ex-slot { visibility: hidden; }
-/* 7 quick weights: a row of 4 and a row of 3 that fill the width (no hole) */
-.chips.pc-quick { display: flex; flex-wrap: wrap; }
-.chips.pc-quick > .btn.chip { flex: 1 0 25%; }
-[data-theme="dusk"] .chips.pc-quick > .btn.chip { flex-basis: calc(25% + 1px); }
 
 /* ---- motion, round 7 ---- */
 /* toast: hides by running its arrival backwards (slide + wipe together); fully clipped once hidden, so no edge is left */
@@ -2791,3 +2787,62 @@ body.resting .modal-wrap.full > .win > .win-body { padding-bottom: 104px; }
 /* skeleton rows carry the kcal number block like real rows */
 .sk-kc { width: 28px; height: 14px; flex: none; margin-left: auto; margin-right: 8px; align-self: center; }
 .sk-row .sk-kc + .sk-num { margin-left: 0; }
+/* share preview a little bigger so the small lines on the card stay readable before saving */
+.share-win .share-img { width: min(300px, 76vw); }
+/* meal tiles: "Breakfast" is the longest word, so its tile gets a little more room; 8px gaps like every button row */
+.meal-btns { grid-template-columns: 1.25fr 1fr 1fr 1fr; gap: 8px; }
+.meal-btn { padding-left: 4px; padding-right: 4px; }
+
+/* ---------- v1.54 judge round 10 ---------- */
+/* one rule for buttons on their own: full width */
+.btn-row > .btn:only-child, .group > .btn { flex: 1 1 100%; width: 100%; }
+/* meal actions on a fixed two-column grid, so "+ Add food" is the same width under every meal */
+.btn-row.meal-acts > .btn { white-space: nowrap; }
+/* tappable lines (goal suggestion, lift time, plan B): a quiet frame; the amber is only on the arrow */
+.cc-link { border-color: var(--line); }
+.cc-link b { color: var(--text); }
+.tc-link { margin: 8px 0 0; }
+.tc-link > span:nth-child(2) { font-size: 14px; line-height: 1.4; }
+.tc-link + .btn-row { margin-top: 8px; }
+/* the suggestion card's answer pair spans the card like every dialog's */
+.cc-acts.btn-row.cols-11 { grid-column: 1 / -1; width: 100%; justify-content: stretch; }
+/* calendar: every week row the same height, with or without workout figures */
+.cal-c { min-height: 78px; }
+/* today and your tier are selected (solid); a moved reminder is tinted, not outlined */
+.cal-c.today, .rk-ladder .rk-step.on { border-style: solid; }
+.wg-item.moved, .wg-day .wg-item.moved, .moved-key { border: 0; background: rgba(255, 165, 60, 0.16); }
+.wg-day .wg-item.moved { padding-left: 0; }
+.moved-key { padding: 0 4px; }
+/* rank ladder: only your tier and the next carry a name */
+.rk-ladder .rk-step i { white-space: nowrap; }
+.rk-ladder { overflow: visible; }
+/* grocery: remove is a quiet pixel x (same 44px tap area); the checkbox is the main action */
+.btn.row-x, [data-theme="dusk"] .btn.row-x:not(:disabled) { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h1v1H0zM1 1h1v1H1zM2 2h1v1H2zM3 3h1v1H3zM4 4h1v1H4zM5 5h1v1H5zM6 6h1v1H6zM6 0h1v1H6zM5 1h1v1H5zM4 2h1v1H4zM2 4h1v1H2zM1 5h1v1H1zM0 6h1v1H0z' fill='%23d6b890'/%3E%3C/svg%3E") center / 14px 14px no-repeat; border-color: transparent; box-shadow: none; opacity: 1; }
+[data-theme="dusk"] .btn.row-x:active:not(:disabled) { background-color: rgba(255, 165, 60, 0.2); }
+/* workout sets: every control in a row 48px tall; inputs in a finished row keep a 3:1 edge */
+.set .inp, .set .rpe-cell { height: 48px; min-height: 48px; box-sizing: border-box; }
+.set .chk { height: 48px; width: 48px; }
+[data-theme="dusk"] .set.done .inp, [data-theme="dusk"] .set.done .rpe-cell { border-color: #c9a060; }
+/* sheet section heads: the same cream caps as on screens */
+[data-theme="dusk"] .modal-wrap .sub-head { color: var(--text); }
+/* --- motion --- */
+/* set tick: a two-frame stamp (inverted, then normal) instead of a scale that clipped at the row edge */
+.chk.pop { animation: chkStamp 0.16s step-end; }
+@keyframes chkStamp { 0% { background-color: var(--text); border-color: var(--text); } 50% { background-color: var(--good); border-color: var(--good); } }
+/* swipe-delete: the gap stays red while it closes, and closes right away */
+.swipe-gap { background: #e0402a; }
+/* press: the whole button sinks 1px (plain-text labels move too) */
+[data-theme="dusk"] .btn:active:not(:disabled), [data-theme="dusk"] .btn.pressed { transform: translate(1px, 1px); }
+[data-theme="dusk"] .btn:active:not(:disabled) > *, [data-theme="dusk"] .btn.pressed > * { transform: none; }
+/* tab switch: the cover starts at a third (no half-blank first frame) and the window no longer slides off the edge */
+@keyframes scrCoverL { from { left: 0; right: 49%; } to { left: 0; right: 100%; } }
+@keyframes scrCoverR { from { left: 49%; right: 0; } to { left: 100%; right: 0; } }
+#app.scr-in > .win { animation: none; }
+/* sheets: the scrim darkens over the same 180ms the sheet rises */
+.modal-wrap.full.m-in > .modal-back { animation: backInFull 0.18s step-end; }
+@keyframes backInFull { 0% { background: conic-gradient(var(--scrim) 0 25%, transparent 0) 0 0 / 4px 4px; } 33.33% { background: repeating-conic-gradient(var(--scrim) 0% 25%, transparent 0% 50%) 0 0 / 4px 4px; } 66.67% { background: repeating-conic-gradient(var(--scrim) 0% 37.5%, transparent 0% 50%) 0 0 / 4px 4px; } }
+/* dialogs opened from a button zoom in the same 90ms as the rest */
+.modal-wrap.zr.m-in > .win::before { animation: zoomFrom 0.09s step-end; }
+/* toast spans the window width (8px to 8px), lining up with the cards */
+.toast { left: 8px; right: 8px; width: auto; max-width: 524px; margin: 0 auto; }
+.toast .toast-undo { margin-left: auto; }
