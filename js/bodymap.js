@@ -25,11 +25,12 @@ const SHORTS = '#2e241d';
 export const heatOf = (sets) => HEAT.reduce((lvl, h, i) => (sets >= h.min ? i : lvl), 0);
 
 
-function colorFor(ch, vol) {
+function colorFor(ch, vol, paint) {
   const up = ch.toUpperCase();
   if (up === 'H' || up === 'X') return SKIN;
   if (up === 'P') return SHORTS;
   const m = LETTER[up];
+  if (m && paint) return paint(m);
   return m ? HEAT[heatOf(vol[m] || 0)].color : SKIN;
 }
 
@@ -45,14 +46,15 @@ function isLine(at, x, y) {
 }
 
 // One body as SVG: runs of same-coloured pixels become one rect
-export function bodySvg(view, vol, scale = 3) {
+// paint(muscleKey) -> color overrides the set heat (the Ranks screen colors each muscle by its rank)
+export function bodySvg(view, vol, scale = 3, paint = null, alt = '') {
   const rows = view === 'back' ? BODY_BACK : BODY_FRONT;
   const at = (x, y) => (y >= 0 && y < BODY_H && x >= 0 && x < BODY_W ? rows[y][x] : '.');
   const colorAt = (x, y) => {
     const up = at(x, y).toUpperCase();
     if (up === 'H' || up === 'X') return SKIN;
     if (up === 'P') return SHORTS;
-    return isLine(at, x, y) ? LINE : colorFor(at(x, y), vol);
+    return isLine(at, x, y) ? LINE : colorFor(at(x, y), vol, paint);
   };
   let rects = '';
   for (let y = 0; y < BODY_H; y++) {
@@ -68,7 +70,7 @@ export function bodySvg(view, vol, scale = 3) {
   }
   const label = view === 'back' ? 'Back' : 'Front';
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${BODY_W} ${BODY_H}" width="${BODY_W}" height="${BODY_H}" shape-rendering="crispEdges">${rects}</svg>`;
-  return pxImg(svg, { cls: 'body-svg', w: Math.round(BODY_W * scale), h: Math.round(BODY_H * scale), alt: `${label} muscle map` });
+  return pxImg(svg, { cls: 'body-svg', w: Math.round(BODY_W * scale), h: Math.round(BODY_H * scale), alt: alt || `${label} muscle map` });
 }
 
 // Hexagon chart: Back, Chest, Core, Arms, Shoulders, Legs (clockwise from top-left)

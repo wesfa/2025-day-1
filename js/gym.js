@@ -17,6 +17,7 @@ import { coach, RPE_LEFT, rangeText, fmtSet } from './coach.js';
 import { liftPlanGroup } from './lift.js';
 import { calendarGroup, snapLine } from './wocal.js';
 import './swipe.js';
+import { openShare } from './share.js';
 
 // After a set is checked off, a one-tap "how hard was that?" row opens under it
 let rpeAsk = null;   // { i, j }
@@ -135,7 +136,31 @@ function flashBlocks(from, n) {
 // past = { date, start, len } to log a session you already did (yesterday, last week...): same logger, no rest timer,
 // saved under that date with that start time and length
 // copy = { name, tid, ex } starts a pasted workout with its sets already filled in (see wocal.js)
-export function startWorkout(tpl, past = null, copy = null) {
+// Short version - the "if-then" backup for a cramped day: the main lifts only, fewer sets.
+// Main = ranked weight lifts first (in program order), then whatever comes next. Exercises that already
+// have a set checked off always stay.
+export const SHORT_LIFTS = 3;
+export const SHORT_SETS = 3;
+export const BACKUP_IFS = ['practice runs late', "I'm short on time", "I'm wiped out", 'I get home late'];
+export function shortPick(ids) {
+  const main = ids.map((id, i) => i).filter((i) => isRanked(ids[i]) && getEx(ids[i]).type === 'weight');
+  const pick = main.slice(0, SHORT_LIFTS);
+  for (let i = 0; i < ids.length && pick.length < SHORT_LIFTS; i++) if (!pick.includes(i)) pick.push(i);
+  return new Set(pick);
+}
+export function makeShort(w) {
+  const keep = shortPick(w.ex.map((e) => e.ex));
+  w.ex = w.ex.filter((e, i) => keep.has(i) || e.sets.some((s) => s.done)).map((e) => {
+    if (e.sets.some((s) => s.done)) return e;
+    const ts = Math.min(e.ts || SHORT_SETS, SHORT_SETS);
+    return { ...e, ts, target: e.target ? e.target.replace(/^\d+(?= x )/, String(ts)) : e.target, sets: e.sets.slice(0, Math.max(1, Math.min(e.sets.length, ts))) };
+  });
+  w.short = true;
+  return w;
+}
+const shortMin = (n) => Math.round((n * SHORT_SETS * 2.5 + 5) / 5) * 5;   // ~2.5 min a set plus warm-up
+
+export function startWorkout(tpl, past = null, copy = null, opts = {}) {
   if (activeWorkout()) { go('#/workout'); return; }
   const w = {
     id: uid(), date: past ? past.date : dayKey(), start: past ? past.start : Date.now(), end: null, ...(past ? { past: { len: past.len } } : {}),
@@ -143,6 +168,7 @@ export function startWorkout(tpl, past = null, copy = null) {
     ex: copy ? copy.ex : tpl ? tpl.items.map((i) => ({ ...makeExEntry(i.ex, 1, i.reps), target: i.reps ? `${i.sets} x ${i.reps}` : '', ts: i.sets })) : [], notes: '',
     ...(copy && copy.plan ? { plan: copy.plan } : {}),   // started from a workout pasted onto this day
   };
+  if (opts.short) makeShort(w);
   S.workouts.push(w);
   S.activeId = w.id;
   save(true);
@@ -153,6 +179,13 @@ export function startWorkout(tpl, past = null, copy = null) {
 on({
   'go-workout': () => go('#/workout'),
   'start-tpl': (el) => startWorkout(S.templates.find((t) => t.id === el.dataset.id)),
+  'start-short': (el) => startWorkout(S.templates.find((t) => t.id === el.dataset.id), null, null, { short: true }),
+  'wo-short': () => {
+    const w = activeWorkout(); if (!w) return;
+    const before = JSON.parse(JSON.stringify(w.ex));
+    makeShort(w); save(true); rerender();
+    toast(`Short version: ${w.ex.length} lifts, about ${shortMin(w.ex.length)} min`, 'hourglass', { undo: () => { w.ex = before; delete w.short; save(true); rerender(); } });
+  },
   'start-empty': () => startWorkout(null),
   'past-open': (el) => openPast(el.dataset.k || undefined),
   'past-start': () => {
@@ -170,6 +203,7 @@ on({
     toast(`Moved to ${prettyDay(v.date)}`, 'calendar');
   },
   'view-workout': (el) => openWorkoutDetail(el.dataset.id),
+  'wo-share': (el) => shareWorkout(el.dataset.id),
   'ex-library': () => openExPicker(null),
   'plate-calc': (el) => openPlates(num(el.dataset.w)),
   'show-prs': () => openPRs(),
@@ -253,6 +287,8 @@ export function renderWorkout() {
       <span>Sets <b class="vt"><i data-tk="sets">${doneSets}</i>/${allSets}</b></span>
       <span>Vol <b class="vt" data-tk="vol">${fmt(volume(w))}</b></span>
     </div>
+    ${w.past || w.edit ? '' : w.short ? `<p class="wo-short-line muted small">${icon('hourglass', 14)} Short version - the main lifts, ${SHORT_SETS} sets each.</p>`
+      : w.ex.length > SHORT_LIFTS ? `<p class="wo-short-line muted small">Short on time? <button class="link-btn" data-act="wo-short">Short version</button> ${SHORT_LIFTS} main lifts, ${SHORT_SETS} sets each</p>` : ''}
     ${blocks || '<p class="empty">Add an exercise to get started.</p>'}
     <div class="btn-row">${btn('+ Add exercise', 'wo-add-ex', { cls: 'wide' })}</div>
     ${field('Notes', `<textarea class="inp" rows="2" data-change="wo-notes" placeholder="How did it feel? Anything hurt?">${esc(w.notes)}</textarea>`)}
@@ -416,7 +452,8 @@ on({
     buzz(prs.length || ups.length ? [14, 70, 14, 70, 30] : HAPTIC.success);  // a little celebration for a new PR or rank
     go('#/gym');
     if (prs.length) beep([523, 659, 784, 1047], 0.13);
-    await msgBox({
+    const fin = await msgBox({
+      buttons: [['Share card', 'share'], ['OK', true, 'primary']],
       title: w.past ? `Logged for ${prettyDay(w.date)}` : 'Workout complete',
       ico: prs.length ? 'trophy' : 'check',
       text: `<p><b>${esc(w.name)}</b></p>
@@ -424,6 +461,7 @@ on({
         ${ups.length ? `<p class="pr-line"><b>RANK UP!</b></p><ul class="rank-ups">${ups.map((x) => `<li>${badge(x.rank, 18)} ${esc(getEx(x.exId).name)}: <b style="color:${x.rank.color}">${esc(x.rank.name)}</b></li>`).join('')}</ul>` : ''}
         ${prs.length ? `<p class="pr-line"><b>NEW PRs!</b></p><ul class="pr-list">${prs.map((p) => `<li>${esc(p.name)}: ${p.w} x ${p.r} (est. max ${r0(p.e)} lb)</li>`).join('')}</ul>` : ups.length ? '' : '<p>Logged. Recover: protein + carbs within the next hour.</p>'}`,
     });
+    if (fin === 'share') shareWorkout(w.id);
   },
 });
 
@@ -774,6 +812,35 @@ function setCols(exId) {
   return [l1, l2];
 }
 let detId = null;
+// Share card for a finished workout: the best set of each lift, with its rank, and PRs called out
+function setLabel(exId, s) {
+  const ex = getEx(exId);
+  if (ex.type === 'time') return `${num(s.r)} s`;
+  if (ex.type === 'dist') return `${num(s.r)} yd`;
+  if (isAssist(exId)) return `${num(s.w)} assist x ${s.r}`;
+  if (ex.type === 'weight' && !num(s.w)) return `${num(s.r)} reps`;
+  return fmtSet(s, ex.type === 'body');
+}
+export function shareWorkout(id) {
+  const w = S.workouts.find((x) => x.id === id); if (!w || !w.end) return;
+  const prNames = new Set(findPRs(w).map((p) => p.name));
+  const ranks = Object.fromEntries(exerciseRanks().map((x) => [x.exId, x]));
+  const score = (exId, s) => setE1(exId, s) || num(s.r);
+  const rows = w.ex.map((e) => {
+    const done = e.sets.filter((s) => s.done); if (!done.length) return null;
+    const best = done.reduce((b, s) => (score(e.ex, s) > score(e.ex, b) ? s : b), done[0]);
+    const rk = ranks[e.ex];
+    return { name: getEx(e.ex).name, set: setLabel(e.ex, best), rank: rk ? { name: rk.rank.name, color: rk.rank.color } : null, pr: prNames.has(getEx(e.ex).name) };
+  }).filter(Boolean);
+  const sets = w.ex.reduce((a, e) => a + e.sets.filter((s) => s.done).length, 0);
+  openShare({
+    kind: 'workout', seed: w.id, title: w.name, when: prettyDay(w.date, { abs: true }),
+    banner: prNames.size ? (prNames.size > 1 ? `${prNames.size} new PRs!` : 'New PR!') : 'Workout complete', icon: prNames.size ? 'trophy' : 'dumbbell',
+    stats: [['Time', fmtLength(w.end - w.start)], ['Sets', sets], ['Lb moved', volume(w) ? fmt(volume(w)) : '-']],
+    rows, foot: rows.length > 6 ? `+ ${rows.length - 6} more exercise${rows.length - 6 > 1 ? 's' : ''}` : '',
+  });
+}
+
 export function openWorkoutDetail(id) {
   if (!S.workouts.some((x) => x.id === id)) return;
   detId = id;
@@ -826,6 +893,7 @@ function renderWorkoutDetail() {
       <figure>${bodySvg('back', mv.vol, 2.6)}<figcaption>Back</figcaption></figure>
     </div>
     <div class="mu-legend">${HEAT.slice(1).map((h) => `<span><i style="background:${h.color}"></i>${h.label}</span>`).join('')}<span class="muted">sets</span></div>
+    ${w.end && !w.edit ? `<div class="btn-row">${btn('Share card', 'wo-share', { cls: 'grow', ico: 'phone', data: `data-id="${w.id}"` })}</div>` : ''}
     <div class="btn-row">${btn(w.edit ? 'Keep editing' : 'Edit workout', 'wo-edit', { cls: 'primary grow', ico: 'dumbbell', data: `data-id="${w.id}"` })}${btn('Copy', 'wo-copy', { ico: 'copy', data: `data-id="${w.id}"` })}</div>
     <h3 class="wd-h">Exercises</h3>
     ${cards || '<p class="empty">No sets were checked off.</p>'}

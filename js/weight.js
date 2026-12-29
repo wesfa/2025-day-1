@@ -115,7 +115,7 @@ export function goalSuggestionBox(s, mode = 'full', eaten = 0) {
   const fast = s.pc.status === 'fast';
   const diff = Math.round(Math.abs(s.ate - s.want) / 10) * 10;
   const head = `Eat ~${n(diff)} ${fast ? 'less' : 'more'} &rarr; ${n(s.want)}/day`;
-  const why = `${r(s.pc.rate)} lb/wk on ~${n(s.ate)}/day (plan ${r(s.pc.plan)})`;
+  const why = `${r(s.pc.rate)} lb/wk eating about ${n(s.ate)}/day (plan ${r(s.pc.plan)})`;
   const sub = mode === 'today' ? `${why}${s.then.cal === s.want ? '' : ` · today ${n(s.then.cal)}`}`
     : mode === 'food' ? `${why} · ${n(Math.max(0, s.then.cal - eaten))} left on today's new goal of ${n(s.then.cal)}`
       : `${fast ? 'Gaining' : 'Only gaining'} ${r1(s.pc.rate)} lb/wk on ~${n(s.ate)} a day (last 2 weeks; plan ${r1(s.pc.plan)}). Log drinks and sauces too.`;

@@ -1,6 +1,7 @@
 // App state: one JSON blob in localStorage, mirrored to IndexedDB (see vault.js). Everything stays on the phone.
 import { dayKey, addDays, uid, parseDay } from './util.js';
 import { mirror } from './vault.js';
+import { freezeStreak, FREEZE_EVERY, FREEZE_MAX } from './streak.js';
 import { DEFAULT_TEMPLATES, EX_BY_ID } from './program.js';
 import { FOOD_BY_ID } from './foods.js';
 import { calcTargets, microTargets, SODIUM_TRAINING_EXTRA } from './calc.js';
@@ -216,6 +217,8 @@ function migrate(s) {
   // weekend plans have no task limit now - update the Friday push if it still has the old default text
   const wkplan = (s.reminders || []).find((r) => r.id === 'wkplan');
   if (wkplan && wkplan.msg === 'Pick 1-3 must-dos for tomorrow and when your break starts. Takes a minute.') wkplan.msg = 'List your must-dos for tomorrow and when your break starts. Takes a minute.';
+  // v1.47: streak freezes count from the day they shipped
+  if (!s.freezeFrom) s.freezeFrom = dayKey();
   return s;
 }
 
@@ -508,13 +511,15 @@ export function workoutOn(key) {
 
 // ---------- Streak ----------
 // Consecutive days (ending today or yesterday) with food logged
-export function streak() {
-  let k = dayKey();
-  if (!peekDay(k).food.length) k = addDays(k, -1);
-  let n = 0;
-  while (peekDay(k).food.length) { n++; k = addDays(k, -1); if (n > 999) break; }
-  return n;
+// Food streak with freezes - the rule lives in streak.js
+export { FREEZE_EVERY, FREEZE_MAX };
+export function streakInfo(today = dayKey()) {
+  let first = null;
+  for (const k in S.days) if (k <= today && S.days[k].food && S.days[k].food.length && (!first || k < first)) first = k;
+  const floor = addDays(today, -730);
+  return freezeStreak((k) => peekDay(k).food.length > 0, first && first < floor ? floor : first, today, S.freezeFrom || today);
 }
+export function streak() { return streakInfo().n; }
 
 export function daysSinceStart() {
   const s = parseDay(S.profile.startDate || dayKey());

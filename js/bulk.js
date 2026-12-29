@@ -40,17 +40,17 @@ export function bulkQuality() {
     const pct = (rate / bw) * 100;
     let score; let msg; let fix = '';
     if (!cut) {
-      if (pct < 0.1) { score = 45; msg = `Barely gaining (${r1(rate)} lb/week)`; fix = 'Add ~250 kcal a day - a shake or an extra snack.'; }
+      if (pct < 0.1) { score = 45; msg = `Barely gaining (${r1(rate)} lb/week)`; fix = 'Add about 250 kcal a day - a shake or an extra snack.'; }
       else if (pct < 0.15) { score = 75; msg = `Gaining slowly (${r1(rate)} lb/week)`; fix = 'A little more food (+150 kcal/day) speeds it up.'; }
       else if (pct <= 0.5) { score = 100; msg = `Gaining ${r1(rate)} lb/week - a lean-bulk pace`; }
-      else if (pct <= 0.75) { score = 75; msg = `Gaining a bit fast (${r1(rate)} lb/week)`; fix = 'Trim ~200 kcal a day to keep it lean.'; }
-      else if (pct <= 1.0) { score = 55; msg = `Gaining fast (${r1(rate)} lb/week)`; fix = 'Faster than muscle can be built - drop ~250 kcal a day.'; }
-      else { score = 30; msg = `Gaining very fast (${r1(rate)} lb/week)`; fix = 'Most of this is fat and water - drop ~350 kcal a day.'; }
+      else if (pct <= 0.75) { score = 75; msg = `Gaining a bit fast (${r1(rate)} lb/week)`; fix = 'Trim about 200 kcal a day to keep it lean.'; }
+      else if (pct <= 1.0) { score = 55; msg = `Gaining fast (${r1(rate)} lb/week)`; fix = 'Faster than muscle can be built - drop about 250 kcal a day.'; }
+      else { score = 30; msg = `Gaining very fast (${r1(rate)} lb/week)`; fix = 'Most of this is fat and water - drop about 350 kcal a day.'; }
     } else {
       const loss = -pct;
-      if (loss < 0.2) { score = 50; msg = `Barely losing (${r1(rate)} lb/week)`; fix = 'Trim ~250 kcal a day, mostly from snacks and drinks.'; }
+      if (loss < 0.2) { score = 50; msg = `Barely losing (${r1(rate)} lb/week)`; fix = 'Trim about 250 kcal a day, mostly from snacks and drinks.'; }
       else if (loss <= 1.0) { score = 100; msg = `Losing ${r1(-rate)} lb/week - a steady pace`; }
-      else { score = 45; msg = `Losing fast (${r1(-rate)} lb/week)`; fix = 'Too fast keeps strength from holding - eat ~250 kcal more.'; }
+      else { score = 45; msg = `Losing fast (${r1(-rate)} lb/week)`; fix = 'Too fast keeps strength from holding - eat about 250 kcal more.'; }
     }
     factors.push({ key: 'rate', label: 'Pace', score, msg, fix, w: 30 });
   }
@@ -68,8 +68,8 @@ export function bulkQuality() {
         const per = Math.max(0, dWaist - 0.25) / dW;   // a tape is only good to about 1/4 inch
         if (per <= 0.1) { score = 100; msg = `Waist ${dWaist >= 0 ? '+' : ''}${r1(dWaist)} in for +${r1(dW)} lb - mostly muscle`; }
         else if (per <= 0.2) { score = 75; msg = `Waist +${r1(dWaist)} in for +${r1(dW)} lb - OK`; }
-        else if (per <= 0.3) { score = 50; msg = `Waist +${r1(dWaist)} in for +${r1(dW)} lb - some fat`; fix = 'Trim ~150 kcal and keep protein high.'; }
-        else { score = 25; msg = `Waist +${r1(dWaist)} in for +${r1(dW)} lb - mostly fat`; fix = 'Pull calories down ~300 a day until the waist settles.'; }
+        else if (per <= 0.3) { score = 50; msg = `Waist +${r1(dWaist)} in for +${r1(dW)} lb - some fat`; fix = 'Trim about 150 kcal and keep protein high.'; }
+        else { score = 25; msg = `Waist +${r1(dWaist)} in for +${r1(dW)} lb - mostly fat`; fix = 'Pull calories down about 300 a day until the waist settles.'; }
       }
     } else if (dWaist <= -0.25) { score = 100; msg = `Waist ${r1(dWaist)} in - losing fat`; }
     else if (dWaist <= 0.25) { score = 65; msg = 'Waist about the same'; fix = 'If weight is dropping but the waist isn\'t, check protein and lifting.'; }

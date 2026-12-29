@@ -1,9 +1,9 @@
 // Today dashboard.
-import { S, save, day, peekDay, totals, targets, activeWorkout, nextTemplate, plannedWo, workoutOn, streak, getEx, getFood, MEALS, currentWeight, plannedLift } from './store.js';
+import { S, save, day, peekDay, totals, targets, activeWorkout, nextTemplate, plannedWo, workoutOn, streakInfo, FREEZE_EVERY, FREEZE_MAX, getEx, getFood, MEALS, currentWeight, plannedLift } from './store.js';
 import { FOODS } from './foods.js';
 import { suggestFoods, POST_WINDOW, PRE_WINDOW } from './suggest.js';
-import { dayKey, esc, r0, r1, fmt, longDate, buzz, isStandalone, fmtTime } from './util.js';
-import { win, group, bar, btn, on, rerender, toast } from './ui.js';
+import { dayKey, addDays, prettyDay, esc, r0, r1, fmt, longDate, buzz, isStandalone, fmtTime } from './util.js';
+import { win, group, bar, btn, on, rerender, toast, msgBox } from './ui.js';
 import { icon } from './icons.js';
 import { foodIco } from './foodicons.js';
 import { openAddFood, openFoodDetail, mealForNow, microStrip, macroGrid } from './food.js';
@@ -11,6 +11,7 @@ import { logWeight, weightStats, goalSuggestion, goalSuggestionBox } from './wei
 import { planCard, planDay, weekCard } from './focus.js';
 import { dueNow, dateRule, DATE_KINDS } from './reminders.js';
 import { liftToday, liftLine } from './lift.js';
+import { SHORT_LIFTS, SHORT_SETS, BACKUP_IFS } from './gym.js';
 import './ai.js';
 import { sleepCard } from './sleep.js';
 
@@ -32,7 +33,11 @@ export function renderToday() {
   const left = { cal: tg.cal - t.cal, p: tg.p - t.p, c: tg.c - t.c, f: tg.f - t.f };
   const wst = weightStats();
   const weighed = S.weights[k];
-  const st = streak();
+  const si = streakInfo();
+  const st = si.n;
+  const fzChip = si.freezes ? `<span class="fz-chip" title="Streak freezes">${icon('freeze', 14)}${si.freezes}</span>` : '';
+  const lastFz = si.frozen[si.frozen.length - 1];
+  const fzNote = lastFz && lastFz >= addDays(k, -3) ? `<div class="fz-note">${icon('freeze', 14)}<span>A freeze covered ${esc(prettyDay(lastFz))} - your streak is safe.</span></div>` : '';
   const act = activeWorkout();
   const doneToday = workoutOn(k);
   const next = nextTemplate();
@@ -60,6 +65,7 @@ export function renderToday() {
   else if (doneToday.length) train = `<p class="ok-line">${icon('check', 16)} Done: ${esc(doneToday.map((w) => w.name).join(', '))}</p><p class="muted small">Recovery = protein + carbs + sleep. Get 8+ hours.</p>`;
   else if (planned || next) train = `<p class="next-name">${esc((planned || next).name)}</p><p class="muted small">${(planned ? planned.ex.map((e) => e.ex) : next.items.map((i) => i.ex)).slice(0, 4).map((x) => esc(getEx(x).name)).join(' · ')}${(planned ? planned.ex : next.items).length > 4 ? ' ...' : ''}</p>
       ${liftLine(k) ? `<p class="lift-line">${icon('dumbbell', 14)} <b>${liftLine(k)}</b> <button class="link-btn" data-act="lp-day" data-k="${k}">change</button></p>` : ''}
+      ${!planned && next && next.items.length > SHORT_LIFTS && tg.dayType !== 'rest' ? `<p class="ifthen muted small">Plan B: if <button class="link-btn" data-act="ifthen-edit">${esc(S.settings.backupIf || BACKUP_IFS[0])}</button>, do the <button class="link-btn" data-act="start-short" data-id="${next.id}">short version</button> (${SHORT_LIFTS} main lifts, ${SHORT_SETS} sets).</p>` : ''}
       <div class="btn-row">${planned ? btn('Start', 'start-planned', { cls: 'primary grow', data: `data-k="${k}"`, ico: 'dumbbell' }) : btn('Start', 'start-tpl', { cls: 'primary grow', data: `data-id="${next.id}"`, ico: 'dumbbell' })}${tg.dayType ? btn(tg.dayType === 'train' ? 'Rest day' : 'Train today', 'day-set', { data: `data-type="${tg.dayType === 'train' ? 'rest' : 'train'}"` }) : ''}</div>
       ${tg.dayType === 'rest' ? '<p class="muted small">Rest day - recover, stretch, and still hit your protein.</p>' : ''}`;
   else train = btn('Open gym', 'nav', { data: 'data-to="#/gym"' });
@@ -114,14 +120,15 @@ export function renderToday() {
   return `
   <div class="today-hero">
     <div class="th-hello">${hello}</div>
-    <div class="th-date">${esc(longDate(new Date()))}${st ? ` <span class="th-streak">${icon('flame', 14)} ${st}-day streak</span>` : ''}</div>
+    <div class="th-date">${esc(longDate(new Date()))}${st ? ` <button class="th-streak" data-act="streak-info">${icon('flame', 14)} ${st}-day streak${fzChip}</button>` : ''}</div>
   </div>
   ${planTop ? plan : ''}
   ${win(hello, `
     <div class="today-top">
       <span>${esc(longDate(new Date()))}</span>
-      ${st ? `<span class="streak">${icon('flame', 16)} ${st}-day streak</span>` : '<span class="muted small">Log food to start a streak</span>'}
+      ${st ? `<button class="streak" data-act="streak-info">${icon('flame', 16)} ${st}-day streak${fzChip}</button>` : '<span class="muted small">Log food to start a streak</span>'}
     </div>
+    ${fzNote}
     ${rule ? `<div class="day-rule"><span class="tag kind-${rule.kind}">${DATE_KINDS[rule.kind]}</span> ${esc(rule.label)}${rule.kind === 'early' && rule.end ? ` - out at ${fmtTime(rule.end)}` : ''}</div>` : ''}
     <div class="cal-box panel sunken">
       <div class="cal-nums">
@@ -167,6 +174,22 @@ export function renderToday() {
 }
 
 on({
+  'ifthen-edit': async () => {
+    const v = await msgBox({ title: 'Plan B', ico: 'dumbbell', stack: true,
+      text: '<p>When does the short version kick in? Deciding ahead makes it easy to still lift on a bad day.</p>',
+      buttons: BACKUP_IFS.map((x) => [`If ${esc(x)}`, x, x === (S.settings.backupIf || BACKUP_IFS[0]) ? 'primary' : '']) });
+    if (typeof v === 'string' && v) { S.settings.backupIf = v; save(); rerender(); }
+  },
+  'streak-info': () => {
+    const si = streakInfo();
+    const used = si.frozen.length ? `<p>Freezes used in this streak: ${si.frozen.map((d) => esc(prettyDay(d, { abs: true }))).join(', ')}.</p>` : '';
+    msgBox({
+      title: 'Food streak', ico: 'flame',
+      text: `<p><b>${si.n} day${si.n === 1 ? "" : "s"}</b> of food logged in this streak.</p>
+        <p>${icon('freeze', 16)} <b>Freezes: ${si.freezes} of ${FREEZE_MAX}</b>. Every ${FREEZE_EVERY} days you log food earns one. Miss a day and a freeze is used automatically, so the streak keeps going.</p>
+        <p class="muted">${si.freezes >= FREEZE_MAX ? 'You have the most you can hold.' : `Next freeze in ${si.toNext} logged day${si.toNext === 1 ? '' : 's'}.`}</p>${used}`,
+    });
+  },
   't-weigh': () => {
     const v = document.getElementById('t-weigh').value;
     if (logWeight(dayKey(), v)) { toast(`Logged ${r1(Number(v))} lb`, 'scale'); rerender(); }

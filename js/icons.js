@@ -10,6 +10,24 @@ const PAL = {
 };
 
 const ART = {
+  freeze: [
+    '................',
+    '.......b........',
+    '.....b.b.b......',
+    '...b..bbb..b....',
+    '....b..b..b.....',
+    '..b..b.b.b..b...',
+    '...b..bbb..b....',
+    '.bbbbbbwbbbbbb..',
+    '...b..bbb..b....',
+    '..b..b.b.b..b...',
+    '....b..b..b.....',
+    '...b..bbb..b....',
+    '.....b.b.b......',
+    '.......b........',
+    '................',
+    '................',
+  ],
   trash: [
     '................',
     '.....kkkkkk.....',
@@ -587,6 +605,24 @@ const ART = {
 // (small arrows, close, etc.) reuses its normal shape in amber - see duskRows().
 const DPAL = {'a': '#ffa53c', 'A': '#ffd98e', 'm': '#b5601e', 'x': '#5a2c10'};
 const DUSK = {
+  freeze: [
+    '................',
+    '.......A........',
+    '.....A.A.A......',
+    '...A..AAA..A....',
+    '....A..A..A.....',
+    '..A..A.A.A..A...',
+    '...A..AAA..A....',
+    '.AAAAAAaAAAAAA..',
+    '...A..AAA..A....',
+    '..A..A.A.A..A...',
+    '....A..A..A.....',
+    '...A..AAA..A....',
+    '.....A.A.A......',
+    '.......A........',
+    '................',
+    '................',
+  ],
   trash: [
     '................',
     '.....aaaaaa.....',
@@ -1037,5 +1073,10 @@ export function icon(name, size) {
   return pxImg(cache[key], { cls: 'px-ico', w, h });
 }
 
+// Raw pixel rows + palette, for drawing an icon straight onto a canvas (share cards)
+export function iconRows(name, dusk = true) {
+  const rows = dusk ? duskRows(name) : ART[name];
+  return rows ? { rows, pal: dusk ? DPAL : PAL } : null;
+}
 export const ICON_NAMES = Object.keys(ART);
 export { ART, PAL, DUSK, DPAL };

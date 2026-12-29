@@ -166,6 +166,16 @@ export function exerciseRanks(excludeId) {
   }).sort((a, b) => b.score - a.score);
 }
 
+// Rank per muscle: the best rank among lifts that work it as a main mover (helpers don't count).
+export function muscleRanks(list = exerciseRanks()) {
+  const out = {};
+  for (const x of list) {
+    const meta = metaFor(x.exId);
+    for (const m of (meta && meta.m) || []) if (!out[m] || x.score > out[m].score) out[m] = { score: x.score, rank: x.rank, exId: x.exId };
+  }
+  return out;
+}
+
 // Overall: the average of your best six ranked exercises
 export function overallRank(list = exerciseRanks()) {
   const top = list.slice(0, 6);

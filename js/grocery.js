@@ -200,7 +200,7 @@ function openStaples() {
     ${st.list.length ? `<div class="list">${st.list.map((x, i) => `
       <label class="row static check check-row">
         <input type="checkbox" data-change="gr-pick" data-i="${i}" ${st.picked.has(x.name) ? 'checked' : ''}>
-        ${foodIco(x)}<span class="row-main"><span class="row-name">${esc(x.name)}</span><span class="row-sub">~${perWeek(x)} serving${perWeek(x) > 1 ? 's' : ''}/week · ${esc(x.serving)}</span></span>
+        ${foodIco(x)}<span class="row-main"><span class="row-name">${esc(x.name)}</span><span class="row-sub">about ${perWeek(x)} serving${perWeek(x) > 1 ? 's' : ''}/week · ${esc(x.serving)}</span></span>
       </label>`).join('')}</div>` : '<p class="empty">Log some food first - your staples show up here.</p>'}
     <div class="btn-row">${st.list.length ? btn('Add to list', 'gr-staples-add', { cls: 'primary grow' }) : ''}${btn('Cancel', 'modal-close')}</div>
   `, { cls: 'dialog', close: 'modal-close', ico: 'star' }));

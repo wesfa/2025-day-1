@@ -1,12 +1,13 @@
 // Ranks & Muscles screen: your rank on every lift (scaled to your bodyweight, height and age), progress
 // graphs, and the muscles you've hit lately.
 import { S, getEx, currentWeight, allExercises } from './store.js';
-import { TIERS, exerciseRanks, overallRank, boundaries, rankOf, scoreOf, muscleVolume, isRanked, metaFor, nextTarget } from './strength.js';
+import { TIERS, exerciseRanks, overallRank, muscleRanks, boundaries, rankOf, scoreOf, muscleVolume, isRanked, metaFor, nextTarget } from './strength.js';
 import { bodySvg, radarSvg, HEAT, heatOf } from './bodymap.js';
 import { pxImg } from './pximg.js';
 import { MUSCLES, EQUIPMENT } from './exlib.js';
 import { esc, r0, fmt, prettyDay, parseDay, nwPairs } from './util.js';
 import { win, group, btn, on, openModal, drawModals, rerender } from './ui.js';
+import { openShare } from './share.js';
 
 const TAB_KEY = 'macros:ranks-tab';
 const RANGE_KEY = 'macros:muscle-days';
@@ -78,9 +79,34 @@ function ranksView() {
         <span class="muted small">Average of your best ${all.count} lift${all.count > 1 ? 's' : ''} · scaled to ${esc(who)}</span></div>
     </div>
     ${ladder(all.rank.tier)}
+    ${muscleRankGroup(list)}
     ${group('Your lifts', list.map((x) => rankRow(x)).join(''))}
     ${unrankedGroup(list)}
     <p class="muted small">Rank = your best set's estimated 1-rep max (or reps for bodyweight moves) against standards for this exercise, adjusted to you. Each workout uses the bodyweight you'd logged by then.</p>`;
+}
+
+// Body map painted by rank: every muscle takes the color of its best lift's tier
+const UNRANKED = '#3a3029';
+function muscleRankGroup(list) {
+  const mr = muscleRanks(list);
+  const keys = Object.keys(mr);
+  if (!keys.length) return '';
+  const paint = (m) => (mr[m] ? mr[m].rank.color : UNRANKED);
+  const byScore = keys.sort((a, b) => mr[b].score - mr[a].score);
+  const top = byScore[0];
+  const low = byScore[byScore.length - 1];
+  const missing = Object.keys(MUSCLES).filter((m) => !mr[m] && MUSCLES[m].region !== 'Cardio');
+  const line = (m) => `<b style="color:${mr[m].rank.color}">${esc(MUSCLES[m].name)}</b> ${esc(mr[m].rank.name)} <span class="muted">(${esc(getEx(mr[m].exId).name)})</span>`;
+  return group('Rank by muscle', `
+    <div class="mu-bodies">
+      <figure>${bodySvg('front', {}, 3, paint, 'Front muscles colored by rank')}<figcaption>Front</figcaption></figure>
+      <figure>${bodySvg('back', {}, 3, paint, 'Back muscles colored by rank')}<figcaption>Back</figcaption></figure>
+    </div>
+    <div class="mr-lines">
+      <div>Strongest: ${line(top)}</div>
+      ${low !== top ? `<div>Weakest: ${line(low)}</div>` : ''}
+      ${missing.length ? `<div class="muted">No ranked lift yet: ${esc(missing.slice(0, 5).map((m) => MUSCLES[m].name).join(', '))}${missing.length > 5 ? '...' : ''}</div>` : ''}
+    </div>`);
 }
 
 function ladder(cur = -1) {
@@ -96,7 +122,7 @@ function rankRow(x) {
     ${badge(rk, 30)}
     <span class="row-main">
       <span class="row-name">${esc(ex.name)}</span>
-      <span class="row-sub">Best ${esc(setTxt(x.exId, x.best))}${ex.type === 'body' ? '' : ` · max ~${esc(maxTxt(x.exId, x.best.m))}`}</span>
+      <span class="row-sub">Best ${esc(setTxt(x.exId, x.best))}${ex.type === 'body' ? '' : ` · max ${esc(maxTxt(x.exId, x.best.m))}`}</span>
       <span class="rk-bar"><i style="width:${Math.round(rk.divFrac * 100)}%;background:${rk.color}"></i></span>
       ${x.next ? `<span class="row-sub">${rk.tier === 6 ? esc(x.next.label) : `Next <b style="color:${x.next.rank.color}">${esc(x.next.rank.name)}</b>: ${nwPairs(x.next.label.split(' or ')[0])}`}</span>` : ''}
     </span>
@@ -113,13 +139,23 @@ function unrankedGroup(list) {
   return group('Not ranked yet', ids.map((id) => {
     const b = boundaries(id, bw);
     const body = getEx(id).type === 'body';
-    const gold = body ? `${Math.ceil(b[3])} reps` : `~${fmtW(b[3] / (1 + 5 / 30))} x 5`;
+    const gold = body ? `${Math.ceil(b[3])} reps` : `${fmtW(b[3] / (1 + 5 / 30))} x 5`;
     return `<div class="row static"><span class="row-main"><span class="row-name">${esc(getEx(id).name)}</span><span class="row-sub">Gold for you: ${esc(gold)}${!body && metaFor(id).db ? ' (each dumbbell)' : ''}</span></span></div>`;
   }).join(''));
 }
 
 // ================= exercise detail =================
 let det = { id: null, mode: 'rank' };
+// PR card: your best set of one lift, huge, with its rank
+function shareBest(id) {
+  const x = exerciseRanks().find((r) => r.exId === id); if (!x) return;
+  const ex = getEx(id);
+  openShare({
+    kind: 'pr', seed: id + x.best.key, title: ex.name, when: prettyDay(x.best.key, { abs: true }), banner: 'Personal best', icon: 'trophy',
+    big: setTxt(id, x.best), bigSub: ex.type === 'body' ? '' : `Est. max ${maxTxt(id, x.best.m)}`,
+    badge: { name: x.rank.name, color: x.rank.color }, rows: [], stats: [],
+  });
+}
 export function openRankDetail(id) { det = { id, mode: 'rank' }; openModal(renderDetail, {}); }
 
 function renderDetail() {
@@ -133,14 +169,14 @@ function renderDetail() {
   const head = x ? `<div class="rk-overall">${badge(x.rank, 54)}<div class="rk-ov-text">
       <b class="rk-name" style="color:${x.rank.color}">${esc(x.rank.name)}</b>
       <span class="small">Best ${esc(setTxt(id, x.best))} on ${esc(prettyDay(x.best.key, { short: true }))}</span>
-      <span class="muted small">Est. max ~${esc(maxTxt(id, x.best.m))}${x.next && x.rank.tier < 6 ? ` · next ${esc(x.next.rank.name)}: ${esc(x.next.label)}` : ''}</span></div></div>` : '<p>Not ranked yet - log a set of this to get your rank.</p>';
+      <span class="muted small">Est. max ${esc(maxTxt(id, x.best.m))}${x.next && x.rank.tier < 6 ? ` · next ${esc(x.next.rank.name)}: ${esc(x.next.label)}` : ''}</span></div></div>` : '<p>Not ranked yet - log a set of this to get your rank.</p>';
   const chart = x && x.history.length ? `
     <div class="rk-tabs small-tabs">${btn('Rank', 'rk-mode', { cls: det.mode === 'rank' ? 'on' : '', data: 'data-m="rank"' })}${btn(body ? 'Best reps' : 'Est. max', 'rk-mode', { cls: det.mode === 'max' ? 'on' : '', data: 'data-m="max"' })}</div>
     <div class="rk-chart panel">${chartSvg(x.history, det.mode, id)}</div>` : '';
   const standards = b ? group(`Standards for you (${r0(bw)} lb)`, `<div class="rk-std">${TIERS.map((t, i) => {
     if (i === 0) return '';
     const v = b[i];
-    const ex5 = body ? `${Math.ceil(v)} reps` : `max ${fmt(v)} lb${each} · ~${fmtW(v / (1 + 5 / 30))} x 5`;
+    const ex5 = body ? `${Math.ceil(v)} reps` : `max ${fmt(v)} lb${each} · ${fmtW(v / (1 + 5 / 30))} x 5`;
     const on = x && x.rank.tier === i;
     return `<div class="rk-std-row ${on ? 'on' : ''}"><span style="color:${t.color}">${t.name}</span><span>${esc(ex5)}</span></div>`;
   }).join('')}</div>`) : '';
@@ -148,7 +184,7 @@ function renderDetail() {
     const rk = rankOf(h.score);
     return `<div class="hist-line"><span>${esc(prettyDay(h.key, { short: true }))}</span><span>${esc(setTxt(id, h))} <b style="color:${rk.color}">${esc(rk.name)}</b></span></div>`;
   }).join('')) : '';
-  return win(esc(ex.name), `${head}${chart}${standards}${hist}<div class="btn-row">${btn('Close', 'modal-close', { cls: 'grow' })}</div>`, { cls: 'dialog', close: 'modal-close', ico: 'trophy' });
+  return win(esc(ex.name), `${head}${chart}${standards}${hist}<div class="btn-row">${x ? btn('Share my best', 'rk-share', { cls: 'grow', ico: 'phone' }) : ''}${btn('Close', 'modal-close', { cls: 'grow' })}</div>`, { cls: 'dialog', close: 'modal-close', ico: 'trophy' });
 }
 
 // Pixel line chart: rank (with tier bands) or estimated max over time
@@ -214,6 +250,7 @@ function musclesView() {
 }
 
 on({
+  'rk-share': () => shareBest(det.id),
   'rk-tab': (el) => { sset(TAB_KEY, el.dataset.t); rerender(); window.scrollTo(0, 0); },
   'mu-range': (el) => { sset(RANGE_KEY, el.dataset.d); rerender(); },
   'rk-open': (el) => openRankDetail(el.dataset.id),
