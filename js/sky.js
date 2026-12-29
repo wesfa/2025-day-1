@@ -24,6 +24,8 @@ const LAYERS = [['sky', 'sky'], ['pyramid', 'pyramid'], ['far', 'far'], ['haze2'
   ['near-gd', 'near-gd'], ['mid-gd', 'mid-gd'],
   ['far-sn', 'far-sn'], ['mid-sn', 'mid-sn'], ['near-sn', 'near-sn'], ['side-sn', 'side-sn']];
 const BY_LOOK = new Set(['near-gd', 'mid-gd']);
+// pieces you build with weekly quests (js/quests.js, art: tools/city_pieces.py); only built ones load their art
+const PIECE_ART = ['wheel', 'crane', 'blimp', 'lighthouse', 'ferry'];
 const WX_KEY = 'macros:weather';
 const PREVIEW_KEY = 'macros:sky-preview';
 const MIN = 60000;
@@ -268,16 +270,19 @@ function build() {
       <i class="cx cx-stars a"></i><i class="cx cx-stars b"></i><i class="cx cx-stars c"></i><i class="cx cx-embers"></i>
       <i class="cx cx-sunlow"></i><i class="cx cx-sunday"></i><i class="cx cx-moon"></i><i class="cx cx-moon-d"></i>
       <i class="cx cx-dim"></i><i class="cx cx-deck"></i>
+      <i class="cx cx-pc cx-pc-blimp">${pair('pc-blimp')}</i>
       <i class="cx cx-cloud k1"></i><i class="cx cx-cloud k2"></i><i class="cx cx-cloud k3"></i><i class="cx cx-wisp"></i>
       <i class="cx cx-line l1"></i><i class="cx cx-line l2"></i><i class="cx cx-line l3"></i><i class="cx cx-line l4"></i><i class="cx cx-pod"></i>
       <i class="cx cx-beam b1"></i><i class="cx cx-beam b2"></i><i class="cx cx-beam b3"></i><i class="cx cx-beam b4"></i>
       <i class="cx cx-node n1"></i><i class="cx cx-node n2"></i><i class="cx cx-node n3"></i><i class="cx cx-node n4"></i>
-      ${pair('pyramid')}${pair('far')}${snow('far')}${pair('haze2')}<i class="cx cx-cloud k4"></i>${pair('mid')}${over('mid', 'wa', 'wb')}${gd('mid')}${snow('mid')}<i class="cx cx-flyer f1"></i><i class="cx cx-flyer f2"></i><i class="cx cx-flyer f3"></i>${pair('haze')}
+      ${pair('pyramid')}${pair('far')}${snow('far')}<i class="cx cx-pc cx-pc-fireworks"><b class="fw a"></b><b class="fw b"></b></i>${pair('haze2')}<i class="cx cx-cloud k4"></i>${pair('mid')}${over('mid', 'wa', 'wb')}${gd('mid')}${snow('mid')}<i class="cx cx-flyer f1"></i><i class="cx cx-flyer f2"></i><i class="cx cx-flyer f3"></i>${pair('haze')}
       <i class="cx cx-holo"></i><i class="cx cx-cloud k5"></i><i class="cx cx-cloud k6"></i>
       <i class="cx cx-aura"></i>
+      <i class="cx cx-pc cx-pc-crane">${pair('pc-crane')}</i>
       ${pair('near')}${over('near', 'wa', 'wb', 'wc', 'nx', 'kx')}${gd('near')}${snow('near')}<i class="cx cx-train">${pair('train')}</i>
-      ${pair('side')}${over('side', 'wa', 'wb', 'nx', 'kx')}${snow('side')}<canvas class="cx-facade" id="city-facade" width="40" height="74"></canvas><i class="cx cx-fog"></i>
+      ${pair('side')}${over('side', 'wa', 'wb', 'nx', 'kx')}${snow('side')}<canvas class="cx-facade" id="city-facade" width="40" height="74"></canvas><i class="cx cx-pc cx-pc-wheel">${pair('pc-wheel')}</i><i class="cx cx-fog"></i>
       ${pair('water')}${pair('ref-a')}${pair('ref-b')}${pair('ref-c')}${pair('ref-d')}
+      <i class="cx cx-pc cx-pc-lighthouse">${pair('pc-lighthouse')}<b class="beam"></b></i><i class="cx cx-pc cx-pc-ferry">${pair('pc-ferry')}</i>
       <i class="cx cx-boat bt1">${pair('boat1')}</i><i class="cx cx-boat bt2">${pair('boat2')}</i><i class="cx cx-boat bt3">${pair('boat3')}</i>
       <i class="cx cx-birds"><b class="f0"></b><b class="f1"></b><b class="f2"></b><b class="f3"></b></i>
       ${pair('dock')}
@@ -318,6 +323,15 @@ export function applySky() {
       el.dataset.p = name + p;
     }
   }
+  const mine = (S.city && S.city.pieces) || [];
+  for (const id of PIECE_ART) {
+    if (!mine.includes(id)) continue;
+    for (const [sel, p] of [['pa', a], ['pb', b]]) {
+      const el = city.querySelector(`.cl-pc-${id}.${sel}`);
+      if (el && el.dataset.p !== p) { el.style.backgroundImage = `url('${ART}pc-${id}-${p}.png')`; el.dataset.p = p; }
+    }
+  }
+  city.dataset.pieces = mine.join(' ');
   const s = city.style;
   s.setProperty('--mix', a === b ? 0 : t.toFixed(3));
   const W = st.w;

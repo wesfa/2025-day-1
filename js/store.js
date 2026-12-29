@@ -219,6 +219,8 @@ function migrate(s) {
   if (wkplan && wkplan.msg === 'Pick 1-3 must-dos for tomorrow and when your break starts. Takes a minute.') wkplan.msg = 'List your must-dos for tomorrow and when your break starts. Takes a minute.';
   // v1.47: streak freezes count from the day they shipped
   if (!s.freezeFrom) s.freezeFrom = dayKey();
+  if (!s.questFrom) s.questFrom = dayKey();
+  if (!s.city) s.city = { pieces: [], weeks: {}, seen: {} };
   return s;
 }
 

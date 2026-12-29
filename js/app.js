@@ -12,7 +12,7 @@ import { renderRanks } from './ranks.js';
 import { renderWeight, drawWeightChart, resetWeightView } from './weight.js';
 import { renderSettings, renderReminders, applyTheme, openInstallHelp, APP_VERSION } from './settings.js';
 import { renderWizard, setWizardDone } from './wizard.js';
-import { syncPush } from './reminders.js';
+import { syncPush, refreshNight } from './reminders.js';
 import './report.js';
 import { openAI } from './ai.js';
 import { renderGame, mountGame } from './game.js';
@@ -431,6 +431,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     hiddenAt = Date.now();
     save(true);
+    refreshNight({ keepalive: true }).catch(() => {});
     if (navigator.setAppBadge && S.setupDone) {
       const need = S.weights[dayKey()] == null ? 1 : 0;
       (need ? navigator.setAppBadge(need) : navigator.clearAppBadge()).catch(() => {});

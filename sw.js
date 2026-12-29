@@ -1,6 +1,6 @@
 // Service worker: makes Macros work offline and lets updates roll out.
 // Bump VERSION on every deploy so phones pick up the new files.
-const VERSION = '1.47.0';
+const VERSION = '1.48.0';
 const CACHE = 'macros-' + VERSION;
 
 const ASSETS = [
@@ -13,6 +13,7 @@ const ASSETS = [
   './js/barart.js',
   './js/streak.js',
   './js/share.js',
+  './js/quests.js',
   './js/exguide.js',
   './js/body-grid.js',
   './js/bodymap.js',
@@ -58,6 +59,34 @@ const ASSETS = [
   './js/vault.js',
   './js/weight.js',
   './js/wizard.js',
+  './art/city/fw-a.png',
+  './art/city/fw-b.png',
+  './art/city/pc-beam.png',
+  './art/city/pc-blimp-dawn.png',
+  './art/city/pc-blimp-day.png',
+  './art/city/pc-blimp-dusk.png',
+  './art/city/pc-blimp-golden.png',
+  './art/city/pc-blimp-night.png',
+  './art/city/pc-crane-dawn.png',
+  './art/city/pc-crane-day.png',
+  './art/city/pc-crane-dusk.png',
+  './art/city/pc-crane-golden.png',
+  './art/city/pc-crane-night.png',
+  './art/city/pc-ferry-dawn.png',
+  './art/city/pc-ferry-day.png',
+  './art/city/pc-ferry-dusk.png',
+  './art/city/pc-ferry-golden.png',
+  './art/city/pc-ferry-night.png',
+  './art/city/pc-lighthouse-dawn.png',
+  './art/city/pc-lighthouse-day.png',
+  './art/city/pc-lighthouse-dusk.png',
+  './art/city/pc-lighthouse-golden.png',
+  './art/city/pc-lighthouse-night.png',
+  './art/city/pc-wheel-dawn.png',
+  './art/city/pc-wheel-day.png',
+  './art/city/pc-wheel-dusk.png',
+  './art/city/pc-wheel-golden.png',
+  './art/city/pc-wheel-night.png',
   './art/city/birds-a.png',
   './art/city/birds-b.png',
   './art/city/cloud-1.png',

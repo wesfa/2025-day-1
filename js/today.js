@@ -10,6 +10,7 @@ import { openAddFood, openFoodDetail, mealForNow, microStrip, macroGrid } from '
 import { logWeight, weightStats, goalSuggestion, goalSuggestionBox } from './weight.js';
 import { planCard, planDay, weekCard } from './focus.js';
 import { dueNow, dateRule, DATE_KINDS } from './reminders.js';
+import { weekQuests, checkQuests, nextPiece, pieceById, pieceImg, daysLeftText, NEED, PIECES } from './quests.js';
 import { liftToday, liftLine } from './lift.js';
 import { SHORT_LIFTS, SHORT_SETS, BACKUP_IFS } from './gym.js';
 import './ai.js';
@@ -102,6 +103,7 @@ export function renderToday() {
   // weekend plan: first thing on Saturday/Sunday (that's when the day slips); Friday-night planning goes lower down
   const plan = planCard();
   const week = weekCard();   // this week's to-dos (weekend leftovers move in on Monday)
+  const quests = questCard();
   const planTop = plan && planDay() === k && [0, 6].includes(new Date().getDay());
   const DAY = 86400000;
   const showInstall = !isStandalone() && !(S.settings.hideInstallUntil > Date.now());
@@ -165,6 +167,7 @@ export function renderToday() {
   ${win('Training', train, { ico: 'dumbbell' })}
   ${plan && !planTop ? plan : ''}
   ${week}
+  ${quests}
 
   ${sleep ? win('Sleep', sleep, { ico: 'moon' }) : ''}
   ${lowNudge}
@@ -173,7 +176,57 @@ export function renderToday() {
   `;
 }
 
+// Weekly quests: three goals, two of them build the next piece of the city
+let questToast = 0;
+function questCard() {
+  const res = checkQuests();
+  if ((res.built || res.newly.length) && Date.now() - questToast > 1500) {
+    questToast = Date.now();
+    setTimeout(() => {
+      if (res.built) { buzz([14, 70, 14, 70, 30]); openPiece(res.built.id, true); }
+      else toast(`Quest done: ${res.newly[0]}`, 'trophy');
+    }, 350);
+  }
+  const qs = weekQuests();
+  const done = qs.filter((q) => q.done).length;
+  const wkPiece = S.city.weeks[weekOfToday()];
+  const next = nextPiece();
+  const target = wkPiece && wkPiece !== 'done' ? pieceById(wkPiece) : next;
+  const status = wkPiece ? (wkPiece === 'done' ? 'All pieces built - finish the rest for bragging rights.' : `Built this week: <b>${esc(target.name)}</b>. Finish the last one for bragging rights.`)
+    : next ? `Finish ${NEED} to build: <b>${esc(next.name)}</b> <span class="muted">(${done}/${NEED})</span>` : 'Every piece is built.';
+  return win('Weekly quests', `
+    <ul class="quests">${qs.map((q) => `<li class="${q.done ? 'done' : ''}">
+      <span class="q-ico">${icon(q.done ? 'check' : q.ico, 16)}</span>
+      <span class="q-txt">${esc(q.text)}</span>
+      <span class="q-n vt">${q.have}/${q.n}</span>
+      <span class="q-bar" style="--p:${Math.round((q.have / q.n) * 100)}%" aria-hidden="true"></span>
+    </li>`).join('')}</ul>
+    <button class="q-piece" data-act="city-pieces">
+      ${target ? pieceImg(target.id, 1) : ''}
+      <span>${status}<span class="muted small q-left"> · ${daysLeftText()}</span></span>
+    </button>`, { ico: 'trophy', cls: 'quest-win' });
+}
+const weekOfToday = () => addDays(dayKey(), -((new Date().getDay() + 6) % 7));
+function openPiece(id, fresh = false) {
+  const p = pieceById(id);
+  msgBox({
+    title: fresh ? 'New city piece!' : p.name, ico: 'trophy',
+    text: `<div class="qp-show">${pieceImg(id, 3)}</div><p><b>${esc(p.name)}</b> ${esc(p.where)}.</p>
+      <p class="muted">${S.settings.theme === 'dusk' ? 'Look behind the windows - it\'s in your city now.' : 'Switch to the Dusk theme (Settings - Look) to see it in your city.'}</p>`,
+  });
+}
+
 on({
+  'city-pieces': () => {
+    const built = new Set(S.city.pieces);
+    const nx = nextPiece();
+    msgBox({
+      title: 'Your city', ico: 'trophy',
+      text: `<p>Each week, finish ${NEED} of your 3 quests to build the next piece. Quests reset every Monday.</p>
+        <div class="qp-grid">${PIECES.map((p) => `<div class="qp-cell ${built.has(p.id) ? 'on' : ''}">${built.has(p.id) ? pieceImg(p.id, 1.5) : nx && nx.id === p.id ? pieceImg(p.id, 1.5, 'qp-sil') : '<span class="qp-lock">?</span>'}<span>${built.has(p.id) ? esc(p.name) : nx && nx.id === p.id ? 'Next up' : 'Locked'}</span></div>`).join('')}</div>
+        <p class="muted small">${built.size} of ${PIECES.length} built.</p>`,
+    });
+  },
   'ifthen-edit': async () => {
     const v = await msgBox({ title: 'Plan B', ico: 'dumbbell', stack: true,
       text: '<p>When does the short version kick in? Deciding ahead makes it easy to still lift on a bad day.</p>',

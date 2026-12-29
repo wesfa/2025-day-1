@@ -1,6 +1,6 @@
 // Weight: daily weigh-in, trend, projection, pixel chart.
 import { S, save, weightEntries, latestWeight, avgWeight, targets, totals } from './store.js';
-import { weeklyRate } from './calc.js';
+import { weeklyRate, calcTargets } from './calc.js';
 import { dayKey, addDays, prettyDay, shortDate, esc, r1, num, daysBetween, parseDay, buzz, HAPTIC } from './util.js';
 import { win, group, bar, btn, field, on, rerender, toast, confirmBox, openModal, closeModal } from './ui.js';
 import { icon } from './icons.js';
@@ -70,6 +70,21 @@ function loggedAvg() {
   return days ? days.reduce((a, k) => a + totals(k).cal, 0) / days.length : null;
 }
 
+// What you actually burn, measured instead of guessed: average calories on fully logged days (60%+ of the
+// goal, so half-logged days don't drag it down) minus what the weight trend says went into storage
+// (1 lb a week = ~500 kcal a day). Needs 7+ such days in the last 2 weeks and a weight trend.
+export function burnEstimate() {
+  const days = fullDays();
+  const st = weightStats();
+  if (!days || st.rate == null) return null;
+  const ate = days.reduce((a, k) => a + totals(k).cal, 0) / days.length;
+  const burn = Math.round((ate - st.rate * 500) / 10) * 10;
+  const formula = calcTargets(S.profile, st.now).maintenance;
+  const span = st.entries.length > 1 ? daysBetween(st.entries[0][0], st.entries[st.entries.length - 1][0]) : 0;
+  // early weeks swing with water and food weight; under ~10 kcal per lb usually means food isn't all logged
+  return { burn, ate: Math.round(ate), rate: st.rate, days: days.length, formula, early: span < 21, low: burn < st.now * 10 };
+}
+
 export function goalSuggestion() {
   const pc = paceStatus();
   if (!pc || (pc.status !== 'fast' && pc.status !== 'slow')) return null;
@@ -132,6 +147,17 @@ export function goalSuggestionBox(s, mode = 'full', eaten = 0) {
   </div>`;
 }
 
+function burnLine() {
+  const b = burnEstimate();
+  const n = (v) => Math.round(v).toLocaleString('en-US');
+  if (!b) return `<p class="burn muted small">${icon('flame', 14)} Your real burn shows up after 7 fully logged days and a few weigh-ins.</p>`;
+  const gap = b.burn - b.formula;
+  return `<div class="burn panel sunken">
+    <span class="burn-h">${icon('flame', 16)} You burn about <b class="vt">${n(b.burn)}</b> kcal a day</span>
+    <span class="muted small">Measured from ${b.days} logged days (about ${n(b.ate)} a day) and your weight trend (${b.rate > 0 ? '+' : ''}${r1(b.rate)} lb/wk). The starting formula guessed ${n(b.formula)}${Math.abs(gap) >= 150 ? ` - you burn ${n(Math.abs(gap))} ${gap > 0 ? 'more' : 'less'}` : ' - close'}.${b.low ? ' That looks low for your size - it usually means some food (drinks, sauces, snacks) isn\'t getting logged.' : b.early ? ' Early estimate: water and food weight swing it for the first 3 weeks.' : ''}</span>
+  </div>`;
+}
+
 export function renderWeight() {
   const st = weightStats();
   const k = wv.date;
@@ -181,6 +207,7 @@ export function renderWeight() {
     <div class="goal-bar">${bar(Math.max(0, st.progress) * 100, 100)}<span class="muted small">${Math.round(Math.max(0, Math.min(1, st.progress)) * 100)}% of the way</span></div>
     ${goalSuggestionBox(goalSuggestion())}
     <p class="pace">${paceMsg}${st.eta ? ` At this pace you hit ${r1(st.goal)} around <b>${months[st.eta.getMonth()]} ${st.eta.getDate()}</b>.` : ''}</p>
+    ${burnLine()}
 
     ${bulkGroup()}
 

@@ -1,7 +1,7 @@
 // Reminder scheduling around school / work, calendar export, and phone push via ntfy.
 // Two layers: busy blocks repeat every week (school Mon-Fri 8:35-3:25, work shifts...), and
 // dated exceptions change a specific day (no school, early dismissal, out of town).
-import { S, save, peekDay, plannedLift, plannedWo, nextTemplate } from './store.js';
+import { S, save, peekDay, plannedLift, plannedWo, nextTemplate, totals, targets, streakInfo } from './store.js';
 import { toMin, fromMin, fmtTime, dayKey, addDays, parseDay, pad2, uid, isAndroid } from './util.js';
 import { sleepNudge, sleepReady, recoveryBedtime, DEBT_REMS } from './sleep.js';
 
@@ -316,8 +316,8 @@ export function newTopic() {
   return 'macros-' + uid() + Math.random().toString(36).slice(2, 8);
 }
 
-function ntfyUrl(params) {
-  return `https://ntfy.sh/${encodeURIComponent(S.notify.topic)}?` + new URLSearchParams(params).toString();
+function ntfyUrl(params, sid = '') {
+  return `https://ntfy.sh/${encodeURIComponent(S.notify.topic)}${sid ? '/' + sid : ''}?` + new URLSearchParams(params).toString();
 }
 function appUrl() {
   return location.origin + location.pathname.replace(/index\.html$/, '');
@@ -328,14 +328,14 @@ function appUrl() {
 export class NtfyError extends Error {
   constructor(kind, text, status = 0) { super(text); this.kind = kind; this.status = status; }
 }
-async function postNtfy(title, message, extra = {}) {
+async function postNtfy(title, message, extra = {}, sid = '', keepalive = false) {
   const params = { title, ...extra };
   // Android can open the installed app from the link. On iPhone a link would open Safari
   // (separate storage from the home-screen app), so we leave it off there.
   if (isAndroid()) params.click = appUrl();
   let res;
   try {
-    res = await fetch(ntfyUrl(params), { method: 'POST', body: message });
+    res = await fetch(ntfyUrl(params, sid), { method: 'POST', body: message, keepalive });
   } catch (e) {
     throw new NtfyError('offline', navigator.onLine
       ? 'Couldn\'t reach ntfy.sh. Your internet works, so something is blocking it: a VPN, a content blocker, or a school/work Wi-Fi filter. Try on cell data to check.'
@@ -365,6 +365,81 @@ export async function sendTest() {
   try { await postNtfy('Macros test', 'Notifications are working. Go eat.', { tags: 'palm_tree' }); save(); } catch (e) { noteErr(e); throw e; }
 }
 
+// ---------- Tonight's check-in, with live numbers ----------
+// ntfy (2.16+) swaps a scheduled push for a new one with the same sequence ID, and drops it on GET /topic/id/delete.
+// So the night check-in is sent under one ID per night, and tonight's is re-sent with what's actually left each time
+// the app closes with something changed - or dropped once protein and calories are both done.
+const nightSid = (key) => 'night-' + key.replace(/-/g, '');
+function pick(list, key) { return list[Number(key.slice(-2)) % list.length]; }
+const n0 = (v) => Math.round(v).toLocaleString('en-US');
+// null = nothing left to do tonight (no push). Otherwise { title, msg } for the night check-in at `when` (ms).
+export function nightCheck(key = dayKey(), when = Date.now()) {
+  const t = totals(key); const tg = targets(key);
+  const food = peekDay(key).food || [];
+  const pLeft = Math.max(0, Math.round(tg.p - t.p));
+  const cLeft = Math.max(0, Math.round(tg.cal - t.cal));
+  const asOf = `(as of ${fmtTime(`${new Date(when).getHours()}:${new Date(when).getMinutes()}`)})`;
+  if (!food.length) {
+    const si = streakInfo(key);
+    const st = si.n >= 2 ? ` Your ${si.n}-day streak needs one entry tonight${si.freezes ? ' (a freeze would cover it, but save those for real emergencies)' : ''}.` : '';
+    return { title: 'Night check-in · nothing logged', msg: pick(['Nothing logged today yet. Rough numbers still count - add what you ate.', 'No food logged today. Take a minute and add your meals, even estimates.', 'Today\'s log is empty. Add what you ate so the numbers mean something.'], key) + st };
+  }
+  if (pLeft <= 5 && cLeft <= 150) return null;
+  const snack = pLeft > 60 ? 'a shake now and a real plate (chicken, tuna, eggs)' : pLeft > 30 ? 'a shake plus a glass of milk' : pLeft > 5 ? 'Greek yogurt, a glass of milk or a cheese stick' : '';
+  if (pLeft > 5 && cLeft > 150) {
+    return { title: `Night check-in · ${pLeft}g protein left`, msg: `${pick([`${pLeft}g protein and ${n0(cLeft)} kcal to go.`, `Still ${pLeft}g protein and ${n0(cLeft)} kcal left today.`, `You're ${pLeft}g protein and ${n0(cLeft)} kcal short.`], key)} ${snack[0].toUpperCase() + snack.slice(1)} covers most of it. ${asOf}` };
+  }
+  if (pLeft > 5) return { title: `Night check-in · ${pLeft}g protein left`, msg: `Calories are done, protein isn't: ${pLeft}g left. ${snack[0].toUpperCase() + snack.slice(1)} - lean, not more junk. ${asOf}` };
+  return { title: `Night check-in · ${n0(cLeft)} kcal left`, msg: `${pick(['Protein done.', 'Protein is in.', 'Protein: done.'], key)} ${n0(cLeft)} kcal left - easy carbs work: cereal, a bagel, rice, a PB&J. ${asOf}` };
+}
+function nightSlot(key) {   // tonight's push that carries the check-in, if one is still ahead
+  const day = parseDay(key);
+  for (const it of planFor(key)) {
+    if (!it.ids.includes('night')) continue;
+    const m = toMin(it.time); const at = new Date(day); at.setHours(Math.floor(m / 60), m % 60, 0, 0);
+    return { it, ts: at.getTime() };
+  }
+  return null;
+}
+function nightPush(it, key, when) {   // the whole push (other reminders at the same time ride along)
+  const live = nightCheck(key, when);
+  // other reminders in the same push keep what syncPush would say (Wind down / Bedtime carry the sleep debt)
+  const others = it.ids.map((id, i) => {
+    if (id === 'night') return null;
+    const nd = DEBT_REMS.has(id) && sleepReady() ? sleepNudge(id, key) : null;
+    return nd ? [`${it.labels[i]} · ${nd.title}`, nd.msg] : [it.labels[i], it.msgs[i]];
+  }).filter(Boolean);
+  if (!live && !others.length) return null;
+  const nl = live || { title: '', msg: '' };
+  return {
+    title: [nl.title || (live ? 'Night check-in' : ''), ...others.map((o) => o[0])].filter(Boolean).join(' + '),
+    msg: [nl.msg, ...others.map((o) => o[1])].filter(Boolean).join('\n'),
+  };
+}
+// Re-send tonight's check-in if what it says has changed. Called when the app goes to the background (keepalive, so
+// the request finishes after the app closes) and after each sync.
+export async function refreshNight({ keepalive = false } = {}) {
+  const N = S.notify;
+  if (N.method !== 'ntfy' || !N.topic || !navigator.onLine) return false;
+  const key = dayKey(); const slot = nightSlot(key);
+  if (!slot || slot.ts < Date.now() + 60000) return false;
+  const slotKey = `${slot.ts}|${slot.it.ids.join('+')}`;
+  if (N.sent[slotKey] && !(N.sids && N.sids[key])) return false;   // queued by an older version without an ID - don't double up
+  const p = nightPush(slot.it, key, Date.now());
+  const sig = slot.ts + '|' + (p ? p.title + '|' + p.msg.replace(/ \(as of [^)]*\)/, '') : 'none');
+  if (N.night && N.night.key === key && N.night.sig === sig) return false;
+  const sid = nightSid(key);
+  try {
+    if (p) await postNtfy(p.title, p.msg, { at: String(Math.floor(slot.ts / 1000)), tags: KIND_TAG.check }, sid, keepalive);
+    else await fetch(`https://ntfy.sh/${encodeURIComponent(N.topic)}/${sid}/delete`, { keepalive });
+    N.night = { key, sig };
+    N.sent[slotKey] = 1;
+    N.sids = { ...(N.sids || {}), [key]: 1 };
+    save();
+    return true;
+  } catch (e) { return false; }
+}
+
 // onProgress(done, total) follows the sending, for the Sync now button
 export async function syncPush({ force = false, onProgress } = {}) {
   const N = S.notify;
@@ -374,6 +449,7 @@ export async function syncPush({ force = false, onProgress } = {}) {
   const horizon = now + Math.min(70, N.windowH || 48) * 3600 * 1000;
   // forget entries already in the past
   for (const k of Object.keys(N.sent)) if (Number(k.split('|')[0]) < now) delete N.sent[k];
+  for (const k of Object.keys(N.sids || {})) if (k < addDays(dayKey(), -1)) delete N.sids[k];
 
   let queued = 0;
   let latest = N.until || 0;
@@ -403,15 +479,19 @@ export async function syncPush({ force = false, onProgress } = {}) {
           msg = it.ids.map((id, i) => (nudges[i] ? nudges[i].msg : it.msgs[i])).join('\n');
         }
       }
-      todo.push({ key, ts, title, msg, tags: KIND_TAG[it.kinds[0]] || 'palm_tree' });
+      // the night check-in goes out under one ID per night, so tonight's can be swapped for live numbers later
+      const sid = it.ids.includes('night') ? nightSid(dayKey(day)) : '';
+      if (sid && dayKey(day) === dayKey()) continue;   // tonight's is sent by refreshNight with live numbers
+      todo.push({ key, ts, title, msg, sid, tags: KIND_TAG[it.kinds[0]] || 'palm_tree' });
       if (todo.length >= 40) break;
     }
   }
   if (onProgress) onProgress(0, todo.length);
   for (const t of todo) {
     try {
-      await postNtfy(t.title, t.msg, { at: String(Math.floor(t.ts / 1000)), tags: t.tags });
+      await postNtfy(t.title, t.msg, { at: String(Math.floor(t.ts / 1000)), tags: t.tags }, t.sid);
       N.sent[t.key] = 1; queued++;
+      if (t.sid) { N.sids = N.sids || {}; N.sids[dayKey(new Date(t.ts))] = 1; }
       latest = Math.max(latest, t.ts);
       if (onProgress) onProgress(queued, todo.length);
     } catch (e) {
@@ -427,7 +507,8 @@ export async function syncPush({ force = false, onProgress } = {}) {
   N.lastSync = now;
   N.until = latest;
   save();
-  return { queued, until: latest };
+  if (await refreshNight()) { queued++; N.until = Math.max(N.until, nightSlot(dayKey())?.ts || 0); save(); }
+  return { queued, until: N.until };
 }
 
 export function untilText() {

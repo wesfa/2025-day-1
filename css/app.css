@@ -2297,3 +2297,50 @@ button:focus-visible, a:focus-visible, summary:focus-visible, [tabindex]:focus-v
 .ifthen .link-btn, .wo-short-line .link-btn { margin-left: 0; }
 .share-win .share-img { display: block; width: min(270px, 70vw); height: auto; margin: 0 auto 10px; image-rendering: pixelated; border: 2px solid var(--line); }
 .share-win a.btn { text-decoration: none; }
+.burn { display: grid; gap: 4px; padding: 8px 10px; margin: 6px 0 10px; }
+.burn-h { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.burn-h .vt { font-size: 24px; font-weight: 400; color: var(--accent); }
+p.burn { display: flex; gap: 6px; align-items: center; }
+
+/* ---------- City pieces built with weekly quests (js/quests.js) ---------- */
+#city .cx-pc { display: none; }
+#city[data-pieces~="wheel"] .cx-pc-wheel, #city[data-pieces~="crane"] .cx-pc-crane, #city[data-pieces~="blimp"] .cx-pc-blimp,
+#city[data-pieces~="lighthouse"] .cx-pc-lighthouse, #city[data-pieces~="ferry"] .cx-pc-ferry, #city[data-pieces~="fireworks"] .cx-pc-fireworks { display: block; }
+#city .cx-pc .cl { inset: 0; background-size: 100% 100%; background-repeat: no-repeat; }
+#city .cx-pc-wheel { width: 76px; height: 84px; left: 22%; bottom: calc(var(--wl) - 2px); }
+#city .cx-pc-crane { width: 112px; height: 116px; left: 36%; bottom: calc(var(--wl) + 158px); }
+#city .cx-pc-lighthouse { width: 40px; height: 88px; right: 10px; top: calc(100% - var(--wl) - 50px); }
+#city .cx-pc-lighthouse .beam { position: absolute; right: 20px; top: 0; width: 140px; height: 28px; background: url('../art/city/pc-beam.png') 0 0 / 100% 100% no-repeat; image-rendering: pixelated;
+  opacity: var(--beams, 0); visibility: hidden; animation: beam 6s steps(1) infinite; }
+@keyframes beam { 0%, 49% { visibility: visible; } 50%, 100% { visibility: hidden; } }
+#city .cx-pc-ferry { left: 0; width: 60px; height: 20px; top: calc(100% - var(--wl) + 52px); animation: sailL 520s linear infinite -140s; }
+#city .cx-pc-ferry .cl { animation: boatbob 3.2s steps(1) infinite -0.7s; }
+#city .cx-pc-blimp { left: 0; width: 80px; height: 32px; top: calc(100% - var(--wl) - 370px); animation: sail 900s linear infinite -300s; }
+#city .cx-pc-fireworks { left: 0; right: 0; top: calc(100% - var(--wl) - 330px); height: 64px; opacity: var(--beams, 0); }
+#city .cx-pc-fireworks .fw { position: absolute; top: 0; width: 64px; height: 64px; background: url('../art/city/fw-a.png') 0 0 / 320px 64px no-repeat; image-rendering: pixelated; animation: fw 7s steps(1) infinite; }
+#city .cx-pc-fireworks .fw.a { left: 18%; }
+#city .cx-pc-fireworks .fw.b { left: 64%; top: 30px; background-image: url('../art/city/fw-b.png'); animation-duration: 9s; animation-delay: -4s; }
+@keyframes fw { 0% { background-position: 0 0; } 6% { background-position: -64px 0; } 11% { background-position: -128px 0; } 18% { background-position: -192px 0; } 25%, 100% { background-position: -256px 0; } }
+@media (prefers-reduced-motion: reduce) {
+  #city .cx-pc-ferry, #city .cx-pc-blimp { animation: none; } #city .cx-pc-ferry { left: 40%; } #city .cx-pc-blimp { left: 55%; }
+  #city .cx-pc-fireworks .fw { animation: none; background-position: -128px 0; } #city .cx-pc-lighthouse .beam { animation: none; visibility: visible; }
+}
+/* the quest card on Today */
+.quests { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 8px; }
+.quests li { display: grid; grid-template-columns: 20px 1fr auto; align-items: center; gap: 4px 8px; }
+.quests .q-n { font-size: 20px; color: var(--accent); }
+.quests li.done .q-txt { color: var(--muted); }
+.quests li.done .q-n { color: var(--good, #7fd17f); }
+.quests .q-bar { grid-column: 2 / 4; height: 4px; background: linear-gradient(90deg, var(--accent) var(--p), var(--line) var(--p)); }
+.quests li.done .q-bar { background: var(--good, #7fd17f); }
+.q-piece { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 8px; background: none; border: 1px dashed var(--line); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.qp-img { width: auto; height: calc(var(--s, 1) * 24px); image-rendering: pixelated; flex: none; }
+.qp-fw { display: inline-block; flex: none; width: calc(var(--s, 1) * 32px); height: calc(var(--s, 1) * 32px); background: url('../art/city/fw-a.png') calc(var(--s, 1) * -64px) 0 / calc(var(--s, 1) * 160px) calc(var(--s, 1) * 32px) no-repeat; image-rendering: pixelated; }
+.qp-show { display: flex; justify-content: center; padding: 8px; background: #120a14; margin-bottom: 8px; }
+.qp-show .qp-img { height: calc(var(--s) * 30px); }
+.qp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
+.qp-cell { display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 72px; padding: 6px; border: 1px solid var(--line); background: #120a14; font-size: 14px; text-align: center; }
+.qp-cell:not(.on) { color: var(--muted); }
+.qp-lock { font-family: 'VT323', monospace; font-size: 28px; color: var(--muted); }
+.qp-sil { filter: brightness(0) invert(0.32); }
+.qp-cell .qp-img { height: calc(var(--s, 1) * 24px); max-width: 100%; object-fit: contain; }
