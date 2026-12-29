@@ -2631,14 +2631,16 @@ body:has(.win.workout) .toast { clip-path: inset(calc(100% + 4px) -4px -4px -4px
 .swipe-row.arm > .set-trash { background: #e23b2e; }
 .swipe-row > .set-trash .px-ico { image-rendering: pixelated; }
 .swipe-row.arm > .set-trash .px-ico { transform: scale(2); }
-/* tab switch: the cover's leading edge is a 4px dither column, like the dialog backdrops */
+/* tab switch: the cover's leading edge fades out in two dither columns (50%, then 25%), like the dialog backdrops */
 #app.scr-in > .win > .win-body::after { transform: none; transform-origin: 0 0;
-  background: repeating-conic-gradient(var(--face) 0 25%, transparent 0 50%) right top / 4px 4px repeat-y,
-    linear-gradient(var(--face), var(--face)) left top / calc(100% - 4px) 100% no-repeat;
+  background: conic-gradient(var(--face) 0 25%, transparent 0) right top / 4px 4px repeat-y,
+    repeating-conic-gradient(var(--face) 0 25%, transparent 0 50%) right 4px top / 4px 4px repeat-y,
+    linear-gradient(var(--face), var(--face)) left top / calc(100% - 8px) 100% no-repeat;
   animation: scrCoverL 0.12s steps(3, jump-start) both; }
 #app.scr-in.scr-back > .win > .win-body::after {
-  background: repeating-conic-gradient(var(--face) 0 25%, transparent 0 50%) left top / 4px 4px repeat-y,
-    linear-gradient(var(--face), var(--face)) right top / calc(100% - 4px) 100% no-repeat;
+  background: conic-gradient(var(--face) 0 25%, transparent 0) left top / 4px 4px repeat-y,
+    repeating-conic-gradient(var(--face) 0 25%, transparent 0 50%) left 4px top / 4px 4px repeat-y,
+    linear-gradient(var(--face), var(--face)) right top / calc(100% - 8px) 100% no-repeat;
   animation-name: scrCoverR; }
 @keyframes scrCoverL { from { left: 0; right: 25%; } to { left: 0; right: 100%; } }
 @keyframes scrCoverR { from { left: 25%; right: 0; } to { left: 100%; right: 0; } }
@@ -2656,3 +2658,77 @@ body:has(.win.workout) .toast { clip-path: inset(calc(100% + 4px) -4px -4px -4px
 :where(.pxb) { display: inline-block; vertical-align: middle; flex-shrink: 0; width: var(--w, auto); height: var(--h, auto); aspect-ratio: var(--ar, auto);
   background-repeat: no-repeat; background-position: center; background-size: 100% 100%; image-rendering: pixelated; font-style: normal; }
 .f-ico > .pxb { display: block; }
+
+/* ---------- v1.52 judge round 8 ---------- */
+/* one checkbox everywhere: a 24px box with a 2px-per-pixel tick, its left edge on the row's text edge; the tap area grows past the box */
+.check input, .check-inp, .check.inline input[type="checkbox"], .gr-row .check input, .sg-row .check input { width: 24px; height: 24px; }
+.check input:checked, [data-theme="dusk"] .check input:checked { background-size: 22px 22px; }
+.check.inline { min-width: 24px; justify-content: flex-start; position: relative; }
+.check.inline::after { content: ''; position: absolute; top: 0; bottom: 0; left: -10px; right: -10px; }
+.row > .check.inline + * { margin-left: 4px; }
+.sg-row .check { margin-top: 0; }
+.row > .link-row:first-child, .row > .link-row.row-main { padding-left: 0; }
+.check-note { margin-left: 34px; }
+/* sound tiles: the same face and border as every other tile button, all one height */
+.ss-grid { gap: 8px; grid-auto-rows: minmax(84px, auto); }
+[data-theme="dusk"] .ss-tile { background: var(--face); border: 1px solid var(--ctl); }
+[data-theme="dusk"] .ss-tile.on { border-color: var(--accent); }
+.ss-tog { min-height: 84px; justify-content: center; padding: 6px 4px; }
+.ss-name { font-size: 14px; line-height: 1.15; }
+/* one 8px gap for every button row and grid; stacked rows share one column split */
+.btn-row, .btn-row.tight, .row-btns, .btn-grid, .rk-tabs, .chips.ss-mixes, .chips.ss-mine { gap: 8px; }
+.btn-row.cols-21, .btn-row.cols-11 { display: grid; align-items: stretch; }
+.btn-row.cols-21 { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+.btn-row.cols-11 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.btn-row.cols-21 > .btn, .btn-row.cols-11 > .btn { width: 100%; min-width: 0; margin: 0; }
+.ifthen-acts.btn-row { margin-top: 8px; }
+.btn-row.cols-21 + .btn-row.cols-21 { margin-top: 8px; }
+/* every button label is 16px */
+.act-line .btn, .ifthen-acts .btn, .cal-clip > .btn, .wo-short-line .btn, .cc-acts .btn { font-size: 16px; }
+/* weigh-in: the field takes the room, the button matches its height */
+.weigh-form { align-items: stretch; }
+.weigh-form .big-num { flex: 1 1 auto; width: auto; min-width: 0; height: 48px; }
+.weigh-form .unit { align-self: center; }
+.weigh-form .btn { min-width: 96px; min-height: 48px; }
+/* helper copy: 16px tan everywhere, the suggestion card's body in one indented column */
+.coach-card .cc-sub, [data-theme="dusk"] .coach-card .cc-sub { font-size: 16px; line-height: 1.4; }
+.coach-card.goal-adj > .cc-more, .coach-card.goal-adj:not(.cc-line) > .cc-more { grid-column: 2; font-size: 16px; line-height: 1.4; }
+/* form labels step back from the values */
+.field-label { font-size: 14px; color: var(--muted); margin-bottom: 4px; }
+/* the goal line is a marker, not a warning: light, not red */
+[data-theme="dusk"] { --goal: #f6e3c4; }
+[data-theme="dusk"] .cl-goal { color: var(--text); }
+[data-theme="dusk"] .lg-goal { border-top-color: var(--goal); }
+/* grocery quality: label and word on the first line, the numbers under them */
+.bq-list li { grid-template-columns: 16px minmax(0, 1fr) auto; row-gap: 0; }
+.bq-list li > b { grid-column: 2; grid-row: 1; }
+.bq-list li > span:not(.bq-dot) { grid-column: 2 / -1; grid-row: 2; font-size: 14px; color: var(--muted); }
+.bq-list li > .bq-word { grid-column: 3; grid-row: 1; }
+.bq-list li > .bq-dot { grid-row: 1; }
+/* Add Food's tabs use the same segmented look as Ranks / Muscles */
+[data-theme="dusk"] .tabs { gap: 8px; margin-top: 10px; overflow: visible; }
+[data-theme="dusk"] .tabs > .tab { flex: 1 1 auto; min-width: 0; min-height: 44px; margin: 0; padding: 0 4px; white-space: nowrap; font-size: 16px; font-weight: 400;
+  border: 1px solid var(--ctl); background: rgba(0, 0, 0, 0.22); color: var(--text); }
+[data-theme="dusk"] .tabs > .tab.on { background: rgba(255, 165, 60, 0.24); border-color: var(--accent); color: #ffc27a; font-weight: 700;
+  box-shadow: inset 0 0 0 1px var(--accent), inset 0 -3px 0 var(--accent); padding-bottom: 0; }
+[data-theme="dusk"] .tab-body { border-top: 0; margin-top: 8px; padding-top: 0; }
+/* skeleton rows are the size of the rows they stand in for */
+.sk-row { min-height: 60px; }
+.sk-num { width: 44px; height: 44px; }
+/* school/work rows: the stripe sits inside the box, so the text lines up with every other row */
+[data-theme="dusk"] .wg-busy { border: 1px solid var(--lo); border-image: none; padding: 2px 6px; position: relative; }
+[data-theme="dusk"] .wg-busy::before { content: ''; position: absolute; left: -1px; top: -1px; bottom: -1px; width: 4px;
+  background: repeating-linear-gradient(45deg, #c9a06a 0 2px, transparent 2px 5px); }
+/* the rest bar never hides the end of a workout: its height is added under the content */
+body.resting .modal-wrap.full > .win > .win-body { padding-bottom: 104px; }
+/* motion: the RPE question unrolls to its real height in 3 equal steps */
+@keyframes unrollH { from { max-height: 0; } to { max-height: var(--rpe-h, 63px); } }
+/* dialogs: the zoom frame lands exactly on the window's edge before the window is drawn */
+@keyframes zoomRect { 0% { visibility: visible; inset: 36% 27%; } 33.33% { visibility: visible; inset: 18% 13.5%; } 66.67%, 100% { visibility: visible; inset: 0; } }
+@keyframes zoomShut { 0% { visibility: visible; inset: 0; } 33.33% { visibility: visible; inset: 18% 13.5%; } 66.67% { visibility: visible; inset: 36% 27%; } 100% { visibility: hidden; } }
+/* full sheets rise the whole way, frame first, mirroring how they close */
+@keyframes winRise { from { transform: translateY(100%); clip-path: inset(0 0 100% 0); } to { transform: none; clip-path: inset(0); } }
+/* "near" mark: a pixel wave (VT323's tilde reads as an N) */
+.bq-ok .bq-dot { color: transparent; background: #c9a06a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 3' shape-rendering='crispEdges'%3E%3Cpath d='M1 0h2v1H1zM0 1h1v1H0zM3 1h1v1H3zM6 1h1v1H6zM4 2h2v1H4z' fill='%231a0f08'/%3E%3C/svg%3E") center / 14px 6px no-repeat; }
+/* the This week helper is a sentence: 16px like every other helper line */
+.fp-status .muted.small { font-size: 16px; line-height: 1.4; }

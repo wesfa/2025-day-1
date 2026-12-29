@@ -331,7 +331,7 @@ on({
     if (s.done) {   // the tick pops and the row flashes (CSS .pop)
       const b = document.querySelector(`.chk[data-i="${i}"][data-j="${j}"]`);
       if (b) { b.classList.add('pop'); const row = b.closest('.set'); if (row) row.classList.add('pop'); }
-      const ask = document.querySelector('.rpe-pick'); if (ask) ask.classList.add('pop');
+      const ask = document.querySelector('.rpe-pick'); if (ask) { ask.style.setProperty('--rpe-h', `${ask.scrollHeight}px`); ask.classList.add('pop'); }   // unrolls in 3 equal steps to its real height
     }
   },
   // A new set copies the last set's numbers, ready to check off. With auto weight & reps on, a set added after a

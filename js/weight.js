@@ -138,7 +138,9 @@ export function goalSuggestionBox(s, mode = 'full', eaten = 0) {
     : `<p class="cc-more">${s.then.dayType === 'train' ? `Today is a lift day (+${n(s.then.dayDelta)}), so today` : s.then.atFloor ? 'Today (rest days stay at the minimum)' : 'Today'}: ${n(s.now.cal)} &rarr; <b>${n(s.then.cal)}</b> kcal · carbs ${s.now.c} &rarr; ${s.then.c}g · fat ${s.now.f} &rarr; ${s.then.f}g · protein stays ${s.then.p}g</p>`;
   // the full card lives on Weight; Today and Food get one tappable line that leads there
   if (mode === 'today' || mode === 'food') {
-    return `<button class="cc-link" data-act="nav" data-to="#/weight">${icon('scale', 16)}<span><b>New calorie goal suggested</b> <span class="muted">· ~${n(s.want)}/day</span></span><span class="cc-go" aria-hidden="true">▸</span></button>`;
+    const lft = s.then.cal - eaten;
+    const today = lft >= 0 ? `${n(lft)} left of ${n(s.then.cal)} today` : `${n(-lft)} over ${n(s.then.cal)} today`;
+    return `<button class="cc-link" data-act="nav" data-to="#/weight" aria-label="New calorie goal suggested: about ${n(s.want)} a day. ${today}. Open Weight">${icon('scale', 16)}<span><b>New goal</b> <span class="muted">· ${today}</span></span><span class="cc-go" aria-hidden="true">▸</span></button>`;
   }
   const line = false;
   return `<div class="coach-card goal-adj ${line ? 'cc-line' : ''}">
@@ -211,7 +213,7 @@ export function renderWeight() {
     </div>
     <div class="goal-bar">${bar(Math.max(0, st.progress) * 100, 100)}<span class="muted small">${Math.round(Math.max(0, Math.min(1, st.progress)) * 100)}% of the way</span></div>
     ${goalSuggestionBox(goalSuggestion())}
-    <p class="pace">${paceMsg}${st.eta ? ` At this pace you hit ${r1(st.goal)} around <b>${months[st.eta.getMonth()]} ${st.eta.getDate()}</b>.` : ''}</p>
+    <p class="pace muted">${paceMsg}${st.eta ? ` At this pace you hit ${r1(st.goal)} around <b>${months[st.eta.getMonth()]} ${st.eta.getDate()}</b>.` : ''}</p>
     ${burnLine()}
 
     ${bulkGroup()}
@@ -289,7 +291,7 @@ export function drawWeightChart() {
     grid: css.getPropertyValue('--grid').trim() || '#d8d8d8',
     dot: css.getPropertyValue('--accent').trim() || '#000080',
     line: css.getPropertyValue('--good').trim() || '#008000',
-    goal: '#d40000',
+    goal: css.getPropertyValue('--goal').trim() || '#d40000',   // the target line is a plain marker, not a warning
   };
   const PX = 3; // css px per chart pixel
   const wCss = cv.parentElement.clientWidth - 8 - 52;   // 52px gutter on the left holds the high/low labels, outside the plot

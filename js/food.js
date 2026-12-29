@@ -342,9 +342,9 @@ on({
   'af-plus': (el) => {
     const f = getFood(el.dataset.fid) || onlineMap[el.dataset.fid] || menuFood(el.dataset.fid);
     if (!f) return;
-    addEntry(af.date, f, 1, af.meal);
+    const id = addEntry(af.date, f, 1, af.meal), date = af.date;
     buzz(HAPTIC.press);
-    toast(`Added ${f.name} to ${af.meal}`, 'check');
+    toast(`Added ${esc(f.name)} to ${esc(af.meal)}`, 'check', { undo: () => { unlog(date, id); af.added.delete(f.id); refreshAfList(); } });
     af.added.add(f.id);
     rerender();   // updates the totals underneath; the list keeps its order
   },
@@ -504,15 +504,22 @@ on({
       if (e) { e.qty = fd.qty; e.meal = fd.meal; }
       save(); toast('Saved');
     } else {
-      addEntry(fd.date, fd.food, fd.qty, fd.meal);
+      const id = addEntry(fd.date, fd.food, fd.qty, fd.meal), date = fd.date;
       buzz(HAPTIC.success);
-      toast(`Added ${esc(fd.food.name)} (${fmt(fd.food.cal * fd.qty)} kcal)`);
+      toast(`Added ${esc(fd.food.name)} (${fmt(fd.food.cal * fd.qty)} kcal)`, 'check', { undo: () => unlog(date, id) });
     }
     closeAllModals(); rerender();
   },
   'fd-del': () => { closeAllModals(); deleteEntry(fd.date, fd.entry.id); },
   'entry-del': (el) => deleteEntry(view.date, el.dataset.id),
 });
+
+// Undo for "Added ...": take that one entry back off the day
+function unlog(date, id) {
+  const d = day(date);
+  const at = d.food.findIndex((x) => x.id === id);
+  if (at >= 0) { d.food.splice(at, 1); save(); rerender(); }
+}
 
 // Delete a logged food right away; the tip offers Undo (puts it back in the same spot)
 function deleteEntry(date, id) {

@@ -369,11 +369,13 @@ export function getFood(fid) {
   return FOOD_BY_ID[fid] || S.customFoods.find((f) => f.id === fid) || S.foodCache[fid] || null;
 }
 
+/** Log a food on a day. Returns the new entry's id (for Undo). */
 export function addEntry(key, food, qty, meal) {
   const d = day(key);
   const micro = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+  const id = uid();
   d.food.push({
-    id: uid(), fid: food.id, name: food.name, serving: food.serving,
+    id, fid: food.id, name: food.name, serving: food.serving,
     cal: food.cal, p: food.p, c: food.c, f: food.f,
     fib: micro(food.fib), na: micro(food.na), pot: micro(food.pot),
     qty, meal, t: Date.now(),
@@ -384,6 +386,7 @@ export function addEntry(key, food, qty, meal) {
     S.recent = [food.id, ...S.recent.filter((x) => x !== food.id)].slice(0, 60);
   }
   save();
+  return id;
 }
 
 export function recentFoods() {

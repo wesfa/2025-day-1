@@ -66,8 +66,8 @@ export function renderToday() {
   else if (doneToday.length) train = `<p class="ok-line">${icon('check', 16)} Done: ${esc(doneToday.map((w) => w.name).join(', '))}</p><p class="muted small">Recovery = protein + carbs + sleep. Get 8+ hours.</p>`;
   else if (planned || next) train = `<p class="next-name">${esc((planned || next).name)}</p><p class="muted small">${(planned ? planned.ex.map((e) => e.ex) : next.items.map((i) => i.ex)).slice(0, 4).map((x) => esc(getEx(x).name)).join(' · ')}${(planned ? planned.ex : next.items).length > 4 ? ' ...' : ''}</p>
       ${liftLine(k) ? `<div class="act-line lift-line"><span>${icon('dumbbell', 14)} <b>${liftLine(k)}</b></span><button class="btn" data-act="lp-day" data-k="${k}">Change</button></div>` : ''}
-      ${!planned && next && next.items.length > SHORT_LIFTS && tg.dayType !== 'rest' ? `<div class="ifthen"><p class="muted">Plan B: if <b>${esc(S.settings.backupIf || BACKUP_IFS[0])}</b>, do the short version (${SHORT_LIFTS} main lifts, ${SHORT_SETS} sets).</p><div class="ifthen-acts"><button class="btn" data-act="start-short" data-id="${next.id}">Start short version</button><button class="btn" data-act="ifthen-edit">Edit plan B</button></div></div>` : ''}
-      <div class="btn-row">${planned ? btn('Start', 'start-planned', { cls: 'primary grow', data: `data-k="${k}"`, ico: 'dumbbell' }) : btn('Start', 'start-tpl', { cls: 'primary grow', data: `data-id="${next.id}"`, ico: 'dumbbell' })}${tg.dayType ? btn(tg.dayType === 'train' ? 'Rest day' : 'Train today', 'day-set', { data: `data-type="${tg.dayType === 'train' ? 'rest' : 'train'}"` }) : ''}</div>
+      ${!planned && next && next.items.length > SHORT_LIFTS && tg.dayType !== 'rest' ? `<div class="ifthen"><p class="muted">Plan B: if <b>${esc(S.settings.backupIf || BACKUP_IFS[0])}</b>, do the short version (${SHORT_LIFTS} main lifts, ${SHORT_SETS} sets).</p><div class="ifthen-acts btn-row cols-21"><button class="btn" data-act="start-short" data-id="${next.id}">Start short version</button><button class="btn" data-act="ifthen-edit" aria-label="Edit plan B">Edit</button></div></div>` : ''}
+      <div class="btn-row ${tg.dayType ? 'cols-21' : ''}">${planned ? btn('Start', 'start-planned', { cls: 'primary grow', data: `data-k="${k}"`, ico: 'dumbbell' }) : btn('Start', 'start-tpl', { cls: 'primary grow', data: `data-id="${next.id}"`, ico: 'dumbbell' })}${tg.dayType ? btn(tg.dayType === 'train' ? 'Rest day' : 'Train today', 'day-set', { data: `data-type="${tg.dayType === 'train' ? 'rest' : 'train'}"` }) : ''}</div>
       ${tg.dayType === 'rest' ? '<p class="muted small">Rest day - recover, stretch, and still hit your protein.</p>' : ''}`;
   else train = btn('Open gym', 'nav', { data: 'data-to="#/gym"' });
 
@@ -137,12 +137,12 @@ export function renderToday() {
         <div><span>Eaten</span><b class="vt" data-tk="eaten">${fmt(t.cal)}</b></div>
         <div class="cal-op">/</div>
         <div><span>Goal</span><b class="vt">${fmt(tg.cal)}</b></div>
-        <div class="cal-left ${left.cal < 0 ? 'bad' : gsug && gsug.pc.status === 'fast' ? 'caution' : ''}"><span>${left.cal >= 0 ? 'Left' : 'Over'}</span><b class="vt" data-tk="left">${fmt(Math.abs(left.cal))}</b>${gsug && left.cal >= 0 ? `<small class="cal-new">${fmt(Math.max(0, gsug.then.cal - t.cal))} on the new goal</small>` : ''}</div>
+        <div class="cal-left ${left.cal < 0 ? 'bad' : gsug && gsug.pc.status === 'fast' ? 'caution' : ''}"><span>${left.cal >= 0 ? 'Left' : 'Over'}</span><b class="vt" data-tk="left">${fmt(Math.abs(left.cal))}</b></div>
       </div>
       ${bar(t.cal, tg.cal, { label: 'Calories' })}
     </div>
-    ${gsug ? goalSuggestionBox(gsug, 'food', t.cal) : ''}
     ${macroGrid(t, tg)}
+    ${gsug ? goalSuggestionBox(gsug, 'food', t.cal) : ''}
     ${microStrip(t, tg)}
     ${weigh}
     ${tg.dayType || due.length ? `<div class="day-type">

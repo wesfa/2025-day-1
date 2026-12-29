@@ -220,7 +220,7 @@ export function renderSleep() {
       ${st.usualBed ? `<p class="muted small">Usual bedtime ${fmtTime(st.usualBed)}.</p>` : ''}`)}
     ${group('Your bedtime', `
       ${field('Sleep goal', select('goal', [[8, '8 hours'], [8.5, '8.5 hours'], [9, '9 hours - teen athletes'], [9.5, '9.5 hours'], [10, '10 hours']], goalH(), { data: 'data-change="sl-goal"' }))}
-      <p>You wake at <b>${fmtTime(S.schedule.wake)}</b> and go to bed at <b>${fmtTime(S.schedule.sleep)}</b>: ${hm(inBed)} in bed.</p>
+      <p class="muted">You wake at <b>${fmtTime(S.schedule.wake)}</b> and go to bed at <b>${fmtTime(S.schedule.sleep)}</b>: ${hm(inBed)} in bed.</p>
       ${bedOK ? `<p class="ok-line">${icon('check', 16)} That fits your ${goalH()}h goal.</p>`
         : `<p>For ${goalH()}h of sleep, be in bed by <b>${fmtTime(ideal)}</b> (about ${FALL_ASLEEP} min to fall asleep).</p>
            <div class="btn-row">${btn(`Use ${fmtTime(ideal)} bedtime`, 'sl-use-bed', { cls: 'primary' })}</div>`}

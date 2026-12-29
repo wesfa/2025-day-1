@@ -292,8 +292,8 @@ function quitGroup() {
   return group('Quit streak', `
     <div class="fq-head"><span class="fq-days"><b class="vt">${d}</b> day${d === 1 ? '' : 's'}</span>
       <span class="muted small">${esc(q.label || 'My streak')}<br>best ${Math.max(q.best || 0, d)} days${q.urges ? ` · ${q.urges} urge${q.urges === 1 ? '' : 's'} beaten` : ''}</span></div>
-    <div class="btn-row">${btn('Having an urge', 'fq-urge', { cls: 'primary grow', ico: 'flame' })}${btn('I resisted one', 'fq-log')}</div>
-    <div class="btn-row">${btn('I slipped', 'fq-slip', { cls: 'grow' })}${btn('Edit', 'fq-edit')}</div>
+    <div class="btn-row cols-11">${btn('Having an urge', 'fq-urge', { cls: 'primary grow', ico: 'flame' })}${btn('I resisted one', 'fq-log')}</div>
+    <div class="btn-row cols-11">${btn('I slipped', 'fq-slip', { cls: 'grow' })}${btn('Edit', 'fq-edit')}</div>
     ${notes}`);
 }
 
