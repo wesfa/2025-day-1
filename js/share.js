@@ -6,6 +6,8 @@ import { win, btn, on, openModal, closeModal, toast } from './ui.js';
 import { esc } from './util.js';
 
 const W = 1080, H = 1920, U = 6;            // U = one "pixel" of the art
+// font stacks for the canvas (the companion font supplies a serifed I and a footed 1)
+const FONT = "'Macros Glyphs', 'DotGothic16'", VT = "'VT323'";
 const AMBER = '#ffa53c', LIGHT = '#ffd98e', DIM = '#b5601e', INK = '#0d0a0c', MUTED = '#c9ad86';
 
 function rng(seed) {   // small seeded random so a workout always gets the same skyline
@@ -50,15 +52,15 @@ function frame(g, title, h) {
   g.strokeStyle = DIM; g.lineWidth = U; g.strokeRect(x + U / 2, y + U / 2, w - U, h - U);
   px(g, x + U, y + U, w - 2 * U, 72, '#3a2416');
   for (let i = 0; i < 8; i++) px(g, x + w * 0.55 + i * 40, y + U, 20, 72, '#47301d');
-  text(g, title, x + 34, y + 54, 44, 'DotGothic16', AMBER);
+  text(g, title, x + 34, y + 54, 44, FONT, AMBER);
   return { x: x + 40, y: y + 120, w: w - 80 };
 }
 function text(g, s, x, y, size, font, color, align = 'left') {
-  g.font = `${size}px '${font}'`; g.fillStyle = color; g.textAlign = align; g.textBaseline = 'alphabetic';
+  g.font = `${size}px ${font}`; g.fillStyle = color; g.textAlign = align; g.textBaseline = 'alphabetic';
   g.fillText(s, x, y);
 }
 function fit(g, s, max, size, font) {   // shrink a long name until it fits
-  for (; size > 20; size -= 2) { g.font = `${size}px '${font}'`; if (g.measureText(s).width <= max) return size; }
+  for (; size > 20; size -= 2) { g.font = `${size}px ${font}`; if (g.measureText(s).width <= max) return size; }
   return size;
 }
 function icon(g, name, x, y, scale) {
@@ -79,24 +81,24 @@ export function drawCard(data) {
   const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
   const rand = rng(data.seed || data.title);
   sky(g, rand); skyline(g, rand);
-  text(g, 'MACROS 98', 60, 104, 64, 'VT323', AMBER);
-  text(g, data.when || '', W - 60, 104, 40, 'DotGothic16', MUTED, 'right');
+  text(g, 'MACROS 98', 60, 104, 64, VT, AMBER);
+  text(g, data.when || '', W - 60, 104, 40, FONT, MUTED, 'right');
   const rows = (data.rows || []).slice(0, 6);
   const fh = 120 + 130 + (data.big ? 330 : 0) + (data.badge ? 260 : 0) + (data.stats && data.stats.length ? 240 : 0) + rows.length * 124 + (data.foot ? 70 : 0) + 30;
   const f = frame(g, data.banner || 'Workout complete', fh);
   let y = f.y;
   if (data.icon) icon(g, data.icon, f.x, y - 10, 6);
-  const tsz = fit(g, data.title, f.w - (data.icon ? 120 : 0), 72, 'DotGothic16');
-  text(g, data.title, f.x + (data.icon ? 120 : 0), y + 64, tsz, 'DotGothic16', LIGHT);
+  const tsz = fit(g, data.title, f.w - (data.icon ? 120 : 0), 72, FONT);
+  text(g, data.title, f.x + (data.icon ? 120 : 0), y + 64, tsz, FONT, LIGHT);
   y += 130;
   if (data.big) {   // PR card: the set itself, huge
-    text(g, data.big, W / 2, y + 190, 230, 'VT323', AMBER, 'center');
-    if (data.bigSub) text(g, data.bigSub, W / 2, y + 270, 46, 'DotGothic16', MUTED, 'center');
+    text(g, data.big, W / 2, y + 190, 230, VT, AMBER, 'center');
+    if (data.bigSub) text(g, data.bigSub, W / 2, y + 270, 46, FONT, MUTED, 'center');
     y += 330;
   }
   if (data.badge) {   // the rank, big and centered
     shield(g, data.badge.color, W / 2 - 66, y, 12);
-    text(g, data.badge.name, W / 2, y + 200, 64, 'DotGothic16', data.badge.color, 'center');
+    text(g, data.badge.name, W / 2, y + 200, 64, FONT, data.badge.color, 'center');
     y += 260;
   }
   if (data.stats && data.stats.length) {
@@ -105,8 +107,8 @@ export function drawCard(data) {
       const cx = f.x + i * cw;
       px(g, cx + 8, y, cw - 16, 190, '#1a1210');
       g.strokeStyle = '#3a2a1e'; g.lineWidth = 4; g.strokeRect(cx + 10, y + 2, cw - 20, 186);
-      text(g, label.toUpperCase(), cx + cw / 2, y + 54, 36, 'DotGothic16', MUTED, 'center');
-      text(g, String(value), cx + cw / 2, y + 152, fit(g, String(value), cw - 40, 104, 'VT323'), 'VT323', LIGHT, 'center');
+      text(g, label.toUpperCase(), cx + cw / 2, y + 54, 36, FONT, MUTED, 'center');
+      text(g, String(value), cx + cw / 2, y + 152, fit(g, String(value), cw - 40, 104, VT), VT, LIGHT, 'center');
     });
     y += 240;
   }
@@ -118,18 +120,18 @@ export function drawCard(data) {
     const setW = (() => { g.font = "64px 'VT323'"; return g.measureText(r.set).width; })();
     const sub = r.rank ? r.rank.name + (r.pr ? '  · NEW PR' : '') : r.pr ? 'NEW PR' : '';
     const nameY = sub ? y + 50 : y + 66;
-    text(g, r.name, nx, nameY, fit(g, r.name, f.w - (nx - f.x) - setW - 40, 44, 'DotGothic16'), 'DotGothic16', '#f3e6d0');
-    if (sub) text(g, sub, nx, y + 92, 36, 'DotGothic16', r.rank ? r.rank.color : AMBER);
-    text(g, r.set, f.x + f.w, y + 74, 64, 'VT323', r.pr ? AMBER : LIGHT, 'right');   // centred on the row
+    text(g, r.name, nx, nameY, fit(g, r.name, f.w - (nx - f.x) - setW - 40, 44, FONT), FONT, '#f3e6d0');
+    if (sub) text(g, sub, nx, y + 92, 36, FONT, r.rank ? r.rank.color : AMBER);
+    text(g, r.set, f.x + f.w, y + 74, 64, VT, r.pr ? AMBER : LIGHT, 'right');   // centred on the row
     y += 124;
   }
-  if (data.foot) text(g, data.foot, W / 2, y + 52, 38, 'DotGothic16', MUTED, 'center');
+  if (data.foot) text(g, data.foot, W / 2, y + 52, 38, FONT, MUTED, 'center');
   return cv;
 }
 
 let shareFile = null, shareUrl = '';
 export async function openShare(data) {
-  try { await Promise.all([document.fonts.load("72px 'DotGothic16'"), document.fonts.load("72px 'VT323'")]); } catch { /* draws with fallbacks */ }
+  try { await Promise.all([document.fonts.load("72px 'DotGothic16'"), document.fonts.load("72px 'Macros Glyphs'", 'I1'), document.fonts.load("72px 'VT323'")]); } catch { /* draws with fallbacks */ }
   const cv = drawCard(data);
   const blob = await new Promise((res) => cv.toBlob(res, 'image/png'));
   if (shareUrl) URL.revokeObjectURL(shareUrl);

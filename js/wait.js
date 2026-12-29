@@ -12,7 +12,7 @@ import { esc } from './util.js';
 export const skLine = (w = 100, cls = '') => `<span class="sk sk-line ${cls}" style="width:${w}%"></span>`;
 export const skBlock = (cls = '', style = '') => `<span class="sk ${cls}"${style ? ` style="${style}"` : ''}></span>`;
 // A list row the shape of a food row: icon, name, serving line, number
-export const skRow = (i = 0) => `<div class="row static sk-row" aria-hidden="true">${skBlock('sk-ico')}<span class="row-main">${skLine(46 + ((i * 23) % 38))}${skLine(28 + ((i * 17) % 30), 'sk-sub')}</span>${skBlock('sk-num')}</div>`;
+export const skRow = (i = 0) => `<div class="row static sk-row" aria-hidden="true">${skBlock('sk-ico')}<span class="row-main">${skLine(46 + ((i * 23) % 38))}${skLine(28 + ((i * 17) % 30), 'sk-sub')}</span>${skBlock('sk-kc')}${skBlock('sk-num')}</div>`;
 export const skRows = (n = 4) => Array.from({ length: n }, (_, i) => skRow(i)).join('');
 // What we're waiting on, for people and screen readers
 export const skLabel = (text, act = '') => `<p class="sk-label" role="status"${act ? ` data-busy-label="${act}"` : ''}>${icon('hourglass', 16)}<span>${esc(text)}</span></p>`;

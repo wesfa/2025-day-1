@@ -173,7 +173,7 @@ export function renderGrocery() {
     </div>
     ${group('Your last 7 days', rv.days < 3
       ? '<p class="muted small">Log food for a few days and this list adapts to what you\'re missing. For now it\'s a balanced list for a lifting athlete.</p>'
-      : `<p class="muted small">The last 7 full days, through yesterday.</p>${reviewRows(rv)}${plan.focus && plan.focus.length ? `<p class="bq-advice">${icon('up', 10)} This week's list leans on ${esc(plan.focus.map((k) => NEED_LABEL[k]).join(', '))}.</p>` : '<p class="ok-line">' + icon('check', 16) + ' Eating well - this is a balanced restock.</p>'}`)}
+      : `<p class="muted small">The last 7 full days, through yesterday.</p>${reviewRows(rv)}${plan.focus && plan.focus.length ? `<p class="bq-advice">${icon('up', 16)}<span>This week's list leans on ${esc(plan.focus.map((k) => NEED_LABEL[k]).join(', '))}.</span></p>` : '<p class="ok-line">' + icon('check', 16) + ' Eating well - this is a balanced restock.</p>'}`)}
     ${group(`This week's list${left ? ` (${left} to get)` : ''}`, `
       ${hint('grocery', 'Tap an item to check it off. Press and hold one to copy its name.')}
       <div class="list">${smart}</div>

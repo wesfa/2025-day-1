@@ -201,7 +201,7 @@ export function msgBox({ title = 'Macros', text = '', ico = 'warn', buttons = [[
     openModal(() => win(esc(title), `
       <div class="msgbox"><div class="msgbox-ico">${icon(ico, 32)}</div><div class="msgbox-text">${text}</div></div>
       <div class="btn-row ${stack ? 'mb-stack' : 'mb-pair'}">${buttons.map(([l, v, c]) => `<button class="btn ${c || ''}" data-act="${id}" data-v="${v}">${l}</button>`).join('')}</div>`,
-    { cls: 'dialog', close: 'modal-close' }), { sticky: true, onClose: () => resolve(false) });
+    { cls: 'dialog', close: 'modal-close', ico }), { sticky: true, onClose: () => resolve(false) });   // the title bar carries the same icon as every window
   });
 }
 // Cancel on the left, the answer on the right; an answer that throws something away is red

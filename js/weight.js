@@ -221,7 +221,7 @@ export function renderWeight() {
     ${group('Chart', `
       <div class="chips seg">${[[14, '2W'], [30, '1M'], [90, '3M'], [365, '1Y'], [9999, 'All']].map(([d, l]) => `<button class="btn chip ${wv.range === d ? 'on' : ''}" data-act="w-range" data-r="${d}">${l}</button>`).join('')}</div>
       <div class="chart-wrap sunken"><canvas id="w-chart" aria-label="Weight chart"></canvas><div class="chart-lbl" id="w-lbl"></div></div>
-      <div class="legend"><span><i class="lg-dot"></i>weigh-in</span><span><i class="lg-line"></i>7-day avg</span><span><i class="lg-goal"></i>goal</span></div>`)}
+      <div class="legend"><span><i class="lg-dot"></i>weigh-in</span><span><i class="lg-line"></i>7-day avg</span><span class="lg-goal-item"><i class="lg-goal"></i>goal</span></div>`)}
 
     ${measureGroup()}
 
@@ -335,8 +335,11 @@ export function drawWeightChart() {
       if (e2 <= dx) { err += dx; y0 += sy; }
     }
   };
-  // grid
-  for (let i = 1; i < 4; i++) line(0, Math.round((H / 4) * i), W - 1, Math.round((H / 4) * i), C.grid, 1);
+  // grid: solid lines on round weights (every 0.5 / 1 / 2 / 5 lb, 2-4 of them), each labelled in the gutter
+  const step = [0.5, 1, 2, 2.5, 5, 10, 20, 50].find((s) => (hi - lo) / s <= 4) || 100;
+  const ticks = [];
+  for (let t = Math.ceil(lo / step) * step; t <= hi + 1e-9; t += step) ticks.push(Math.round(t * 10) / 10);
+  for (const t of ticks) line(0, Y(t), W - 1, Y(t), C.grid);
   // goal
   if (goalIn) line(0, Y(goal), W - 1, Y(goal), C.goal, 2);
   // 7-day average line
@@ -354,7 +357,9 @@ export function drawWeightChart() {
     const x = X(k); const y = Y(v);
     g.fillStyle = C.dot; g.fillRect(x - 1, y - 1, 2, 2);
   }
+  const lgGoal = document.querySelector('.lg-goal-item'); if (lgGoal) lgGoal.hidden = !goalIn;   // off the scale it's the "Goal 245 ↑" note instead
   if (lbl) {
-    lbl.innerHTML = `${goalIn ? '' : `<span class="cl-goal">Goal ${r1(goal)} ${goal > hi ? '&uarr;' : '&darr;'}</span>`}<span class="cl-hi">${r1(hi)}</span><span class="cl-lo">${r1(lo)}</span><span class="cl-from">${shortDate(from)}</span><span class="cl-to">${shortDate(today)}</span>`;
+    const tickLbl = (t) => `<span class="cl-tick" style="top:${6 + Y(t) * PX + PX / 2}px">${step < 1 ? t.toFixed(1) : t}</span>`;
+    lbl.innerHTML = `${goalIn ? '' : `<span class="cl-goal">Goal ${r1(goal)} ${goal > hi ? '&uarr;' : '&darr;'}</span>`}${ticks.map(tickLbl).join('')}<span class="cl-from">${shortDate(from)}</span><span class="cl-to">${shortDate(today)}</span>`;
   }
 }

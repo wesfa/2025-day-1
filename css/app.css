@@ -6,6 +6,14 @@
   font-weight: 400;
   font-display: swap;
 }
+/* a serifed capital I and a footed 1 (the pixel font draws I, l and 1 as the same bar); loaded only for those two characters */
+@font-face {
+  font-family: 'Macros Glyphs';
+  src: url('../fonts/macros-glyphs.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0031, U+0049;
+}
 @font-face {
   font-family: 'VT323';
   src: url('../fonts/vt323.woff2') format('woff2');
@@ -86,7 +94,7 @@ body {
   min-height: 100vh;
   background: var(--desk);
   color: var(--text);
-  font-family: 'DotGothic16', 'Tahoma', 'Verdana', system-ui, sans-serif;
+  font-family: 'Macros Glyphs', 'DotGothic16', 'Tahoma', 'Verdana', system-ui, sans-serif;
   font-size: 16px;
   line-height: 1.3;
   -webkit-font-smoothing: none;
@@ -640,7 +648,7 @@ html .set-swipe .set-trash .px-ico, html .fd-swipe .set-trash .px-ico { filter: 
 .chart-lbl span { position: absolute; background: var(--field); padding: 0 2px; line-height: 1; }
 .cl-hi { top: 0; left: 0; } .cl-lo { bottom: 12px; left: 0; } .cl-from { bottom: 0; left: 0; } .cl-to { bottom: 0; right: 0; }
 .cl-goal { top: 0; right: 0; color: var(--bad); }
-.chart-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: none !important; font-family: 'DotGothic16', sans-serif; font-size: 16px; }
+.chart-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: none !important; font-family: 'Macros Glyphs', 'DotGothic16', sans-serif; font-size: 16px; }
 .legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); margin-top: 6px; flex-wrap: wrap; }
 .legend i { display: inline-block; vertical-align: middle; margin-right: 4px; }
 .lg-dot { width: 8px; height: 8px; background: var(--accent); }
@@ -1352,7 +1360,7 @@ html[data-theme="dusk"][data-sky="night"] { background: #07080f; }
 .sl-key i.none { height: 2px; background: var(--lo); opacity: 1; }
 .sl-key i.goal { width: 14px; height: 0; border-top: 1px dashed var(--text); background: none; opacity: 1; }
 .sl-chart .sl-grid { stroke: var(--grid); stroke-width: 1; }
-.sl-chart .sl-day, .sl-chart .sl-ax { fill: var(--muted); font-size: 12px; font-family: 'DotGothic16', monospace; }
+.sl-chart .sl-day, .sl-chart .sl-ax { fill: var(--muted); font-size: 12px; font-family: 'Macros Glyphs', 'DotGothic16', monospace; }
 .check-row { gap: 12px; cursor: pointer; }
 .tips { margin: 0; padding-left: 20px; font-size: 16px; }
 .tips li { margin: 4px 0; }
@@ -1456,7 +1464,7 @@ html .c-fib { color: var(--mfib); } html .c-na { color: var(--mna); } html .c-po
 .radar-svg .rd-ring.out { stroke: var(--accent); }
 .radar-svg .rd-spoke { stroke: var(--lo); stroke-width: 1; }
 .radar-svg .rd-shape { fill: rgba(255, 154, 60, 0.35); stroke: #ff9a3c; stroke-width: 2; }
-.radar-svg .rd-label { font: 12px 'DotGothic16', sans-serif; fill: var(--text); }
+.radar-svg .rd-label { font: 12px 'Macros Glyphs', 'DotGothic16', sans-serif; fill: var(--text); }
 .radar-svg .rd-val { font: 13px 'VT323', monospace; fill: var(--muted); }
 .mu-row { display: grid; grid-template-columns: 112px 1fr 38px; gap: 8px; align-items: center; padding: 3px 0; font-size: 12px; }
 .mu-row.zero { opacity: 0.5; }
@@ -2732,3 +2740,54 @@ body.resting .modal-wrap.full > .win > .win-body { padding-bottom: 104px; }
 .bq-ok .bq-dot { color: transparent; background: #c9a06a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 3' shape-rendering='crispEdges'%3E%3Cpath d='M1 0h2v1H1zM0 1h1v1H0zM3 1h1v1H3zM6 1h1v1H6zM4 2h2v1H4z' fill='%231a0f08'/%3E%3C/svg%3E") center / 14px 6px no-repeat; }
 /* the This week helper is a sentence: 16px like every other helper line */
 .fp-status .muted.small { font-size: 16px; line-height: 1.4; }
+
+/* ---------- v1.53 judge round 9 ---------- */
+/* rest bar sits right on the taskbar: no strip of page showing between them */
+.restbar { bottom: calc(var(--tb-h) + env(safe-area-inset-bottom)); }
+[data-theme="dusk"] .restbar { border-bottom: 0; }
+/* units next to big numbers: the UI font at 12px (VT323 at 0.55em came out about 9px) */
+.stat b small, .mac3 b small, .row-num small, .wd-stat b small, .lp-chip b small, .vt small {
+  font-family: 'Macros Glyphs', 'DotGothic16', sans-serif; font-size: 12px; letter-spacing: 0; color: var(--muted); margin-left: 3px;
+}
+/* a row of two or more buttons fills the width (no ragged stop short of the right edge) */
+.btn-row:has(> .btn + .btn):not(.cols-21):not(.cols-11):not(.mb-pair):not(.mb-stack) > .btn { flex: 1 1 auto; white-space: nowrap; }
+/* Training card: Start, then plan B on one line with its Edit button, then short version / rest day side by side */
+.ifthen.act-line { margin: 8px 0; align-items: center; }
+.ifthen.act-line > p { flex: 1; min-width: 0; margin: 0; font-size: 14px; line-height: 1.4; }
+.btn-row.cols-11 > .btn, .btn-row.cols-21 > .btn { min-height: 44px; }
+/* weight chart: round weights on solid gridlines, each labelled at its line */
+.chart-wrap:has(#w-chart) .cl-tick { left: 6px; width: 46px; text-align: right; transform: translateY(-50%); line-height: 1; }
+.chart-wrap:has(#w-chart) .cl-hi, .chart-wrap:has(#w-chart) .cl-lo { display: none; }
+/* spacing */
+.check-note { margin-top: -8px; }
+.bq-advice { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 8px; align-items: start; }
+.bq-advice > .px-ico, .bq-advice > svg, .bq-advice > i { margin-top: 2px; }
+.bq-list li > .bq-word { align-self: center; }
+.btn.primary.wide { margin-top: 12px; }
+/* sheets use the same section heads as screens: 12px caps in amber */
+[data-theme="dusk"] .modal-wrap .sub-head { font-size: 12px; font-weight: 400; letter-spacing: 1.5px; text-transform: uppercase; color: var(--accent); margin: 14px 0 6px; }
+/* contrast */
+.rk-ladder .rk-step.ahead i { color: #9c8c74; }
+.bq-ok .bq-word { color: #ffa53c; }
+/* Reminders week: the times are a list, not buttons. Dotted rules, a right-aligned time column */
+.wg-day .wg-item, [data-theme="dusk"] .wg-day .wg-busy { border: 0; border-bottom: 1px dotted var(--line-soft); padding: 4px 0; min-height: 36px; }
+.wg-day .wg-item:last-child { border-bottom: 0; }
+.wg-item > b, .wg-busy > b { min-width: 72px; text-align: right; margin-right: 12px; font-variant-numeric: tabular-nums; font-weight: 400; }
+.wg-item.moved { border: 1px dashed var(--accent); padding: 4px 0; }
+[data-theme="dusk"] .wg-day .wg-busy { padding-left: 0; }
+[data-theme="dusk"] .wg-busy::before { top: 4px; bottom: 4px; }
+/* the greeting plate is one panel: no darker boxes inside it */
+[data-theme="dusk"] .th-plate .th-hello, [data-theme="dusk"] .th-plate .th-date { background: none; padding: 0; border-left: 0; align-self: stretch; }
+[data-theme="dusk"] .th-plate { border-left: 2px solid var(--accent); }
+/* lone + / - in square buttons: the pixel font draws them low (on the x-height), so lift them to the middle */
+.quick-plus, .qty-row .btn.step { padding-bottom: 6px; }
+/* pressed: pushed in (dark inner edge) the moment a finger lands; no easing */
+[data-theme="dusk"] .btn:active:not(:disabled), [data-theme="dusk"] .btn.pressed { box-shadow: inset 2px 2px 0 rgba(0, 0, 0, 0.55); transition: none; }
+/* sheets: 6 steps up over 180ms, 4 steps down over 120ms; dialogs: the zoom box is 90ms */
+.modal-wrap.full.m-in > .win { animation: winRise 0.18s steps(6, jump-start); }
+#modal-ghosts .modal-ghost.full > .win { animation: winDrop 0.12s steps(4, jump-start) forwards; }
+.modal-wrap.m-in:not(.full) > .win { animation: winHide 0.09s step-end; }
+.modal-wrap.m-in:not(.full) > .win::before { animation: zoomRect 0.09s step-end; }
+/* skeleton rows carry the kcal number block like real rows */
+.sk-kc { width: 28px; height: 14px; flex: none; margin-left: auto; margin-right: 8px; align-self: center; }
+.sk-row .sk-kc + .sk-num { margin-left: 0; }

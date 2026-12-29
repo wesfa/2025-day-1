@@ -514,6 +514,24 @@ on({
   'entry-del': (el) => deleteEntry(view.date, el.dataset.id),
 });
 
+// A shorter list near the bottom of the page would make the browser pull everything down to fill the gap (a jolt
+// right after a delete). Keep the page's height with a spacer until the spacer has scrolled out of view.
+let spacer = 0;
+function holdScroll(y) {
+  const app = document.getElementById('app'); if (!app) return;
+  const max = document.documentElement.scrollHeight - window.innerHeight;
+  if (y <= max) return;
+  spacer += Math.ceil(y - max);
+  app.style.paddingBottom = `${spacer}px`;
+  window.scrollTo(0, y);
+}
+function dropSpacer() {
+  const app = document.getElementById('app'); if (!app || !spacer) return;
+  if (window.scrollY + window.innerHeight <= document.documentElement.scrollHeight - spacer) { spacer = 0; app.style.paddingBottom = ''; }
+}
+window.addEventListener('scroll', dropSpacer, { passive: true });
+window.addEventListener('hashchange', () => { spacer = 0; const app = document.getElementById('app'); if (app) app.style.paddingBottom = ''; });
+
 // Undo for "Added ...": take that one entry back off the day
 function unlog(date, id) {
   const d = day(date);
@@ -527,7 +545,9 @@ function deleteEntry(date, id) {
   const at = d.food.findIndex((x) => x.id === id);
   if (at < 0) return;
   const [gone] = d.food.splice(at, 1);
+  const y = window.scrollY;
   save(); rerender();   // no buzz here: the swipe already ticked when it passed the delete point
+  holdScroll(y);
   toast(`Deleted ${esc(gone.name)}`, 'trash', {
     undo: () => { const dd = day(date); dd.food.splice(Math.min(at, dd.food.length), 0, gone); save(); rerender(); },
   });

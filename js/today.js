@@ -62,12 +62,14 @@ export function renderToday() {
 
   // --- training ---
   let train;
+  const canShort = !!(!planned && next && next.items.length > SHORT_LIFTS && tg.dayType !== 'rest');   // plan B: the short version
   if (act) train = `<p><b>${esc(act.name)}</b> ${act.edit ? 'is being edited.' : act.past ? 'is being logged for an earlier day.' : 'is in progress.'}</p>${btn(act.edit ? 'Keep editing' : act.past ? 'Keep logging' : 'Resume workout', 'go-workout', { cls: 'primary wide', ico: 'dumbbell' })}`;
   else if (doneToday.length) train = `<p class="ok-line">${icon('check', 16)} Done: ${esc(doneToday.map((w) => w.name).join(', '))}</p><p class="muted small">Recovery = protein + carbs + sleep. Get 8+ hours.</p>`;
   else if (planned || next) train = `<p class="next-name">${esc((planned || next).name)}</p><p class="muted small">${(planned ? planned.ex.map((e) => e.ex) : next.items.map((i) => i.ex)).slice(0, 4).map((x) => esc(getEx(x).name)).join(' · ')}${(planned ? planned.ex : next.items).length > 4 ? ' ...' : ''}</p>
       ${liftLine(k) ? `<div class="act-line lift-line"><span>${icon('dumbbell', 14)} <b>${liftLine(k)}</b></span><button class="btn" data-act="lp-day" data-k="${k}">Change</button></div>` : ''}
-      ${!planned && next && next.items.length > SHORT_LIFTS && tg.dayType !== 'rest' ? `<div class="ifthen"><p class="muted">Plan B: if <b>${esc(S.settings.backupIf || BACKUP_IFS[0])}</b>, do the short version (${SHORT_LIFTS} main lifts, ${SHORT_SETS} sets).</p><div class="ifthen-acts btn-row cols-21"><button class="btn" data-act="start-short" data-id="${next.id}">Start short version</button><button class="btn" data-act="ifthen-edit" aria-label="Edit plan B">Edit</button></div></div>` : ''}
-      <div class="btn-row ${tg.dayType ? 'cols-21' : ''}">${planned ? btn('Start', 'start-planned', { cls: 'primary grow', data: `data-k="${k}"`, ico: 'dumbbell' }) : btn('Start', 'start-tpl', { cls: 'primary grow', data: `data-id="${next.id}"`, ico: 'dumbbell' })}${tg.dayType ? btn(tg.dayType === 'train' ? 'Rest day' : 'Train today', 'day-set', { data: `data-type="${tg.dayType === 'train' ? 'rest' : 'train'}"` }) : ''}</div>
+      <div class="btn-row">${planned ? btn('Start', 'start-planned', { cls: 'primary grow', data: `data-k="${k}"`, ico: 'dumbbell' }) : btn('Start', 'start-tpl', { cls: 'primary grow', data: `data-id="${next.id}"`, ico: 'dumbbell' })}</div>
+      ${canShort ? `<div class="act-line ifthen"><p class="muted">Plan B: if <b>${esc(S.settings.backupIf || BACKUP_IFS[0])}</b>, do the short version (${SHORT_LIFTS} main lifts, ${SHORT_SETS} sets).</p><button class="btn" data-act="ifthen-edit" aria-label="Edit plan B">Edit</button></div>` : ''}
+      ${canShort || tg.dayType ? `<div class="btn-row ${canShort && tg.dayType ? 'cols-11' : ''}">${canShort ? `<button class="btn" data-act="start-short" data-id="${next.id}">Short version</button>` : ''}${tg.dayType ? btn(tg.dayType === 'train' ? 'Rest day' : 'Train today', 'day-set', { data: `data-type="${tg.dayType === 'train' ? 'rest' : 'train'}"` }) : ''}</div>` : ''}
       ${tg.dayType === 'rest' ? '<p class="muted small">Rest day - recover, stretch, and still hit your protein.</p>' : ''}`;
   else train = btn('Open gym', 'nav', { data: 'data-to="#/gym"' });
 
