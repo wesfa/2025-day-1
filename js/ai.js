@@ -90,26 +90,19 @@ function loadSdk() {
   return sdkPromise;
 }
 
-async function analyze({ shots, desc, onSend }) {
+// One structured request to Claude with the user's key and model. Shared by the food scanner and the AI workout
+// builder. Returns { result, cost } or { error, cost?, badKey? }; network and API errors become plain messages.
+export async function askClaude({ system, content, schema, effort = 'low', maxTokens = 16000, onSend, refusal, cutOff }) {
   const { Anthropic, betaJSONSchemaOutputFormat } = await loadSdk();
-  if (onSend) onSend();   // the scanner is loaded: the request goes out now
+  if (onSend) onSend();   // the SDK is loaded: the request goes out now
   const client = new Anthropic({ apiKey: getKey(), dangerouslyAllowBrowser: true, maxRetries: 2, timeout: 90 * 1000 });
   const model = aiModel();
   const info = AI_MODELS.find((m) => m[0] === model);
-  const content = shots.map((b64) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b64 } }));
-  content.push({
-    type: 'text',
-    text: [
-      shots.length > 1 ? `${shots.length} photos attached, all from this one meal (different dishes or angles). Count each food once, even when it shows up in more than one photo.`
-        : shots.length ? 'Photo attached.' : 'No photo - estimate from the description.',
-      desc ? `Description from the user: ${desc}` : `No description - estimate from the photo${shots.length > 1 ? 's' : ''}.`,
-    ].join('\n'),
-  });
   const params = {
     model,
-    max_tokens: 16000,
-    system: SYSTEM,
-    output_config: { effort: 'low', format: betaJSONSchemaOutputFormat(SCHEMA) },
+    max_tokens: maxTokens,
+    system,
+    output_config: { effort, format: betaJSONSchemaOutputFormat(schema) },
     messages: [{ role: 'user', content }],
   };
   // If the model declines (rare), the API re-runs the request on a fallback model.
@@ -120,8 +113,8 @@ async function analyze({ shots, desc, onSend }) {
     const used = AI_MODELS.find((m) => m[0] === msg.model) || info;
     const u = msg.usage || {};
     const cost = used ? ((u.input_tokens || 0) * used[2] + (u.output_tokens || 0) * used[3]) / 1e6 : 0;
-    if (msg.stop_reason === 'refusal') return { error: 'Claude couldn\'t analyze that one. Try a different photo or just describe the food.', cost };
-    if (msg.stop_reason === 'max_tokens' || !msg.parsed_output) return { error: 'The answer got cut off. Tap Analyze again.', cost };
+    if (msg.stop_reason === 'refusal') return { error: refusal || 'Claude couldn\'t do that one. Try again with different details.', cost };
+    if (msg.stop_reason === 'max_tokens' || !msg.parsed_output) return { error: cutOff || 'The answer got cut off. Try again.', cost };
     return { result: msg.parsed_output, cost };
   } catch (e) {
     const A = Anthropic;
@@ -133,6 +126,26 @@ async function analyze({ shots, desc, onSend }) {
     if (e instanceof A.APIError) return { error: `Claude API error (${e.status || 'unknown'}). Try again in a moment.` };
     throw e;
   }
+}
+// Add a request's cost to this month's AI spend (shown in Control Panel)
+export function addSpend(cost) {
+  if (!cost) return;
+  const s = aiSpend();
+  S.settings.aiSpend = { month: s.month, usd: s.usd + cost, count: s.count + 1 };
+}
+
+function analyze({ shots, desc, onSend }) {
+  const content = shots.map((b64) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b64 } }));
+  content.push({
+    type: 'text',
+    text: [
+      shots.length > 1 ? `${shots.length} photos attached, all from this one meal (different dishes or angles). Count each food once, even when it shows up in more than one photo.`
+        : shots.length ? 'Photo attached.' : 'No photo - estimate from the description.',
+      desc ? `Description from the user: ${desc}` : `No description - estimate from the photo${shots.length > 1 ? 's' : ''}.`,
+    ].join('\n'),
+  });
+  return askClaude({ system: SYSTEM, content, schema: SCHEMA, effort: 'low', onSend,
+    refusal: 'Claude couldn\'t analyze that one. Try a different photo or just describe the food.', cutOff: 'The answer got cut off. Tap Analyze again.' });
 }
 
 // Shrink the photo before upload: faster on cell data and fewer tokens (cheaper)
@@ -171,7 +184,7 @@ export function openAI(meal, date) {
   openModal(renderAI, { full: true });
 }
 
-function keySetup(inSettings = false) {
+export function keySetup(inSettings = false) {
   return `
     <ol class="steps">
       <li>Go to <b>platform.claude.com</b> (the Claude Console) and sign in or make an account.</li>
@@ -389,10 +402,7 @@ on({
       timers.forEach(clearTimeout);
       job.end();
     }
-    if (r.cost) {
-      const s = aiSpend();
-      S.settings.aiSpend = { month: s.month, usd: s.usd + r.cost, count: s.count + 1 };
-    }
+    addSpend(r.cost);
     if (!r.error) S.settings.aiTimes = [...(S.settings.aiTimes || []), Date.now() - t0].slice(-5);
     save();
     if (r.error) {

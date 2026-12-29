@@ -60,7 +60,7 @@ export function renderGym() {
         ${btn('Start workout', 'start-planned', { cls: 'primary wide', data: `data-k="${dayKey()}"`, ico: 'dumbbell' })}`
         : next ? `<p class="next-name">${esc(next.name)}</p><p class="muted small">${next.items.map((i) => esc(getEx(i.ex).name)).join(' · ')}</p>
         ${btn('Start workout', 'start-tpl', { cls: 'primary wide', data: `data-id="${next.id}"`, ico: 'dumbbell' })}` : '<p>No program days yet.</p>'}
-        <div class="btn-row">${btn('Log a past workout', 'past-open', { ico: 'calendar', cls: 'grow' })}</div>`);
+        <div class="btn-row cols-11">${btn('AI workout', 'aiwo-open', { ico: 'star' })}${btn('Past workout', 'past-open', { ico: 'calendar' })}</div>`);
 
   const prog = S.templates.map((t) => `
     <button class="row" data-act="tpl-menu" data-id="${t.id}" aria-label="${esc(t.name)}: start or edit">
@@ -187,6 +187,8 @@ on({
     toast(`Short version: ${w.ex.length} lifts, about ${shortMin(w.ex.length)} min`, 'hourglass', { undo: () => { w.ex = before; delete w.short; save(true); rerender(); } });
   },
   'start-empty': () => startWorkout(null),
+  // Claude builds one from your gear, what's recovered and what's lacking (loaded only when you open it)
+  'aiwo-open': () => import('./aiwo.js').then((m) => m.openAIWorkout()).catch(() => toast('Couldn\'t open the AI workout builder. Check your signal and try again.', 'warn')),
   'past-open': (el) => openPast(el.dataset.k || undefined),
   'past-start': () => {
     const v = readPast(); if (!v) return;

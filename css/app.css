@@ -2885,3 +2885,19 @@ body.resting .modal-wrap.full > .win > .win-body { padding-bottom: 104px; }
 [data-theme="dusk"] .taskbar:has(.tb-ind.move) .task.on { animation: tbLbl 0.12s step-end; }
 @keyframes tbLbl { from { color: var(--text); } }
 @media (prefers-reduced-motion: reduce) { [data-theme="dusk"] .taskbar:has(.tb-ind.move) .task.on { animation: none; } }
+
+/* ---------- v1.56 AI workout builder ---------- */
+.chips.aiwo-gear { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; }
+.chips.aiwo-gear .btn.chip { min-width: 0; margin: 0; white-space: normal; line-height: 1.2; }
+.aiwo-lbl { margin: 0 0 6px; }
+.chips.seg.aiwo-time { margin-bottom: 12px; }
+.aiwo-basis { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0 0 8px; }
+.aiwo-basis dt { color: var(--accent); }
+.aiwo-basis dd { margin: 0; }
+.aiwo-left { display: flex; gap: 8px; align-items: flex-start; color: var(--muted); }
+.aiwo-left .ico, .aiwo-left img { flex: none; margin-top: 2px; }
+.aiwo-row { align-items: center; }
+.aiwo-row .row-main { display: flex; flex-direction: column; gap: 2px; }
+.aiwo-why { color: var(--muted); }
+.aiwo-quick { margin: 0 0 10px; line-height: 2; }
+.aiwo-quick .link-btn.tc-l { margin-left: 0; }

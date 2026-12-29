@@ -1,6 +1,6 @@
 // Service worker: makes Macros work offline and lets updates roll out.
 // Bump VERSION on every deploy so phones pick up the new files.
-const VERSION = '1.55.1';
+const VERSION = '1.56.0';
 const CACHE = 'macros-' + VERSION;
 
 const ASSETS = [
@@ -9,6 +9,8 @@ const ASSETS = [
   './manifest.webmanifest',
   './css/app.css',
   './js/ai.js',
+  './js/aiwo.js',
+  './js/aiwo-core.js',
   './js/pximg.js',
   './js/barart.js',
   './js/streak.js',
