@@ -335,7 +335,7 @@ export function renderSounds() {
       <input type="range" min="0" max="100" step="1" value="${c.master}" data-input="ss-master" data-change="ss-keep" aria-label="Volume"></label>
     ${group('Sleep timer', `<div class="chips seg ss-timer">${TIMERS.map((m) => `<button class="btn chip ${c.timer === m ? 'on' : ''}" data-act="ss-timer" data-v="${m}">${tmin(m)}</button>`).join('')}</div>
       <p class="muted small">${c.timer ? `Fades out over the last minute, then stops.` : 'Plays until you stop it.'}</p>`)}
-    ${group('Mixes', `<div class="chips ss-mixes">${PRESETS.map((p) => `<button class="btn chip ${sameSet(p.mix, c.mix) ? 'on' : ''}" data-act="ss-load" data-preset="${p.id}">${esc(p.name)}</button>`).join('')}</div>
+    ${group('Mixes', `<div class="chips ss-mixes">${PRESETS.map((p) => `<button class="btn chip ss-mix ${sameSet(p.mix, c.mix) ? 'on' : ''}" data-act="ss-load" data-preset="${p.id}"><span class="ss-mix-ico" aria-hidden="true">${Object.keys(p.mix).slice(0, 2).map((id) => soundIco(id, 20)).join('')}</span><span>${esc(p.name)}</span></button>`).join('')}</div>
       ${saved ? `<div class="group-sub muted small">Your mixes</div><div class="chips ss-mine">${saved}</div>` : ''}
       <div class="btn-row">${btn('+ Save this mix', 'ss-save-mix', { disabled: !has })}${has ? btn('Clear', 'ss-clear') : ''}</div>`)}
     ${CATS.map(([cat, label]) => group(label, `<div class="ss-grid">${SOUNDS.filter((s) => s.cat === cat).map(tile).join('')}</div>`)).join('')}

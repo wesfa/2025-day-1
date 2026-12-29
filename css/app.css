@@ -1209,7 +1209,7 @@ html[data-theme="dusk"][data-sky="night"] { background: #07080f; }
 [data-theme="dusk"] .group-right .vt { color: var(--text); }
 
 /* buttons + fields */
-[data-theme="dusk"] .btn { background: rgba(255, 165, 60, 0.07); color: var(--text); border: 1px solid var(--line); }
+[data-theme="dusk"] .btn { background: #23190f; color: var(--text); border: 1px solid var(--line); }   /* a solid warm face: a see-through amber tint over the navy day face came out cold grey */
 [data-theme="dusk"] .btn:active:not(:disabled), [data-theme="dusk"] .btn.pressed { background: rgba(255, 165, 60, 0.2); box-shadow: none; }
 [data-theme="dusk"] .btn:active > *, [data-theme="dusk"] .btn.pressed > * { transform: none; }
 [data-theme="dusk"] .btn.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); outline: 0; box-shadow: 0 0 12px rgba(255, 140, 40, 0.32); }
@@ -2846,3 +2846,45 @@ body.resting .modal-wrap.full > .win > .win-body { padding-bottom: 104px; }
 /* toast spans the window width (8px to 8px), lining up with the cards */
 .toast { left: 8px; right: 8px; width: auto; max-width: 524px; margin: 0 auto; }
 .toast .toast-undo { margin-left: auto; }
+
+/* ---------- v1.55 judge round 11 ---------- */
+/* program days: one row each, Start / Edit behind it */
+.row-go { flex: none; padding: 0 4px 0 8px; font-size: 14px; color: var(--accent); }
+/* Training card: lift time and plan B as text with inline links; Start, then Short version / Rest day */
+.tc-meta { margin: 6px 0 2px; font-size: 14px; line-height: 2.1; color: var(--muted); }
+[data-theme="dusk"] .link-btn.tc-l { min-height: 0; margin-left: 6px; padding: 0 4px; border: 0; background: none; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; line-height: 1.4; vertical-align: baseline; }
+.link-btn.tc-l::before { inset: -14px -10px; }
+.btn.two-line { flex-direction: column; gap: 0; line-height: 1.15; padding-top: 4px; padding-bottom: 4px; }
+.btn.two-line small { font-size: 14px; color: var(--muted); }
+.btn-row.cols-11 > .btn.two-line { min-height: 52px; }
+/* rank ladder: only your tier is named (the next one is spelled out in the line above) */
+/* pixel font at 14px, not 12px (it is drawn for 16px; 12px lands its dots off the grid) - caps labels excepted */
+.task span, .lp-chip span, .cal-n, .wd-stat span { font-size: 14px; }
+.stat b small, .mac3 b small, .row-num small, .wd-stat b small, .lp-chip b small, .vt small { font-size: 14px; }
+.sl-chart .sl-day, .sl-chart .sl-ax { font-size: 14px; }
+.wd-stat span { font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
+/* greeting: a desktop label at window width, no offset shadow */
+.th-plate { box-shadow: none; align-self: stretch; width: 100%; box-sizing: border-box; }
+[data-theme="dusk"] .today-hero { align-items: stretch; }
+/* plates: each quick weight framed on its own (no L-shaped outline round a half-empty grid) */
+[data-theme="dusk"] .chips.pc-quick, .chips.pc-add { gap: 8px; padding: 0; }
+[data-theme="dusk"] .chips.pc-quick > .btn.chip { margin: 0; }
+/* sound mixes: framed tiles with the icons of the sounds in them, like the single sounds */
+.chips.ss-mixes .btn.chip.ss-mix { min-height: 64px; flex-direction: column; gap: 4px; padding: 6px 4px; font-size: 14px; white-space: normal; line-height: 1.2; }
+.ss-mix-ico { display: flex; gap: 2px; justify-content: center; }
+/* toast: only its Undo button catches taps; anything under the rest of it stays tappable */
+.toast.has-undo.show { pointer-events: none; }
+.toast.has-undo.show .toast-undo { pointer-events: auto; }
+/* tab switch: a plain cut (like any phone tab bar); the taskbar marker does the moving */
+#app.scr-in > .win > .win-body::after { animation: none; display: none; }
+/* plates: "Each side" left-aligned with the lines under it, number on the label's baseline */
+.big-cal { justify-content: flex-start; text-align: left; align-items: baseline; }
+.big-cal .vt { line-height: 1; }
+.rk-next { margin: 2px 0 6px; font-size: 14px; color: var(--muted); text-align: center; }
+/* the RPE question floats over the rows under the set you checked instead of pushing them down; its skip (x) sits
+   right where the next set's check was, so a quick tap there just closes it */
+.ex-block .rpe-pick { position: absolute; left: 0; right: 0; z-index: 6; margin: 0; background: #261a10; border: 1px solid var(--accent); box-shadow: 0 4px 0 #000; }
+/* the new tab's label turns amber when the marker arrives under it, not before */
+[data-theme="dusk"] .taskbar:has(.tb-ind.move) .task.on { animation: tbLbl 0.12s step-end; }
+@keyframes tbLbl { from { color: var(--text); } }
+@media (prefers-reduced-motion: reduce) { [data-theme="dusk"] .taskbar:has(.tb-ind.move) .task.on { animation: none; } }

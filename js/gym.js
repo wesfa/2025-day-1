@@ -63,10 +63,10 @@ export function renderGym() {
         <div class="btn-row">${btn('Log a past workout', 'past-open', { ico: 'calendar', cls: 'grow' })}</div>`);
 
   const prog = S.templates.map((t) => `
-    <div class="row static">
+    <button class="row" data-act="tpl-menu" data-id="${t.id}" aria-label="${esc(t.name)}: start or edit">
       <span class="row-main"><span class="row-name">${esc(t.name)}</span><span class="row-sub">${t.items.length} exercises</span></span>
-      <span class="row-btns">${btn('Start', 'start-tpl', { data: `data-id="${t.id}"`, disabled: !!act })}${btn('Edit', 'edit-tpl', { data: `data-id="${t.id}"` })}</span>
-    </div>`).join('');
+      <span class="row-go" aria-hidden="true">▸</span>
+    </button>`).join('');
 
   const histRows = hist.length ? hist.map((w) => `
     <button class="row" data-act="view-workout" data-id="${w.id}">
@@ -208,6 +208,16 @@ on({
   'plate-calc': (el) => openPlates(num(el.dataset.w)),
   'show-prs': () => openPRs(),
   'edit-tpl': (el) => openTplEditor(el.dataset.id),
+  // a program day: one row, and Start / Edit behind it (the next day already has its own Start workout button)
+  'tpl-menu': async (el) => {
+    const t = S.templates.find((x) => x.id === el.dataset.id); if (!t) return;
+    const busy = !!activeWorkout();
+    const v = await msgBox({ title: t.name, ico: 'dumbbell', stack: true,
+      text: `<p class="muted">${t.items.map((i) => esc(getEx(i.ex).name)).join(' · ')}</p>${busy ? '<p>Finish the workout in progress first to start another.</p>' : ''}`,
+      buttons: [...(busy ? [] : [['Start this day', 'start', 'primary']]), ['Edit this day', 'edit'], ['Cancel', false]] });
+    if (v === 'start') startWorkout(t);
+    else if (v === 'edit') openTplEditor(t.id);
+  },
   'new-tpl': () => {
     const t = { id: 't' + uid(), name: `Day ${S.templates.length + 1} - Custom`, items: [] };
     S.templates.push(t); save(); openTplEditor(t.id);

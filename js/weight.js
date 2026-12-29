@@ -199,7 +199,7 @@ export function renderWeight() {
       <form class="weigh-form" onsubmit="return false">
         <input id="w-in" class="inp big-num" type="number" inputmode="decimal" step="0.1" placeholder="${st.latest ?? S.profile.startWeight}" value="${logged ?? ''}">
         <span class="unit">lb</span>
-        ${btn(logged != null ? 'Update' : 'Save', 'w-save', { cls: 'primary', type: 'submit' })}
+        ${btn(logged != null ? 'Update' : 'Save', 'w-save', { cls: logged != null ? '' : 'primary', type: 'submit' })}
       </form>
 `, { hint: ['weigh', 'Same time daily: right after you wake up + bathroom, before food or water.'] })}
 
