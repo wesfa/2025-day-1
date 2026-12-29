@@ -2881,9 +2881,6 @@ body.resting .modal-wrap.full > .win > .win-body { padding-bottom: 104px; }
 .big-cal { justify-content: flex-start; text-align: left; align-items: baseline; }
 .big-cal .vt { line-height: 1; }
 .rk-next { margin: 2px 0 6px; font-size: 14px; color: var(--muted); text-align: center; }
-/* the RPE question floats over the rows under the set you checked instead of pushing them down; its skip (x) sits
-   right where the next set's check was, so a quick tap there just closes it */
-.ex-block .rpe-pick { position: absolute; left: 0; right: 0; z-index: 6; margin: 0; background: #261a10; border: 1px solid var(--accent); box-shadow: 0 4px 0 #000; }
 /* the new tab's label turns amber when the marker arrives under it, not before */
 [data-theme="dusk"] .taskbar:has(.tb-ind.move) .task.on { animation: tbLbl 0.12s step-end; }
 @keyframes tbLbl { from { color: var(--text); } }
