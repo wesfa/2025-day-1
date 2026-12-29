@@ -186,6 +186,7 @@ function render() {
     $app.style.setProperty('--scr-dx', back ? '-12px' : '12px');
     $app.style.setProperty('--scr-clip', back ? 'inset(0 75% 0 0)' : 'inset(0 0 0 75%)');
     $app.style.setProperty('--scr-org', back ? 'right' : 'left');   // the cover slides off toward the side you came from
+    $app.classList.toggle('scr-back', back);
     // the windows are brand-new elements, so their animation starts by itself - no forced layout to restart it
     $app.classList.add('scr-in');
     clearTimeout(scrTimer); scrTimer = setTimeout(() => $app.classList.remove('scr-in'), 400);
@@ -219,7 +220,7 @@ function tickRun(was) {
     const a = val(old), b = val(el.textContent), end = el.textContent, comma = /,/.test(old + end);
     el.classList.add('tk-hit');
     tickTimers.add(setTimeout(() => el.classList.remove('tk-hit'), 90));
-    if (Number.isNaN(a) || Number.isNaN(b)) continue;
+    if (Number.isNaN(a) || Number.isNaN(b) || Math.abs(b - a) < 4) continue;   // a small change (sets 2 -> 3) lands at once; only the flash plays
     const show = (v) => { const r = Math.round(v); el.textContent = comma ? r.toLocaleString('en-US') : String(r); };
     show(a + (b - a) * 0.25);
     [0.5, 0.75].forEach((k, i) => tickTimers.add(setTimeout(() => show(a + (b - a) * k), 40 * (i + 1))));

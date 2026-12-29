@@ -23,7 +23,7 @@ function dbSummary() {
 
 const fmtN = (n) => Math.round(n || 0).toLocaleString('en-US');
 
-export const APP_VERSION = '1.50.0';
+export const APP_VERSION = '1.51.0';
 
 export const THEMES = {
   dusk: 'City (live sky)',
@@ -166,7 +166,7 @@ export function renderSettings() {
       ${field('Color scheme', select('theme', Object.entries(THEMES), S.settings.theme, { data: 'data-change="theme"' }))}
       <label class="check"><input type="checkbox" data-change="set-glance" ${S.settings.glance !== false ? 'checked' : ''}><span>Open to the city view (just today's calories - tap to go in)</span></label>
       <label class="check"><input type="checkbox" data-change="set-haptics" ${S.settings.haptics !== false ? 'checked' : ''}><span>Little vibrations on important taps</span></label>
-      <p class="muted small" style="margin-top:-4px">On iPhone this needs iOS 18 or newer.</p>
+      <p class="muted small check-note">On iPhone this needs iOS 18 or newer.</p>
       <label class="check"><input type="checkbox" data-change="set-sound" ${S.settings.sound ? 'checked' : ''}><span>Beep when rest timer ends</span></label>
       <label class="check"><input type="checkbox" data-change="set-restauto" ${S.settings.restAuto ? 'checked' : ''}><span>Start rest timer when I check off a set</span></label>`))}
 

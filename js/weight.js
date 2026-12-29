@@ -129,13 +129,13 @@ export function goalSuggestionBox(s, mode = 'full', eaten = 0) {
   const n = (v) => Math.round(v).toLocaleString('en-US');
   const fast = s.pc.status === 'fast';
   const diff = Math.round(Math.abs(s.ate - s.want) / 10) * 10;
-  const head = `Eat ~${n(diff)} ${fast ? 'less' : 'more'} &rarr; ${n(s.want)}/day`;
+  const head = mode === 'full' ? `New calorie goal suggested: ~${n(s.want)}/day` : `Eat ~${n(diff)} ${fast ? 'less' : 'more'} &rarr; ${n(s.want)}/day`;
   const why = `${r(s.pc.rate)} lb/wk eating about ${n(s.ate)}/day (plan ${r(s.pc.plan)})`;
   const sub = mode === 'today' ? `${why}${s.then.cal === s.want ? '' : ` · today ${n(s.then.cal)}`}`
     : mode === 'food' ? `${why} · ${n(Math.max(0, s.then.cal - eaten))} left on today's new goal of ${n(s.then.cal)}`
-      : `${fast ? 'Gaining' : 'Only gaining'} ${r1(s.pc.rate)} lb/wk on ~${n(s.ate)} a day (last 2 weeks; plan ${r1(s.pc.plan)}). Log drinks and sauces too.`;
+      : `You're ${fast ? 'gaining' : 'only gaining'} ${r1(s.pc.rate)} lb/wk on about ${n(s.ate)} a day (last 2 weeks; your plan is ${r1(s.pc.plan)}), so eat about ${n(diff)} ${fast ? 'less' : 'more'} a day. Log drinks and sauces too.`;
   const more = mode === 'today' || mode === 'food' ? ''
-    : `<p class="cc-more">Today's goal ${n(s.now.cal)} &rarr; <b>${n(s.then.cal)}</b> kcal${s.then.dayType === 'train' ? ` (lift days +${n(s.then.dayDelta)})` : s.then.atFloor ? ' (rest days stay at the minimum)' : ''} · carbs ${s.now.c} &rarr; ${s.then.c}g · fat ${s.now.f} &rarr; ${s.then.f}g · protein stays ${s.then.p}g</p>`;
+    : `<p class="cc-more">${s.then.dayType === 'train' ? `Today is a lift day (+${n(s.then.dayDelta)}), so today` : s.then.atFloor ? 'Today (rest days stay at the minimum)' : 'Today'}: ${n(s.now.cal)} &rarr; <b>${n(s.then.cal)}</b> kcal · carbs ${s.now.c} &rarr; ${s.then.c}g · fat ${s.now.f} &rarr; ${s.then.f}g · protein stays ${s.then.p}g</p>`;
   // the full card lives on Weight; Today and Food get one tappable line that leads there
   if (mode === 'today' || mode === 'food') {
     return `<button class="cc-link" data-act="nav" data-to="#/weight">${icon('scale', 16)}<span><b>New calorie goal suggested</b> <span class="muted">· ~${n(s.want)}/day</span></span><span class="cc-go" aria-hidden="true">▸</span></button>`;
@@ -144,9 +144,11 @@ export function goalSuggestionBox(s, mode = 'full', eaten = 0) {
   return `<div class="coach-card goal-adj ${line ? 'cc-line' : ''}">
     <span class="cc-ico">${icon('scale', 16)}</span>
     <div class="cc-txt"><b class="cc-head">${head}</b>${line ? '' : `<span class="cc-sub">${sub}</span>`}</div>
-    ${btn('Use it', 'goal-adjust', { cls: 'cc-use', data: `data-d="${s.delta}"` })}
-    <button class="btn sq cc-x" data-act="goal-skip" data-w="${s.want}" data-dir="${s.pc.status}" aria-label="Not now - hide this suggestion">${icon('close', 8)}</button>
     ${more}
+    <div class="cc-acts">
+      <button class="btn cc-skip" data-act="goal-skip" data-w="${s.want}" data-dir="${s.pc.status}" aria-label="Not now - hide this suggestion">Not now</button>
+      ${btn('Use it', 'goal-adjust', { cls: 'primary', data: `data-d="${s.delta}"` })}
+    </div>
   </div>`;
 }
 
@@ -202,9 +204,9 @@ export function renderWeight() {
 `, { hint: ['weigh', 'Same time daily: right after you wake up + bathroom, before food or water.'] })}
 
     <div class="stat-grid">
-      <div class="stat sunken"><span>Start</span><b class="vt">${r1(st.start)}</b></div>
-      <div class="stat sunken"><span>Now (7d avg)</span><b class="vt">${r1(st.now)}</b></div>
-      <div class="stat sunken"><span>Goal</span><b class="vt">${r1(st.goal)}</b></div>
+      <div class="stat sunken"><span>Start</span><b class="vt">${r1(st.start)}<small> lb</small></b></div>
+      <div class="stat sunken"><span>Now (7d avg)</span><b class="vt">${r1(st.now)}<small> lb</small></b></div>
+      <div class="stat sunken"><span>Goal</span><b class="vt">${r1(st.goal)}<small> lb</small></b></div>
       <div class="stat sunken"><span>To go</span><b class="vt">${r1(Math.abs(st.toGo))}<small> lb</small></b></div>
     </div>
     <div class="goal-bar">${bar(Math.max(0, st.progress) * 100, 100)}<span class="muted small">${Math.round(Math.max(0, Math.min(1, st.progress)) * 100)}% of the way</span></div>

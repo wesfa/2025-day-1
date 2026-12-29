@@ -612,7 +612,7 @@ function svgFor(key) {
 export function foodIco(f, size) {
   const key = typeof f === 'string' ? (has(f) ? f : 'meal_prep') : foodIcon(f);
   const st = size && size !== 24 ? ` style="--fi:${size}px"` : '';
-  return `<span class="f-ico" data-ico="${key}" aria-hidden="true"${st}>${pxImg(svgFor(key))}</span>`;
+  return `<span class="f-ico" data-ico="${key}" aria-hidden="true"${st}>${pxImg(svgFor(key), { fill: true })}</span>`;
 }
 
 // For the AI scanner prompt: the icon names grouped loosely so the model can pick the closest one

@@ -265,7 +265,7 @@ export function renderWorkout() {
     return `<section class="group ex-block">
       <div class="ex-head"><button class="ex-name" data-act="ex-info" data-id="${e.ex}">${esc(ex.name)}</button>
         ${co && (co.setNo || rating) ? `<span class="ex-setno">set ${rating ? lastDone + 1 : co.setNo}/${co.sets}</span>` : ''}
-        ${ex.type === 'weight' && EX_META[e.ex] && (EX_META[e.ex].eq === 'barbell' || EX_META[e.ex].eq === 'dumbbell') ? `<button class="ex-plates" data-act="plate-calc-ex" data-i="${i}" aria-label="Plate calculator for ${esc(ex.name)}">${icon('plate', 20)}</button>` : ''}
+        ${ex.type === 'weight' && EX_META[e.ex] && (EX_META[e.ex].eq === 'barbell' || EX_META[e.ex].eq === 'dumbbell') ? `<button class="ex-plates" data-act="plate-calc-ex" data-i="${i}" aria-label="Plate calculator for ${esc(ex.name)}">${icon('plate', 20)}</button>` : '<span class="ex-plates ex-slot" aria-hidden="true"></span>'}
         <button class="ex-more" data-act="ex-menu" data-i="${i}" aria-label="More for ${esc(ex.name)}">&middot;&middot;&middot;</button></div>
       ${!w.edit && ((e.target && !co) || !(last || co)) ? `<div class="ex-meta">${e.target && !co ? `<span class="tag">Goal ${esc(e.target)}</span>` : ''}${last || co ? '' : '<span class="muted small">First time - start light, own the form</span>'}</div>` : ''}
       ${rk && !w.edit ? `<button class="wo-rank" data-act="rk-open" data-id="${esc(e.ex)}">${badge(rk.rank, 20)}<b style="color:${rk.rank.color}">${esc(rk.rank.name)}</b>${rk.next && rk.rank.tier < 6 ? `<span class="muted">· rank up at ${nwPairs(rk.next.label)}</span>` : ''}</button>` : ''}
@@ -280,15 +280,15 @@ export function renderWorkout() {
   const doneSets = w.ex.reduce((a, e) => a + e.sets.filter((s) => s.done).length, 0);
   const allSets = w.ex.reduce((a, e, i) => a + (w.edit ? e.sets.length : Math.max(e.sets.length, plannedSets(w, i))), 0);
   return win(esc(w.name), `
-    ${w.edit ? `<div class="wo-past">${icon('calendar', 14)}<span>Editing <b>${esc(inSentence(prettyDay(w.date)))}</b>, ${fmtTime(hhmmOf(w.start))} · ${fmtLength(w.end - w.start)} <button class="link-btn" data-act="past-edit" data-id="${w.id}">change</button></span></div>`
-      : w.past ? `<div class="wo-past">${icon('calendar', 14)}<span>Logging for <b>${esc(inSentence(prettyDay(w.date)))}</b>, ${fmtTime(hhmmOf(w.start))} · ${fmtLength(w.past.len * 60000)} <button class="link-btn" data-act="past-edit" data-id="${w.id}">change</button></span></div>` : ''}
+    ${w.edit ? `<div class="wo-past act-line"><span>${icon('calendar', 14)} Editing <b>${esc(inSentence(prettyDay(w.date)))}</b>, ${fmtTime(hhmmOf(w.start))} · ${fmtLength(w.end - w.start)}</span><button class="btn" data-act="past-edit" data-id="${w.id}">Change</button></div>`
+      : w.past ? `<div class="wo-past act-line"><span>${icon('calendar', 14)} Logging for <b>${esc(inSentence(prettyDay(w.date)))}</b>, ${fmtTime(hhmmOf(w.start))} · ${fmtLength(w.past.len * 60000)}</span><button class="btn" data-act="past-edit" data-id="${w.id}">Change</button></div>` : ''}
     <div class="wo-head panel sunken">
       ${w.past || w.edit ? '' : `<span>${icon('hourglass', 16)} <b class="vt" id="wo-clock">${fmtDuration(Date.now() - w.start)}</b></span>`}
       <span>Sets <b class="vt"><i data-tk="sets">${doneSets}</i>/${allSets}</b></span>
       <span>Vol <b class="vt" data-tk="vol">${fmt(volume(w))}</b></span>
     </div>
     ${w.past || w.edit ? '' : w.short ? `<p class="wo-short-line muted small">${icon('hourglass', 14)} Short version - the main lifts, ${SHORT_SETS} sets each.</p>`
-      : w.ex.length > SHORT_LIFTS ? `<p class="wo-short-line muted small">Short on time? <button class="link-btn" data-act="wo-short">Short version</button> ${SHORT_LIFTS} main lifts, ${SHORT_SETS} sets each</p>` : ''}
+      : w.ex.length > SHORT_LIFTS ? `<div class="wo-short-line act-line"><span class="muted">Short on time? Do ${SHORT_LIFTS} main lifts, ${SHORT_SETS} sets each.</span><button class="btn" data-act="wo-short">Short version</button></div>` : ''}
     ${blocks || '<p class="empty">Add an exercise to get started.</p>'}
     <div class="btn-row">${btn('+ Add exercise', 'wo-add-ex', { cls: 'wide' })}</div>
     ${field('Notes', `<textarea class="inp" rows="2" data-change="wo-notes" placeholder="How did it feel? Anything hurt?">${esc(w.notes)}</textarea>`)}

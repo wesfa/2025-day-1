@@ -65,13 +65,9 @@ export function mealForNow() {
   return order.slice(order.indexOf(byClock) + 1).find((m) => !has(m)) || 'Snacks';
 }
 
-// serving and macros on one line when they fit (about 34 characters at row width); otherwise the macros get their own line,
-// so a "·" never dangles at the end or start of a wrapped line
-const subLine = (serving, o, q = 1) => {
-  const m = `P ${r0(o.p * q)} · C ${r0(o.c * q)} · F ${r0(o.f * q)}`;
-  if (!serving) return macroLine(o, q);
-  return serving.length + m.length + 3 <= 34 ? `<span class="seg">${esc(serving)}</span> · ${macroLine(o, q)}` : `<span class="seg">${esc(serving)}</span><br>${macroLine(o, q)}`;
-};
+// serving and macros share a line when they fit, at any row width. Each piece carries its own leading "·" and the
+// line is shifted left by one dot's width, so whichever piece starts a line has its dot cut off (CSS .sl)
+const subLine = (serving, o, q = 1) => `<span class="sl"><span class="sl-in">${serving ? `<span class="seg">${esc(serving)}</span>` : ''}${macroLine(o, q)}</span></span>`;
 const macroLine = (o, q = 1) => `<span class="mac"><span class="c-p">P ${r0(o.p * q)}</span> · <span class="c-c">C ${r0(o.c * q)}</span> · <span class="c-f">F ${r0(o.f * q)}</span></span>`;
 
 // ================= Diary screen =================
@@ -457,8 +453,8 @@ function renderFoodDetail() {
 function fdMacros() {
   const f = fd.food; const q = fd.qty;
   return `<div class="big-cal"><b class="vt">${fmt(f.cal * q)}</b> kcal</div>
-    <div class="mac3"><span class="c-p">Protein<b class="vt">${r1(f.p * q)}g</b></span><span class="c-c">Carbs<b class="vt">${r1(f.c * q)}g</b></span><span class="c-f">Fat<b class="vt">${r1(f.f * q)}g</b></span></div>
-    <div class="mac3 micro3">${MICROS.map(([m, l, u]) => `<span class="c-${m}">${l}<b class="vt">${known(f[m]) ? (u === 'g' ? r1(f[m] * q) : fmt(f[m] * q)) + u : '-'}</b></span>`).join('')}</div>`;
+    <div class="mac3"><span class="c-p">Protein<b class="vt">${r1(f.p * q)}<small>g</small></b></span><span class="c-c">Carbs<b class="vt">${r1(f.c * q)}<small>g</small></b></span><span class="c-f">Fat<b class="vt">${r1(f.f * q)}<small>g</small></b></span></div>
+    <div class="mac3 micro3">${MICROS.map(([m, l, u]) => `<span class="c-${m}">${l}<b class="vt">${known(f[m]) ? (u === 'g' ? r1(f[m] * q) : fmt(f[m] * q)) + `<small>${u}</small>` : '-'}</b></span>`).join('')}</div>`;
 }
 
 on({

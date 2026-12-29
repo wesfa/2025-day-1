@@ -84,7 +84,7 @@ export function calendarGroup() {
   const now = new Date();
   const isNow = y === now.getFullYear() && m === now.getMonth();
   return `<div class="cal" id="wo-cal">
-    ${clip ? `<div class="cal-clip">${icon('copy', 14)}<span>Copied <b>${esc(clip.name)}</b> <span class="muted">(${esc(prettyDay(clip.from, { short: true }))})</span>. Tap a day to paste it.</span><button class="link-btn" data-act="clip-clear">clear</button></div>` : ''}
+    ${clip ? `<div class="cal-clip">${icon('copy', 14)}<span>Copied <b>${esc(clip.name)}</b> <span class="muted">(${esc(prettyDay(clip.from, { short: true }))})</span>. Tap a day to paste it.</span><button class="btn" data-act="clip-clear">Clear</button></div>` : ''}
     <div class="cal-head">
       <button class="btn sq" data-act="cal-step" data-d="-1" aria-label="Previous month">${icon('left', 10)}</button>
       <button class="btn grow cal-title" data-act="cal-step" data-d="0" aria-label="${MONTHS[m]} ${y}${isNow ? '' : ' - go to this month'}">${MONTHS[m]} ${y}</button>
