@@ -273,7 +273,7 @@ export function renderWorkout() {
       ${sug ? `<div class="coach-tip ${sug.up ? 'up' : ''}">${sug.up ? icon('up', 10) : ''} ${esc(sug.msg)}</div>` : ''}
       <div class="set set-head"><span class="set-n">Set</span><span>Prev</span><span>${l1}</span><span>${l2}</span><span>RPE</span><span></span></div>
       ${rows}
-      <button class="btn wide add-set" data-act="set-add" data-i="${i}">+ Add set</button>
+      <button class="btn wide add-set add-act" data-act="set-add" data-i="${i}">+ Add set</button>
     </section>`;
   }).join('');
 
@@ -658,7 +658,7 @@ function xpList() {
 function renderExPicker() {
   const cats = [...EX_CATS, 'Custom'];
   const title = xp.title || (xp.onPick ? 'Add Exercise' : 'Exercise Library');
-  return win(esc(title), `
+  return win(esc(title), `<div class="xp-wrap">
     ${xp.single && xp.replaceOf ? hint('replace', 'Tap the exercise to swap in. It takes the same spot, sets and reps.') : ''}
     <div class="search-row"><input id="xp-q" class="inp grow" type="search" placeholder="Search ${allExercises().length} exercises..." value="${esc(xp.q)}" data-input="xp-q" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></div>
     <div class="grid2">
@@ -667,7 +667,7 @@ function renderExPicker() {
     </div>
     <div class="list" id="xp-list">${xpList()}</div>
     ${xp.onPick && !xp.single ? `<div class="btn-row">${btn('+ Create exercise', 'xp-create')}</div><div class="xp-bar" id="xp-bar">${xpBar()}</div>`
-    : `<div class="btn-row sheet-foot">${btn('+ Create exercise', 'xp-create')}${btn('Done', 'modal-close', { cls: 'sheet-done' })}</div>`}
+    : `<div class="btn-row sheet-foot">${btn('+ Create exercise', 'xp-create')}${btn('Done', 'modal-close', { cls: 'sheet-done' })}</div>`}</div>
   `, { cls: 'full-win', close: 'modal-close', ico: 'book' });
 }
 // Typing only refreshes the list - the search box is never redrawn, so fast typing can't drop letters
@@ -893,8 +893,8 @@ function renderWorkoutDetail() {
       <figure>${bodySvg('back', mv.vol, 2.6)}<figcaption>Back</figcaption></figure>
     </div>
     <div class="mu-legend">${HEAT.slice(1).map((h) => `<span><i style="background:${h.color}"></i>${h.label}</span>`).join('')}<span class="muted">sets</span></div>
-    ${w.end && !w.edit ? `<div class="btn-row">${btn('Share card', 'wo-share', { cls: 'grow', ico: 'phone', data: `data-id="${w.id}"` })}</div>` : ''}
     <div class="btn-row">${btn(w.edit ? 'Keep editing' : 'Edit workout', 'wo-edit', { cls: 'primary grow', ico: 'dumbbell', data: `data-id="${w.id}"` })}${btn('Copy', 'wo-copy', { ico: 'copy', data: `data-id="${w.id}"` })}</div>
+    ${w.end && !w.edit ? `<div class="btn-row">${btn('Share card', 'wo-share', { cls: 'grow', ico: 'phone', data: `data-id="${w.id}"` })}</div>` : ''}
     <h3 class="wd-h">Exercises</h3>
     ${cards || '<p class="empty">No sets were checked off.</p>'}
     ${anyPR ? '<p class="muted small wd-key"><span class="wd-star">★</span> best set · PR = a new best for that lift</p>' : ''}
@@ -1098,8 +1098,8 @@ function useLine(made) {
   const a = pcAim(); if (!a || !(made > 0)) return '';
   const each = pc.bar === 'db' ? ' each' : '';
   const label = a.j >= 0 ? `Use ${lbTxt(made)} lb${each} for set ${a.j + 1}` : `Add set ${a.e.sets.length + 1} at ${lbTxt(made)} lb${each}`;
-  return `<div class="btn-row">${btn(label, 'pc-use', { cls: 'primary wide', ico: 'check', data: `data-v="${lbTxt(made)}"` })}</div>
-    <p class="muted small pc-for">Goes into ${esc(a.name)}.</p>`;
+  return `<p class="muted small pc-for">For ${esc(a.name)}:</p>
+    <div class="btn-row pc-use-row">${btn(label, 'pc-use', { cls: 'primary wide', ico: 'check', data: `data-v="${lbTxt(made)}"` })}</div>`;
 }
 function nearestTotals(c) {
   return nearest(c.total, c.base, c.plates, c.db && c.set.max > 0 ? c.set.max : undefined);

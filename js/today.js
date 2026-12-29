@@ -120,10 +120,10 @@ export function renderToday() {
   const lowNudge = backupDue ? '' : (nudgeList[0] || nudgeList[1] || '');
 
   return `
-  <div class="today-hero">
+  <div class="today-hero"><div class="th-plate">
     <div class="th-hello">${hello}</div>
     <div class="th-date">${esc(longDate(new Date()))}${st ? ` <button class="th-streak" data-act="streak-info">${icon('flame', 14)} ${st}-day streak${fzChip}</button>` : ''}</div>
-  </div>
+  </div></div>
   ${planTop ? plan : ''}
   ${win(hello, `
     <div class="today-top">
@@ -180,13 +180,16 @@ export function renderToday() {
 let questToast = 0;
 function questCard() {
   const res = checkQuests();
+  // a new piece is announced on the card itself (no dialog in the way); tapping it shows the piece
+  if (res.built) { S.city.fresh = res.built.id; save(); }
   if ((res.built || res.newly.length) && Date.now() - questToast > 1500) {
     questToast = Date.now();
     setTimeout(() => {
-      if (res.built) { buzz([14, 70, 14, 70, 30]); openPiece(res.built.id, true); }
+      if (res.built) { buzz([14, 70, 14, 70, 30]); toast(`New city piece: ${res.built.name}`, 'trophy'); }
       else toast(`Quest done: ${res.newly[0]}`, 'trophy');
     }, 350);
   }
+  const fresh = S.city.fresh && pieceById(S.city.fresh);
   const qs = weekQuests();
   const done = qs.filter((q) => q.done).length;
   const wkPiece = S.city.weeks[weekOfToday()];
@@ -199,11 +202,12 @@ function questCard() {
       <span class="q-ico">${icon(q.done ? 'check' : q.ico, 16)}</span>
       <span class="q-txt">${esc(q.text)}</span>
       <span class="q-n vt">${q.have}/${q.n}</span>
-      <span class="q-bar" style="--p:${Math.round((q.have / q.n) * 100)}%" aria-hidden="true"></span>
+      ${bar(q.have, q.n, { cls: 'q-bar thin', label: q.text })}
     </li>`).join('')}</ul>
+    ${fresh ? `<button class="q-new" data-act="piece-new" data-id="${fresh.id}">${pieceImg(fresh.id, 1)}<span><b>New piece built: ${esc(fresh.name)}</b> <span class="muted">Tap to see it</span></span><span aria-hidden="true">▸</span></button>` : ''}
     <button class="q-piece" data-act="city-pieces">
       ${target ? pieceImg(target.id, 1) : ''}
-      <span>${status}<span class="muted small q-left"> · ${daysLeftText()}</span></span>
+      <span>${status}<span class="muted small q-left"> · ${daysLeftText().replace(/ /g, '&nbsp;')}</span></span>
     </button>`, { ico: 'trophy', cls: 'quest-win' });
 }
 const weekOfToday = () => addDays(dayKey(), -((new Date().getDay() + 6) % 7));
@@ -217,13 +221,14 @@ function openPiece(id, fresh = false) {
 }
 
 on({
+  'piece-new': (el) => { delete S.city.fresh; save(); rerender(); openPiece(el.dataset.id, true); },
   'city-pieces': () => {
     const built = new Set(S.city.pieces);
     const nx = nextPiece();
     msgBox({
       title: 'Your city', ico: 'trophy',
       text: `<p>Each week, finish ${NEED} of your 3 quests to build the next piece. Quests reset every Monday.</p>
-        <div class="qp-grid">${PIECES.map((p) => `<div class="qp-cell ${built.has(p.id) ? 'on' : ''}">${built.has(p.id) ? pieceImg(p.id, 1.5) : nx && nx.id === p.id ? pieceImg(p.id, 1.5, 'qp-sil') : '<span class="qp-lock">?</span>'}<span>${built.has(p.id) ? esc(p.name) : nx && nx.id === p.id ? 'Next up' : 'Locked'}</span></div>`).join('')}</div>
+        <div class="qp-grid">${PIECES.map((p) => `<div class="qp-cell ${built.has(p.id) ? 'on' : ''}"><span class="qp-art">${built.has(p.id) ? pieceImg(p.id, 1.5) : nx && nx.id === p.id ? pieceImg(p.id, 1.5, 'qp-sil') : '<span class="qp-lock">?</span>'}</span><span class="qp-name">${built.has(p.id) ? esc(p.name) : nx && nx.id === p.id ? 'Next up' : 'Locked'}</span></div>`).join('')}</div>
         <p class="muted small">${built.size} of ${PIECES.length} built.</p>`,
     });
   },
@@ -238,8 +243,9 @@ on({
     const used = si.frozen.length ? `<p>Freezes used in this streak: ${si.frozen.map((d) => esc(prettyDay(d, { abs: true }))).join(', ')}.</p>` : '';
     msgBox({
       title: 'Food streak', ico: 'flame',
-      text: `<p><b>${si.n} day${si.n === 1 ? "" : "s"}</b> of food logged in this streak.</p>
-        <p>${icon('freeze', 16)} <b>Freezes: ${si.freezes} of ${FREEZE_MAX}</b>. Every ${FREEZE_EVERY} days you log food earns one. Miss a day and a freeze is used automatically, so the streak keeps going.</p>
+      text: `<div class="sk-hero"><b>${si.n}</b><span>day${si.n === 1 ? '' : 's'} of food logged in a row</span></div>
+        <div class="sk-fz">${icon('freeze', 20)} <b>${si.freezes} of ${FREEZE_MAX}</b>&nbsp;freezes</div>
+        <p>Every ${FREEZE_EVERY} days you log food earns a freeze. Miss a day and one is used automatically, so the streak keeps going.</p>
         <p class="muted">${si.freezes >= FREEZE_MAX ? 'You have the most you can hold.' : `Next freeze in ${si.toNext} logged day${si.toNext === 1 ? '' : 's'}.`}</p>${used}`,
     });
   },

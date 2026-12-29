@@ -58,6 +58,7 @@ export function bar(value, max, { cls = '', label = '', cap = true } = {}) {
 }
 
 export function btn(label, act, { cls = '', data = '', ico = '', type = 'button', disabled = false } = {}) {
+  if (/^\+ /.test(label) && !/\bprimary\b/.test(cls)) cls += ' add-act';   // every "+ Add ..." looks the same: amber outline
   const inner = `${ico ? icon(ico, 16) : ''}${ico && label ? '<span>' + label + '</span>' : label}`;
   const busy = busyButton(act, inner, disabled);   // its job is still running (the screen was redrawn mid-job)
   if (busy) return `<button type="${type}" class="btn busy ${cls}" data-act="${act}" ${data} ${busy.attrs}>${busy.inner}</button>`;
@@ -145,6 +146,22 @@ function ghost(nodes) {
     setTimeout(() => n.remove(), 200);
   }
 }
+// a new dialog's zoom frame starts on the control that was just tapped (falls back to the middle of the window)
+let lastTap = null;
+document.addEventListener('pointerdown', (e) => {
+  const t = e.target && e.target.closest && e.target.closest('button, [data-act], a, label');
+  lastTap = t ? { r: t.getBoundingClientRect(), at: Date.now() } : null;
+}, { capture: true, passive: true });
+function zoomFromTap(wrap) {
+  if (!wrap || wrap.classList.contains('full') || !lastTap || Date.now() - lastTap.at > 500) return;
+  const win = wrap.querySelector(':scope > .win'); if (!win) return;
+  const w = win.getBoundingClientRect(); const t = lastTap.r;
+  if (!w.width || !t.width) return;
+  const z = [t.top - w.top, w.right - t.right, w.bottom - t.bottom, t.left - w.left].map(Math.round);
+  wrap.style.setProperty('--z0', z.map((v) => `${v}px`).join(' '));
+  wrap.style.setProperty('--z1', z.map((v) => `${Math.round(v / 2)}px`).join(' '));
+  wrap.classList.add('zr');
+}
 const reduceMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 function drawNow() {
   const el = root();
@@ -160,6 +177,7 @@ function drawNow() {
   // only a window that has just opened gets the opening animation (a redraw of one already open doesn't)
   el.innerHTML = stack.map((m, i) => `<div class="modal-wrap ${m.opts.full ? 'full' : ''} ${i >= prevCount ? 'm-in' : ''}" style="z-index:${100 + i}" data-modal="${i}"><div class="modal-back" ${m.opts.sticky ? '' : 'data-act="modal-close"'}></div>${m.render()}</div>`).join('');
   ghost(gone);
+  if (stack.length > prevCount) zoomFromTap(el.lastElementChild);
   if (prevCount === stack.length) {
     const body = el.querySelector('.modal-wrap:last-child .win-body');
     if (body) body.scrollTop = prevScroll;

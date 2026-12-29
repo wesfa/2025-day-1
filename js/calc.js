@@ -4,10 +4,10 @@ import { r0 } from './util.js';
 const round5 = (n) => Math.round(n / 5) * 5;
 
 export const PHASES = {
-  off: { label: 'Off-season (lifting 4-5x/wk)', factor: 1.6 },
-  summer: { label: 'Summer (lifting + speed/conditioning)', factor: 1.7 },
-  pre: { label: 'Pre-season / camp (2-a-days)', factor: 1.85 },
-  in: { label: 'In-season (practice + games)', factor: 1.75 },
+  off: { short: 'Off-season', label: 'Off-season (lifting 4-5x/wk)', factor: 1.6 },
+  summer: { short: 'Summer', label: 'Summer (lifting + speed/conditioning)', factor: 1.7 },
+  pre: { short: 'Pre-season', label: 'Pre-season / camp (2-a-days)', factor: 1.85 },
+  in: { short: 'In-season', label: 'In-season (practice + games)', factor: 1.75 },
 };
 
 // Calorie + macro targets for a football defensive lineman.

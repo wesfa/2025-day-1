@@ -138,7 +138,7 @@ export function bulkGroup() {
       <span class="bq-grade g-${q.grade}">${q.grade}</span>
       <span><b>${esc(q.label)}</b><br><span class="muted small">${q.score}/100</span></span>
     </div>
-    <ul class="bq-list">${q.factors.map((f) => `<li class="bq-${lvl(f.score)}"><span class="bq-dot"></span><b>${esc(f.label)}</b><span>${esc(f.msg)}</span></li>`).join('')}</ul>
+    <ul class="bq-list">${q.factors.map((f) => `<li class="bq-${lvl(f.score)}"><span class="bq-dot" aria-hidden="true">${{ good: '+', ok: '-', bad: '!' }[lvl(f.score)]}</span><b>${esc(f.label)}</b><span>${esc(f.msg)}</span><em class="bq-word">${{ good: 'good', ok: 'okay', bad: 'fix' }[lvl(f.score)]}</em></li>`).join('')}</ul>
     <p class="bq-advice">${icon('up', 10)} ${esc(q.advice)}</p>
     ${q.factors.some((f) => f.key === 'waist') ? '' : '<p class="muted small">Add your waist below (now and again in 2 weeks) to see if the gain is muscle or fat.</p>'}
   `);

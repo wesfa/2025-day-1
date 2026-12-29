@@ -23,7 +23,7 @@ function dbSummary() {
 
 const fmtN = (n) => Math.round(n || 0).toLocaleString('en-US');
 
-export const APP_VERSION = '1.48.0';
+export const APP_VERSION = '1.49.0';
 
 export const THEMES = {
   dusk: 'City (live sky)',
@@ -71,7 +71,7 @@ function liveSkyGroup() {
       <div class="muted small">Sunrise ${tm(st.sun.rise)} · Sunset ${tm(st.sun.set)}${st.sun.src === 'guess' ? ' (a guess from your time zone)' : ''}</div>
     </div>
     <p class="small">${loc ? `Location: <b>${esc(loc.name || 'your location')}</b> <span class="muted">(rounded to about 10 km)</span>` : 'No location yet, so the weather is off and sunrise and sunset are guessed.'}</p>
-    <div class="btn-row">${btn('Use my location', 'sky-gps', { ico: 'sun' })}${btn('Find my town', 'sky-find')}${loc ? btn('Forget', 'sky-forget') : ''}</div>
+    <div class="btn-row">${btn('Use my location', 'sky-gps', { ico: 'sun' })}${btn('Find my town', 'sky-find', { ico: 'blocks' })}${loc ? btn('Forget', 'sky-forget') : ''}</div>
     <label class="check"><input type="checkbox" data-change="sky-weather" ${sk.weather !== false ? 'checked' : ''}><span>Show the live weather (clouds, rain, snow, fog, storms)</span></label>
     <div class="grid2">
       ${field('Preview time', select('skyTime', TIME_PREVIEWS, pv.time, { data: 'data-change="sky-preview"' }))}
@@ -110,9 +110,9 @@ export function renderSettings() {
           ${field('Goal weight (lb)', numInput('goalWeight', p.goalWeight))}
           ${field('Pace (lb/week)', select('rate', [[0.25, '0.25 (lean)'], [0.5, '0.5 (best)'], [0.75, '0.75'], [1, '1.0 (fast)']], p.rate))}
           ${field('Sex', select('sex', [['m', 'Male'], ['f', 'Female']], p.sex))}
-          ${field('Training phase', select('phase', Object.entries(PHASES).map(([k, v]) => [k, v.label]), p.phase))}
+          ${field('Training phase', select('phase', Object.entries(PHASES).map(([k, v]) => [k, v.short]), p.phase))}
         </div>
-        <p class="muted small">Sex, age, height and weight set your calorie math.</p>
+        <p class="muted small">Sex, age, height and weight set your calorie math. Phase: ${esc((PHASES[p.phase] || PHASES.off).label)}.</p>
         <div class="btn-row">${btn('Save profile', 'prof-save', { cls: 'primary grow', type: 'submit' })}</div>
       </form>`))}
 
@@ -180,7 +180,7 @@ export function renderSettings() {
       <div class="btn-row">${btn('Restore points', 'snap-list', { ico: 'hourglass' })}</div>
       <p class="muted small">Macros also saves a restore point every day and before every update, right on this phone.</p>`))}
 
-    ${show('more', group('Program', `<p class="muted small">Restore the default DE/DT 4-day program (your workout history is kept).</p>${btn('Reset program to default', 'reset-program')}`))}
+    ${show('more', group('Program', `<p class="muted small">Restore the default DE/DT 4-day program (your workout history is kept).</p>${btn('Reset program to default', 'reset-program', { cls: 'wide' })}`))}
 
     ${show('more', group('App', `
       <p>MACROS v${APP_VERSION}${isStandalone() ? ' · installed' : ''}</p>

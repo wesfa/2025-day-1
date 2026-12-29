@@ -82,7 +82,7 @@ export function drawCard(data) {
   text(g, 'MACROS 98', 60, 104, 64, 'VT323', AMBER);
   text(g, data.when || '', W - 60, 104, 40, 'DotGothic16', MUTED, 'right');
   const rows = (data.rows || []).slice(0, 6);
-  const fh = 120 + 130 + (data.big ? 330 : 0) + (data.badge ? 260 : 0) + (data.stats && data.stats.length ? 240 : 0) + rows.length * 116 + (data.foot ? 70 : 0) + 30;
+  const fh = 120 + 130 + (data.big ? 330 : 0) + (data.badge ? 260 : 0) + (data.stats && data.stats.length ? 240 : 0) + rows.length * 124 + (data.foot ? 70 : 0) + 30;
   const f = frame(g, data.banner || 'Workout complete', fh);
   let y = f.y;
   if (data.icon) icon(g, data.icon, f.x, y - 10, 6);
@@ -105,23 +105,25 @@ export function drawCard(data) {
       const cx = f.x + i * cw;
       px(g, cx + 8, y, cw - 16, 190, '#1a1210');
       g.strokeStyle = '#3a2a1e'; g.lineWidth = 4; g.strokeRect(cx + 10, y + 2, cw - 20, 186);
-      text(g, label.toUpperCase(), cx + cw / 2, y + 52, 32, 'DotGothic16', MUTED, 'center');
+      text(g, label.toUpperCase(), cx + cw / 2, y + 54, 36, 'DotGothic16', MUTED, 'center');
       text(g, String(value), cx + cw / 2, y + 152, fit(g, String(value), cw - 40, 104, 'VT323'), 'VT323', LIGHT, 'center');
     });
     y += 240;
   }
+  const slot = rows.some((r) => r.rank) ? 92 : 0;   // every row keeps the shield's slot, so names share one edge
   for (const r of rows) {
-    px(g, f.x, y + 96, f.w, 3, '#2a1e16');
-    if (r.rank) shield(g, r.rank.color, f.x, y + 14, 6);
-    const nx = f.x + (r.rank ? 92 : 0);
+    px(g, f.x, y + 104, f.w, 3, '#2a1e16');
+    if (r.rank) shield(g, r.rank.color, f.x, y + 20, 6);
+    const nx = f.x + slot;
     const setW = (() => { g.font = "64px 'VT323'"; return g.measureText(r.set).width; })();
-    text(g, r.name, nx, y + 52, fit(g, r.name, f.w - (nx - f.x) - setW - 40, 42, 'DotGothic16'), 'DotGothic16', '#f3e6d0');
-    if (r.rank) text(g, r.rank.name + (r.pr ? '  · NEW PR' : ''), nx, y + 88, 30, 'DotGothic16', r.rank.color);
-    else if (r.pr) text(g, 'NEW PR', nx, y + 88, 30, 'DotGothic16', AMBER);
-    text(g, r.set, f.x + f.w, y + 70, 64, 'VT323', r.pr ? AMBER : LIGHT, 'right');
-    y += 116;
+    const sub = r.rank ? r.rank.name + (r.pr ? '  · NEW PR' : '') : r.pr ? 'NEW PR' : '';
+    const nameY = sub ? y + 50 : y + 66;
+    text(g, r.name, nx, nameY, fit(g, r.name, f.w - (nx - f.x) - setW - 40, 44, 'DotGothic16'), 'DotGothic16', '#f3e6d0');
+    if (sub) text(g, sub, nx, y + 92, 36, 'DotGothic16', r.rank ? r.rank.color : AMBER);
+    text(g, r.set, f.x + f.w, y + 74, 64, 'VT323', r.pr ? AMBER : LIGHT, 'right');   // centred on the row
+    y += 124;
   }
-  if (data.foot) text(g, data.foot, W / 2, y + 50, 34, 'DotGothic16', MUTED, 'center');
+  if (data.foot) text(g, data.foot, W / 2, y + 52, 38, 'DotGothic16', MUTED, 'center');
   return cv;
 }
 

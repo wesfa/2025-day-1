@@ -132,7 +132,7 @@ h2 { font-size: 24px; margin: 0 0 10px; }
 p { margin: 6px 0; }
 b, strong { font-weight: 700; }
 small { font-size: 12px; }
-code { font-family: 'VT323', monospace; font-size: 19px; }
+code { font-family: 'VT323', monospace; font-size: 20px; }
 .vt { font-family: 'VT323', monospace; font-weight: 400; }
 .muted { color: var(--muted); }
 .small { font-size: 12px; }
@@ -183,7 +183,7 @@ code { font-family: 'VT323', monospace; font-size: 19px; }
 .group-title { left: 8px; font-weight: 700; max-width: calc(100% - 16px); display: flex; align-items: center; }
 .group.has-right .group-title { max-width: calc(100% - 130px); }
 .group-right { right: 8px; font-size: 16px; }
-.group-right .vt { font-size: 21px; }
+.group-right .vt { font-size: 22px; }
 
 /* ---------- Buttons ---------- */
 .btn {
@@ -359,8 +359,8 @@ body.in-wizard .taskbar { display: none; }
 .task { flex: 1; flex-direction: column; gap: 1px; padding: 3px 2px; min-height: 44px; min-width: 0; font-size: 12px; }
 .task span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .task.live span::after { content: ' \2022'; color: var(--accent); }   /* a workout is running */
-.tray { display: flex; align-items: center; padding: 0 8px; background: var(--face); font-family: 'VT323', monospace; font-size: 19px; white-space: nowrap; }
-button.tray { border: 0; margin: 0; color: var(--text); font-family: 'VT323', monospace; font-size: 19px; cursor: default; }
+.tray { display: flex; align-items: center; padding: 0 8px; background: var(--face); font-family: 'VT323', monospace; font-size: 20px; white-space: nowrap; }
+button.tray { border: 0; margin: 0; color: var(--text); font-family: 'VT323', monospace; font-size: 20px; cursor: default; }
 .tray.focusing { color: var(--good) !important; cursor: pointer; }
 @media (max-width: 400px) {
   .start-btn span { display: none; }
@@ -466,7 +466,7 @@ button.streak { color: inherit; }
 .cal-nums > div { display: flex; flex-direction: column; }
 .cal-nums span { font-size: 12px; color: var(--muted); }
 .cal-nums .vt { font-size: 38px; line-height: 0.9; }
-.cal-op { font-family: 'VT323', monospace; font-size: 34px; color: var(--muted); }
+.cal-op { font-family: 'VT323', monospace; font-size: 30px; color: var(--muted); }
 .cal-left { margin-left: auto; text-align: right; }
 .cal-left .vt { color: var(--good); }
 .macros { display: grid; gap: 8px; }
@@ -567,8 +567,8 @@ button.streak { color: inherit; }
 .set { display: grid; grid-template-columns: 30px minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr) 34px 44px; gap: 5px; align-items: center; padding: 4px 2px; }
 .set-head { font-size: 12px; color: var(--muted); text-align: center; margin: 6px 0 0; text-transform: uppercase; letter-spacing: 1px; }
 .set-n { text-align: center; font-family: 'VT323', monospace; font-size: 22px; }
-.set-prev { text-align: center; font-family: 'VT323', monospace; font-size: 19px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.set .inp { text-align: center; font-family: 'VT323', monospace; font-size: 26px; padding: 4px; min-height: 44px; }
+.set-prev { text-align: center; font-family: 'VT323', monospace; font-size: 20px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.set .inp { text-align: center; font-family: 'VT323', monospace; font-size: 30px; padding: 4px; min-height: 44px; }
 .set.done { background: var(--done); }
 .set.done .inp { background: transparent; box-shadow: none; }
 .chk { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--lo); background: transparent; display: flex; align-items: center; justify-content: center; padding: 0; cursor: pointer; justify-self: center; }
@@ -636,7 +636,7 @@ html .set-swipe .set-trash .px-ico, html .fd-swipe .set-trash .px-ico { filter: 
 .pace { font-size: 16px; }
 .chart-wrap { position: relative; padding: 6px; background: var(--field); margin-top: 6px; }
 .chart-wrap canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; margin: 0 auto; }
-.chart-lbl { position: absolute; inset: 6px; pointer-events: none; font-family: 'VT323', monospace; font-size: 17px; color: var(--muted); }
+.chart-lbl { position: absolute; inset: 6px; pointer-events: none; font-family: 'VT323', monospace; font-size: 20px; color: var(--muted); }
 .chart-lbl span { position: absolute; background: var(--field); padding: 0 2px; line-height: 1; }
 .cl-hi { top: 0; left: 0; } .cl-lo { bottom: 12px; left: 0; } .cl-from { bottom: 0; left: 0; } .cl-to { bottom: 0; right: 0; }
 .cl-goal { top: 0; right: 0; color: var(--bad); }
@@ -646,7 +646,7 @@ html .set-swipe .set-trash .px-ico, html .fd-swipe .set-trash .px-ico { filter: 
 .lg-dot { width: 8px; height: 8px; background: var(--accent); }
 .lg-line { width: 14px; height: 3px; background: var(--good); }
 .lg-goal { width: 14px; height: 0; border-top: 3px dashed #d40000; }
-.delta { font-family: 'VT323', monospace; font-size: 18px; color: var(--muted); min-width: 40px; text-align: right; }
+.delta { font-family: 'VT323', monospace; font-size: 20px; color: var(--muted); min-width: 40px; text-align: right; }
 
 .coach-tip { font-size: 12px; padding: 4px 8px; margin: 0 0 6px; background: var(--tip); border-left: 4px solid var(--lo); }
 .coach-tip.up { border-left-color: var(--good); font-weight: 600; }
@@ -747,7 +747,7 @@ label.btn { cursor: pointer; }
 .wk-goal { position: absolute; left: 0; right: 0; border-top: 2px dashed #d40000; }
 .wk-d { font-weight: 700; font-size: 12px; }
 .wk-col.today .wk-d { background: var(--accent); color: var(--accent-text); padding: 0 4px; }
-.wk-p { font-family: 'VT323', monospace; font-size: 17px; color: var(--muted); height: 18px; display: flex; align-items: center; }
+.wk-p { font-family: 'VT323', monospace; font-size: 20px; color: var(--muted); height: 18px; display: flex; align-items: center; }
 
 /* ---------- Reminders ---------- */
 /* next 7 days: one row per day, reminders flow as small tags (readable on a phone, no sideways scrolling) */
@@ -1328,7 +1328,7 @@ html[data-theme="dusk"][data-sky="night"] { background: #07080f; }
 .coach-tip.coach { display: flex; flex-direction: column; gap: 2px; }
 .coach-tip .co-top { display: flex; align-items: baseline; gap: 6px; }
 .coach-tip .co-set { margin-left: auto; white-space: nowrap; }
-.coach-tip.coach .vt { font-size: 21px; }
+.coach-tip.coach .vt { font-size: 22px; }
 
 /* ---- sleep ---- */
 .sleep-card p { margin: 4px 0; }
@@ -1386,7 +1386,7 @@ html[data-theme="dusk"][data-sky="night"] { background: #07080f; }
 .ff-head { display: flex; align-items: baseline; gap: 6px; }
 .ff-head .tag { margin-right: auto; }
 .ff-head > .muted:first-child { margin-right: auto; }
-.ff-head .vt { font-size: 28px; line-height: 1; }
+.ff-head .vt { font-size: 30px; line-height: 1; }
 .ff-items { margin: 6px 0; padding-left: 20px; font-size: 16px; }
 .ff-items li { margin: 2px 0; }
 .ff-mac { font-size: 12px; margin-bottom: 4px; }
@@ -1400,7 +1400,7 @@ html[data-theme="dusk"][data-sky="night"] { background: #07080f; }
 
 /* ---- bulk quality + measurements ---- */
 .bq-head { display: flex; align-items: center; gap: 12px; margin: 4px 0 8px; }
-.bq-grade { font-family: 'VT323', monospace; font-size: 46px; line-height: 1; width: 54px; height: 54px; display: flex; align-items: center; justify-content: center; border: 2px solid currentColor; }
+.bq-grade { font-family: 'VT323', monospace; font-size: 40px; line-height: 1; width: 54px; height: 54px; display: flex; align-items: center; justify-content: center; border: 2px solid currentColor; }
 .bq-grade.g-A { color: var(--good); } .bq-grade.g-B { color: var(--accent); } .bq-grade.g-C { color: #e8b13c; } .bq-grade.g-D { color: var(--bad); }
 .bq-list { list-style: none; margin: 0; padding: 0; font-size: 16px; }
 .bq-list li { display: flex; align-items: baseline; gap: 6px; padding: 4px 0; border-bottom: 1px dotted var(--lo); }
@@ -1462,7 +1462,7 @@ html .c-fib { color: var(--mfib); } html .c-na { color: var(--mna); } html .c-po
 .mu-row.zero { opacity: 0.5; }
 .mu-bar { height: 8px; background: var(--field); }
 .mu-bar i { display: block; height: 100%; }
-.mu-row .vt { text-align: right; font-size: 18px; }
+.mu-row .vt { text-align: right; font-size: 20px; }
 
 /* ---------- Glance: open to the city (just today's calories; tap anywhere to go in) ---------- */
 body.glance #taskbar, body.glance #restbar, body.glance #startmenu { display: none; }
@@ -1495,7 +1495,7 @@ body.glance { padding-bottom: 0; overflow: hidden; }
 .gl-ml { font-size: 12px; letter-spacing: 0.5px; }
 .gl-ml.c-p { color: #5cc8ff; } .gl-ml.c-c { color: #7ddc5a; } .gl-ml.c-f { color: #ff8ab8; }
 .gl-mv { font-size: 12px; color: #f0d6b0; white-space: nowrap; }
-.gl-mv b { font-family: 'VT323', monospace; font-size: 26px; font-weight: 400; color: #fff6e6; line-height: 1; }
+.gl-mv b { font-family: 'VT323', monospace; font-size: 30px; font-weight: 400; color: #fff6e6; line-height: 1; }
 .gl-mbar { display: block; height: 4px; background: rgba(0, 0, 0, 0.45); outline: 1px solid rgba(255, 255, 255, 0.15); }
 .gl-mbar i { display: block; height: 100%; }
 .gl-mbar i.m-p { background: #5cc8ff; } .gl-mbar i.m-c { background: #7ddc5a; } .gl-mbar i.m-f { background: #ff8ab8; }
@@ -1744,7 +1744,7 @@ b.acc { color: var(--accent); }
   background: repeating-linear-gradient(90deg, var(--bb) 0 6px, transparent 6px 8px); transition: width 0.12s linear; }
 .bb-txt { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; max-width: 100%; }
 .bb-lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.bb-pct { font-family: 'VT323', monospace; font-size: 19px; line-height: 1; }
+.bb-pct { font-family: 'VT323', monospace; font-size: 20px; line-height: 1; }
 .btn.busy .bb-txt .px-ico { flex: none; animation: sk-turn 1.6s steps(1) infinite; }
 [data-theme="dusk"] .btn.busy:disabled { color: var(--text); border-color: var(--line); }
 [data-theme="dusk"] .btn.primary.busy:disabled { background: #6b4a22; color: #fff1dc; border-color: var(--accent); box-shadow: none; }
@@ -1957,8 +1957,8 @@ body.from-glance #app > .win { animation: scrDraw 0.16s steps(4, jump-start); }
 .nudge .btn { min-height: 44px; }
 .nudge .btn.sq { min-width: 44px; }
 /* calorie card: what's left leads; eaten / goal step back */
-.cal-nums .vt { font-size: 26px; }
-.cal-left .vt { font-size: 44px; }
+.cal-nums .vt { font-size: 30px; }
+.cal-left .vt { font-size: 40px; }
 .cal-left .cal-new { font-size: 12px; margin-top: 2px; }
 /* the coach card: one look on Today, Food, Weight and the weekly report */
 .coach-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 8px 10px; margin: 4px 0 10px;
@@ -2307,7 +2307,7 @@ p.burn { display: flex; gap: 6px; align-items: center; }
 #city[data-pieces~="wheel"] .cx-pc-wheel, #city[data-pieces~="crane"] .cx-pc-crane, #city[data-pieces~="blimp"] .cx-pc-blimp,
 #city[data-pieces~="lighthouse"] .cx-pc-lighthouse, #city[data-pieces~="ferry"] .cx-pc-ferry, #city[data-pieces~="fireworks"] .cx-pc-fireworks { display: block; }
 #city .cx-pc .cl { inset: 0; background-size: 100% 100%; background-repeat: no-repeat; }
-#city .cx-pc-wheel { width: 76px; height: 84px; left: 22%; bottom: calc(var(--wl) - 2px); }
+#city .cx-pc-wheel { width: 80px; height: 88px; left: 22%; bottom: calc(var(--wl) - 2px); }
 #city .cx-pc-crane { width: 112px; height: 116px; left: 36%; bottom: calc(var(--wl) + 158px); }
 #city .cx-pc-lighthouse { width: 40px; height: 88px; right: 10px; top: calc(100% - var(--wl) - 50px); }
 #city .cx-pc-lighthouse .beam { position: absolute; right: 20px; top: 0; width: 140px; height: 28px; background: url('../art/city/pc-beam.png') 0 0 / 100% 100% no-repeat; image-rendering: pixelated;
@@ -2331,7 +2331,6 @@ p.burn { display: flex; gap: 6px; align-items: center; }
 .quests .q-n { font-size: 20px; color: var(--accent); }
 .quests li.done .q-txt { color: var(--muted); }
 .quests li.done .q-n { color: var(--good, #7fd17f); }
-.quests .q-bar { grid-column: 2 / 4; height: 4px; background: linear-gradient(90deg, var(--accent) var(--p), var(--line) var(--p)); }
 .quests li.done .q-bar { background: var(--good, #7fd17f); }
 .q-piece { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 8px; background: none; border: 1px dashed var(--line); color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .qp-img { width: auto; height: calc(var(--s, 1) * 24px); image-rendering: pixelated; flex: none; }
@@ -2341,6 +2340,121 @@ p.burn { display: flex; gap: 6px; align-items: center; }
 .qp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
 .qp-cell { display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 72px; padding: 6px; border: 1px solid var(--line); background: #120a14; font-size: 14px; text-align: center; }
 .qp-cell:not(.on) { color: var(--muted); }
-.qp-lock { font-family: 'VT323', monospace; font-size: 28px; color: var(--muted); }
+.qp-lock { font-family: 'VT323', monospace; font-size: 30px; color: var(--muted); }
 .qp-sil { filter: brightness(0) invert(0.32); }
 .qp-cell .qp-img { height: calc(var(--s, 1) * 24px); max-width: 100%; object-fit: contain; }
+
+/* ---------- v1.49 judge round 5: theme-level fixes ---------- */
+/* windows are solid now: the city shows in the margins and gaps, never behind text */
+[data-theme="dusk"] { --face: #160e0a; --ctl: #8f5e28; }
+[data-theme="dusk"][data-sky="day"] { --face: #0e1622; }
+[data-theme="dusk"][data-sky="golden"] { --face: #1e141a; }
+[data-theme="dusk"][data-sky="dawn"] { --face: #1a101e; }
+[data-theme="dusk"][data-sky="night"] { --face: #090b13; }
+/* title bars: four solid stepped bands (the old see-through bands let neon signs show through) */
+[data-theme="dusk"] .titlebar { background: linear-gradient(90deg, #4a2e14 0 34%, #3d2711 34% 58%, #31200e 58% 80%, #26190b 80%); }
+/* controls get a 3:1 edge so empty fields and outlined buttons read as things you can tap */
+[data-theme="dusk"] .inp, [data-theme="dusk"] select.inp { border-color: var(--ctl); }
+[data-theme="dusk"] .set .inp:placeholder-shown { border-color: #9a6a30; }
+[data-theme="dusk"] .btn:not(.primary):not(.add-food):not(.cc-use):not(:disabled) { border-color: var(--ctl); }
+[data-theme="dusk"] .btn.tab, [data-theme="dusk"] .taskbar .btn, [data-theme="dusk"] .tb-btn { border-color: transparent; }
+/* one look for "selected" everywhere: tinted, amber inset edge, bright label. Solid amber is only the main button. */
+[data-theme="dusk"] .chips.seg > .btn.chip.on, [data-theme="dusk"] .chips.pc-quick > .btn.chip.on {
+  background: rgba(255, 165, 60, 0.22); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); color: #ffc27a; font-weight: 700; }
+/* type scale: DotGothic16 at 12 (caps labels only), 14 (one-line details), 16 (every sentence), 20/24 (titles);
+   VT323 numbers at 20 / 22 / 30 / 40 / 56. Sentences sit at the pixel font's native 16px so they stay crisp. */
+[data-theme="dusk"] p.small, [data-theme="dusk"] p.muted, [data-theme="dusk"] .cc-sub, [data-theme="dusk"] .burn .small,
+[data-theme="dusk"] .hint, [data-theme="dusk"] .why, [data-theme="dusk"] .msgbox-text, [data-theme="dusk"] .ifthen, [data-theme="dusk"] .wo-short-line { font-size: 16px; line-height: 1.4; }
+[data-theme="dusk"] p.small.wd-key, [data-theme="dusk"] .mu-legend { font-size: 14px; }
+details.wg-day > summary, .wg-h, .wg-item, .wg-busy { font-size: 14px; }
+/* status lists: a mark and a word, not just a colored square (amber is the brand color, so "close" is tan) */
+.bq-list li { display: grid; grid-template-columns: 16px 104px minmax(0, 1fr) auto; align-items: baseline; gap: 2px 8px; }
+.bq-list li b { min-width: 0; white-space: nowrap; }
+.bq-dot { width: 16px; height: 16px; line-height: 16px; text-align: center; align-self: center; font-family: 'VT323', monospace; font-size: 20px; font-weight: 700; color: #1a0f08; background: var(--muted); }
+.bq-good .bq-dot { background: #b9cf72; } .bq-ok .bq-dot { background: #c9a06a; } .bq-bad .bq-dot { background: #ff6b4a; }
+.bq-word { font-style: normal; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; white-space: nowrap; color: var(--muted); }
+.bq-good .bq-word { color: #b9cf72; } .bq-bad .bq-word { color: #ff8a6a; }
+/* sleep chart: "under goal" is tan, not the brand amber */
+.sl-chart .sl-bar { fill: #c9a06a; opacity: 1; } .sl-chart .sl-bar.ok { fill: var(--good); opacity: 1; } .sl-chart .sl-bar.low { fill: #ff6b4a; opacity: 1; }
+.sl-key i { background: #c9a06a; opacity: 1; } .sl-key i.ok { background: var(--good); opacity: 1; } .sl-key i.low { background: #ff6b4a; opacity: 1; }
+/* share preview: smooth downscale so 1px strokes survive (the card itself stays pixel-sharp) */
+.share-win .share-img { image-rendering: auto; }
+/* quests: the shared segmented bar; a new piece is a row on the card */
+.quests .progress.q-bar { grid-column: 2 / 4; background: var(--field); }
+.quests li.done .progress.q-bar .fill { background: repeating-linear-gradient(90deg, var(--good) 0 6px, transparent 6px 8px); }
+.q-new { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; margin: 0 0 8px; padding: 6px 8px; background: rgba(255, 165, 60, 0.12);
+  border: 1px solid var(--accent); color: inherit; font: inherit; text-align: left; cursor: pointer; animation: exBlink 0.4s steps(1) 2; }
+.q-new > span:nth-child(2) { flex: 1; min-width: 0; }
+/* city tiles: art on one bottom line, names on one top line */
+.qp-cell { align-content: start; grid-template-rows: 40px auto; }
+.qp-art { height: 40px; display: flex; align-items: flex-end; justify-content: center; }
+.qp-name { min-height: 2.6em; line-height: 1.3; display: flex; align-items: flex-start; justify-content: center; }
+@media (prefers-reduced-motion: reduce) { .q-new { animation: none; } }
+.rk-bar i { -webkit-mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px); mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px); }
+/* streak box: the number leads */
+.sk-hero { display: flex; align-items: baseline; gap: 8px; margin: 0 0 4px; }
+.sk-hero b { font-family: 'VT323', monospace; font-size: 56px; font-weight: 400; line-height: 0.9; color: var(--accent); }
+.sk-hero span { font-size: 16px; }
+.sk-fz { display: flex; align-items: center; gap: 6px; font-size: 20px; margin: 4px 0 8px; }
+.pc-for { margin: 12px 0 4px; } .pc-use-row { margin-bottom: 12px; }
+.big-cal { display: flex; align-items: baseline; justify-content: center; gap: 8px; }
+/* set table: every column header is the same small caps label */
+.set-head .set-n { font-family: inherit; font-size: 12px; font-weight: 400; }
+/* Start menu rows reach 44px */
+.sm-item { min-height: 44px; }
+/* the exercise picker keeps its footer on the bottom edge however short the list */
+.xp-wrap { min-height: 100%; display: flex; flex-direction: column; }
+.xp-wrap > .sheet-foot { margin-top: auto; }
+[data-theme="dusk"] .btn.add-act:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+html { touch-action: manipulation; }   /* pinch zoom works; double-tap zoom doesn't eat quick taps */
+/* set row: the RPE cell is a full 40x44 target with 8px of clear space before the Done check */
+.set { grid-template-columns: 30px minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr) 40px 48px; }
+.set > :last-child { margin-left: 3px; }
+.rpe-cell { width: 40px; height: 44px; }
+.rpe-cell::before { inset: -2px 0; }
+/* workout set swipe: stepped like the food swipe, and still under reduced motion */
+.set-swipe > .set { transition: transform 0.12s steps(3, jump-start); }
+@media (prefers-reduced-motion: reduce) { .set-swipe > .set { transition: none; } }
+/* swipe-delete: the trash icon centres in the revealed strip and shows once that strip is 44px wide */
+.swipe-row > .set-trash { padding-right: 0; }
+.swipe-row > .set-trash .px-ico { margin-right: calc(var(--rev, 76px) / 2 - 8px); visibility: hidden; }
+.swipe-row.rev > .set-trash .px-ico, .swipe-row.open > .set-trash .px-ico, .swipe-row.arm > .set-trash .px-ico { visibility: visible; }
+.cc-link { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; margin: 0 0 8px; padding: 6px 10px; background: var(--face);
+  border: 1px solid var(--accent); color: var(--text); font: inherit; font-size: 16px; text-align: left; cursor: pointer; }
+.cc-link > span:nth-child(2) { flex: 1; min-width: 0; }
+.cc-link .cc-go { font-size: 14px; color: var(--accent); }
+/* dialog zoom grows out of the tapped control and shrinks back into it */
+.modal-wrap.zr.m-in > .win::before { animation: zoomFrom 0.12s step-end; }
+@keyframes zoomFrom { 0% { visibility: visible; inset: var(--z0); } 33.33% { visibility: visible; inset: var(--z1); } 66.67%, 100% { visibility: visible; inset: 0; } }
+#modal-ghosts .modal-ghost.zr > .win::before { animation: zoomInto 0.09s step-end forwards; }
+@keyframes zoomInto { 0% { visibility: visible; inset: 0; } 33.33% { visibility: visible; inset: var(--z1); } 66.67% { visibility: visible; inset: var(--z0); } 100% { visibility: hidden; } }
+/* the backdrop is gone the moment the window finishes closing, not two frames later */
+#modal-ghosts .modal-back { animation: backOut 0.09s step-end forwards; }
+/* changing screens: the window face stays put (it's opaque) and only its contents wipe in, so the city never flashes through */
+#app.scr-in > .win { animation: scrNudge 0.12s steps(3, jump-start); }
+@keyframes scrNudge { from { transform: translateX(var(--scr-dx, 12px)); } to { transform: none; } }
+#app.scr-in > .win::after { content: ''; position: absolute; inset: 0; z-index: 20; pointer-events: none; background: var(--face);
+  transform-origin: var(--scr-org, left); transform: scaleX(0); animation: scrCover 0.12s steps(3, jump-start); }
+@keyframes scrCover { from { transform: scaleX(0.75); } to { transform: scaleX(0); } }
+#app.scr-in > .win:has(.edit-bar), #app.scr-in > .win:has(.edit-bar)::after { animation: none; }
+@media (prefers-reduced-motion: reduce) { #app.scr-in > .win, #app.scr-in > .win::after { animation: none; } }
+/* Today greeting sits on its own solid plate: the sky shows above it, never behind the words */
+[data-theme="dusk"] .today-hero { align-items: flex-start; text-shadow: none; }
+[data-theme="dusk"] .today-hero::before { display: none; }
+.th-plate { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px 8px 10px; background: var(--face); border: 1px solid var(--line); box-shadow: 4px 4px 0 #000; }
+.th-date { font-size: 14px; }
+/* Reminders week: 16px day names, 44px rows, and "busy" (school/work) marked by a 4px striped edge rather than a striped fill */
+.wg-day { font-size: 14px; }
+.wg-h { font-size: 16px; }
+details.wg-day > summary { font-size: 16px; }
+details.wg-day > summary::after { content: '▸'; margin-left: auto; font-size: 14px; color: var(--accent); }
+details.wg-day[open] > summary::after { content: '▾'; }
+.wg-item, [data-theme="dusk"] .wg-busy { min-height: 32px; display: inline-flex; align-items: center; gap: 6px; }
+[data-theme="dusk"] .wg-busy { background: var(--face); border-left: 4px solid transparent; border-image: repeating-linear-gradient(45deg, #c9a06a 0 2px, transparent 2px 5px) 4; color: var(--text); }
+/* the full coach card (Weight only): words get the width, the two buttons sit on a row under them */
+.coach-card.goal-adj:not(.cc-line) { grid-template-columns: auto minmax(0, 1fr) auto; }
+.coach-card.goal-adj:not(.cc-line) > .cc-txt { grid-column: 2 / 3; }
+.coach-card.goal-adj:not(.cc-line) > .cc-x { grid-column: 3; grid-row: 1; align-self: start; }
+.coach-card.goal-adj:not(.cc-line) > .cc-use { grid-column: 2 / 4; grid-row: 2; justify-self: start; }
+.coach-card.goal-adj:not(.cc-line) > .cc-more { grid-row: 3; font-size: 14px; }
+.coach-card .cc-sub { font-size: 14px; line-height: 1.4; }

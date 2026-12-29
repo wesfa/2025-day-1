@@ -185,6 +185,7 @@ function render() {
     const back = a >= 0 && b >= 0 && b < a;
     $app.style.setProperty('--scr-dx', back ? '-12px' : '12px');
     $app.style.setProperty('--scr-clip', back ? 'inset(0 75% 0 0)' : 'inset(0 0 0 75%)');
+    $app.style.setProperty('--scr-org', back ? 'right' : 'left');   // the cover slides off toward the side you came from
     // the windows are brand-new elements, so their animation starts by itself - no forced layout to restart it
     $app.classList.add('scr-in');
     clearTimeout(scrTimer); scrTimer = setTimeout(() => $app.classList.remove('scr-in'), 400);

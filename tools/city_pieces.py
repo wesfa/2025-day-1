@@ -79,26 +79,32 @@ class Canvas:
 
 # ---------------------------------------------------------------- Ferris wheel (far shore)
 def wheel():
-    c = Canvas(38, 42)
-    cx, cy, r = 19, 18, 15
-    # A-frame legs first, so the rim draws over them
-    c.line(cx, cy, 8, 41, 'd'); c.line(cx, cy, 9, 41, 'd')
-    c.line(cx, cy, 30, 41, 'd'); c.line(cx, cy, 29, 41, 'd')
-    c.line(12, 33, 26, 33, 'd')
-    for i in range(12):   # spokes
+    """A solid-reading wheel: double rim with a truss between, a heavy A-frame and chunky cars, so it holds up small."""
+    c = Canvas(40, 44)
+    cx, cy, r = 20, 18, 15
+    for dx in (0, 1, 2):   # A-frame legs, 3px thick, with two cross braces
+        c.line(cx - 1 + dx, cy, 7 + dx, 42, 'd'); c.line(cx - 1 + dx, cy, 31 + dx, 42, 'd')
+    c.line(12, 32, 28, 32, 'd'); c.line(10, 37, 30, 37, 'd')
+    for i in range(12):    # spokes to the inner ring
         a = i * math.pi / 6
-        c.line(cx, cy, cx + math.cos(a) * r, cy + math.sin(a) * r, 'm')
-    for i in range(360):  # rim: lit on the upper left
-        a = math.radians(i)
-        x, y = cx + math.cos(a) * r, cy + math.sin(a) * r
-        c.put(x, y, 'l' if (math.cos(a) < 0.2 and math.sin(a) < 0.3) else 'm')
-    for i in range(12):   # cars hang under the rim, lit windows after dark
+        c.line(cx, cy, cx + math.cos(a) * (r - 4), cy + math.sin(a) * (r - 4), 'm')
+    for i in range(24):    # truss zigzag between the rims
+        a0, a1 = i * math.pi / 12, (i + 1) * math.pi / 12
+        c.line(cx + math.cos(a0) * (r - 4), cy + math.sin(a0) * (r - 4), cx + math.cos(a1) * (r - 1), cy + math.sin(a1) * (r - 1), 'm')
+    for k in range(720):   # rims: outer 2px, inner 1px; lit on the upper left
+        a = math.radians(k / 2)
+        lit = math.cos(a) < 0.3 and math.sin(a) < 0.35
+        for rr in (r, r - 1):
+            c.put(cx + math.cos(a) * rr, cy + math.sin(a) * rr, 'l' if lit else 'm')
+        c.put(cx + math.cos(a) * (r - 4), cy + math.sin(a) * (r - 4), 'm' if lit else 'd')
+    for i in range(12):    # cars: 4x3 blocks hanging under the rim, a lit window after dark
         a = i * math.pi / 6 + math.pi / 12
-        x, y = cx + math.cos(a) * r, cy + math.sin(a) * r
-        c.rect(int(round(x)) - 1, int(round(y)) + 1, int(round(x)) + 1, int(round(y)) + 2, 'c' if i % 3 == 0 else 'd')
-        c.put(x, y + 1, 'w')
-    c.rect(cx - 1, cy - 1, cx + 1, cy + 1, 'd'); c.put(cx, cy, 'w')
-    c.rect(6, 41, 32, 41, 'd')
+        x, y = int(round(cx + math.cos(a) * r)), int(round(cy + math.sin(a) * r))
+        c.rect(x - 2, y + 1, x + 1, y + 3, 'c' if i % 2 == 0 else 'd')
+        c.put(x - 1, y + 2, 'w'); c.put(x, y + 2, 'w')
+        c.put(x, y, 'd')
+    c.rect(cx - 2, cy - 2, cx + 2, cy + 2, 'd'); c.rect(cx - 1, cy - 1, cx + 1, cy + 1, 'm'); c.put(cx, cy, 'w')
+    c.rect(4, 42, 36, 43, 'd'); c.rect(5, 41, 35, 41, 'm')
     render(c.rows(), {'d': '#3c4250', 'm': '#8a93a6', 'l': '#c4ccd8', 'c': '#c85a3c'}, 'wheel', haze=0.08)
 
 

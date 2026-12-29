@@ -46,6 +46,8 @@ document.addEventListener('pointermove', (e) => {
   }
   sw.dx = Math.min(0, sw.base + dx);
   sw.row.style.transform = `translateX(${sw.dx}px)`;
+  sw.wrap.style.setProperty('--rev', `${-sw.dx}px`);   // the trash icon sits in the middle of the strip that's showing
+  sw.wrap.classList.toggle('rev', -sw.dx >= 44);
   const armed = sw.dx < -sw.row.offsetWidth * DEL_AT;
   if (armed !== sw.armed) {
     sw.armed = armed;
@@ -88,10 +90,10 @@ function endSwipe(e) {
     }, 60);
   } else if (dx < -48) {
     wrap.classList.remove('arm');
-    row.style.transform = `translateX(${-OPEN_AT}px)`; wrap.classList.add('open');
+    row.style.transform = `translateX(${-OPEN_AT}px)`; wrap.classList.add('open'); wrap.style.setProperty('--rev', `${OPEN_AT}px`);
   } else {
     wrap.classList.remove('arm');
-    row.style.transform = ''; wrap.classList.remove('open');
+    row.style.transform = ''; wrap.classList.remove('open', 'rev');
   }
 }
 document.addEventListener('pointerup', endSwipe);

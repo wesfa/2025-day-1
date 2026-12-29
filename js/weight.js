@@ -136,8 +136,11 @@ export function goalSuggestionBox(s, mode = 'full', eaten = 0) {
       : `${fast ? 'Gaining' : 'Only gaining'} ${r1(s.pc.rate)} lb/wk on ~${n(s.ate)} a day (last 2 weeks; plan ${r1(s.pc.plan)}). Log drinks and sauces too.`;
   const more = mode === 'today' || mode === 'food' ? ''
     : `<p class="cc-more">Today's goal ${n(s.now.cal)} &rarr; <b>${n(s.then.cal)}</b> kcal${s.then.dayType === 'train' ? ` (lift days +${n(s.then.dayDelta)})` : s.then.atFloor ? ' (rest days stay at the minimum)' : ''} · carbs ${s.now.c} &rarr; ${s.then.c}g · fat ${s.now.f} &rarr; ${s.then.f}g · protein stays ${s.then.p}g</p>`;
-  // on Food it's one line (the reasons are on Today and Weight); the button is outlined so the screen keeps one main action
-  const line = mode === 'food';
+  // the full card lives on Weight; Today and Food get one tappable line that leads there
+  if (mode === 'today' || mode === 'food') {
+    return `<button class="cc-link" data-act="nav" data-to="#/weight">${icon('scale', 16)}<span><b>New calorie goal suggested</b> <span class="muted">· ~${n(s.want)}/day</span></span><span class="cc-go" aria-hidden="true">▸</span></button>`;
+  }
+  const line = false;
   return `<div class="coach-card goal-adj ${line ? 'cc-line' : ''}">
     <span class="cc-ico">${icon('scale', 16)}</span>
     <div class="cc-txt"><b class="cc-head">${head}</b>${line ? '' : `<span class="cc-sub">${sub}</span>`}</div>
