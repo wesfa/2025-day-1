@@ -18,6 +18,7 @@ import { liftPlanGroup } from './lift.js';
 import { calendarGroup, snapLine } from './wocal.js';
 import './swipe.js';
 import { openShare } from './share.js';
+import { exAnimHtml, startExAnim } from './exanim.js';
 
 // After a set is checked off, a one-tap "how hard was that?" row opens under it
 let rpeAsk = null;   // { i, j }
@@ -764,7 +765,10 @@ function openExInfo(id) {
   const mus = meta ? `<p class="small"><b>Works:</b> ${esc(meta.m.map((k) => MUSCLES[k].name).join(', '))}${meta.s.length ? ` <span class="muted">· helps: ${esc(meta.s.map((k) => MUSCLES[k].name).join(', '))}</span>` : ''}</p>` : '';
   const rk = exerciseRanks().find((x) => x.exId === id);
   const aka = (ALIASES[id] || '').split('|').filter(Boolean).slice(0, 4).map(titleCase);
+  // the guide's gear code (one dumbbell or two, EZ bar...) sharpens the demo once the guide has loaded
+  const code = () => { const g = GUIDE && GUIDE[id]; return g && g[0] && g[0].length < 6 ? g[0] : null; };
   openModal(() => win(esc(ex.name), `
+    ${exAnimHtml(id, code())}
     ${mus}
     ${aka.length ? `<p class="small muted">Also called: ${esc(aka.join(', '))}</p>` : ''}
     ${guideHtml(id)}
@@ -775,6 +779,7 @@ function openExInfo(id) {
     ${group('History', hist.length ? hist.slice(0, 8).map((h) => `<div class="hist-line"><span>${esc(prettyDay(h.date, { short: true }))}</span><span>${h.sets.map((x) => setTxt(x, id)).join(', ')}</span></div>`).join('') : '<p class="empty">No history yet.</p>')}
     <div class="btn-row">${btn('Close', 'modal-close', { cls: 'grow' })}</div>
   `, { cls: 'dialog', close: 'modal-close', ico: 'book' }));
+  startExAnim();
 }
 
 // ================= PRs =================
