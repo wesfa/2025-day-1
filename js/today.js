@@ -13,7 +13,7 @@ import { dueNow, dateRule, DATE_KINDS } from './reminders.js';
 import { liftToday, liftLine } from './lift.js';
 import { SHORT_LIFTS, SHORT_SETS, BACKUP_IFS } from './gym.js';
 import './ai.js';
-import { sleepCard } from './sleep.js';
+import { sleepCard, tonightCard, caffeineLine, recoveryLine, sleepStreak, nightOf } from './sleep.js';
 
 // "Coach says": foods for the rest of the day that fill what you're under without adding to what you're over.
 // Favorites and your own custom foods come first; recents next; then the built-in list.
@@ -63,13 +63,14 @@ export function renderToday() {
   let train;
   const canShort = !!(!planned && next && next.items.length > SHORT_LIFTS && tg.dayType !== 'rest');   // plan B: the short version
   if (act) train = `<p><b>${esc(act.name)}</b> ${act.edit ? 'is being edited.' : act.past ? 'is being logged for an earlier day.' : 'is in progress.'}</p>${btn(act.edit ? 'Keep editing' : act.past ? 'Keep logging' : 'Resume workout', 'go-workout', { cls: 'primary wide', ico: 'dumbbell' })}`;
-  else if (doneToday.length) train = `<p class="ok-line">${icon('check', 16)} Done: ${esc(doneToday.map((w) => w.name).join(', '))}</p><p class="muted small">Recovery = protein + carbs + sleep. Get 8+ hours.</p>`;
+  else if (doneToday.length) train = `<p class="ok-line">${icon('check', 16)} Done: ${esc(doneToday.map((w) => w.name).join(', '))}</p><p class="muted small">Recovery = protein + carbs + sleep. Tonight's sleep is where today's work turns into muscle.</p>`;
   else if (planned || next) train = `<p class="next-name">${esc((planned || next).name)}</p><p class="muted small ex-line">${exLinks((planned ? planned.ex.map((e) => e.ex) : next.items.map((i) => i.ex)).slice(0, 4))}${(planned ? planned.ex : next.items).length > 4 ? ' ...' : ''}</p>
       ${liftLine(k) || canShort ? `<p class="tc-meta">${liftLine(k) ? `${liftLine(k)}<button class="link-btn tc-l" data-act="lp-day" data-k="${k}" aria-label="Change lift time">change</button>` : ''}${liftLine(k) && canShort ? '<br>' : ''}${canShort ? `Plan B: if ${esc(S.settings.backupIf || BACKUP_IFS[0])}<button class="link-btn tc-l" data-act="ifthen-edit" aria-label="Change plan B">edit</button>` : ''}</p>` : ''}
       <div class="btn-row">${planned ? btn('Start', 'start-planned', { cls: 'primary grow', data: `data-k="${k}"`, ico: 'dumbbell' }) : btn('Start', 'start-tpl', { cls: 'primary grow', data: `data-id="${next.id}"`, ico: 'dumbbell' })}</div>
       ${canShort || tg.dayType ? `<div class="btn-row ${canShort && tg.dayType ? 'cols-11' : ''}">${canShort ? `<button class="btn two-line" data-act="start-short" data-id="${next.id}"><span>Short version</span><small>${SHORT_LIFTS} lifts · ${SHORT_SETS} sets</small></button>` : ''}${tg.dayType ? btn(tg.dayType === 'train' ? 'Rest day' : 'Train today', 'day-set', { data: `data-type="${tg.dayType === 'train' ? 'rest' : 'train'}"` }) : ''}</div>` : ''}
       ${tg.dayType === 'rest' ? '<p class="muted small">Rest day - recover, stretch, and still hit your protein.</p>' : ''}`;
   else train = btn('Open gym', 'nav', { data: 'data-to="#/gym"' });
+  if (!act && !doneToday.length) train = recoveryLine({ rest: tg.dayType === 'rest' }) + train;   // last night's sleep, before you lift
 
   const gsug = goalSuggestion();
   // while a "goal too high" suggestion is pending, plan food against the new goal (same rule as fast food mode),
@@ -99,7 +100,11 @@ export function renderToday() {
   const timedBlock = timed && (timed.recovery || timed.preLift) && timed.items.length
     ? `<div class="sug-timed"><div class="sub-head sug-rec">${icon('dumbbell', 14)} ${esc(timed.title)}</div>
       <p class="muted small sug-kind">${esc(timed.headline)}</p>${sugList(timed)}</div>` : '';
-  const sleep = sleepCard();
+  const tonight = tonightCard();   // evening: lights-out countdown + wind-down, at the top
+  const sleep = sleepCard({ noEvening: !!tonight });
+  const sleepTop = !!sleep && !nightOf(k) && hour >= 4 && hour < 12;   // morning, last night not logged yet: up top
+  const ss = sleepStreak();
+  const ssChip = (cls) => (ss ? `<button class="${cls} sl-streak" data-act="nav" data-to="#/sleep" aria-label="${ss} night${ss > 1 ? 's' : ''} in a row at your sleep goal">${icon('moon', 14)} ${ss}</button>` : '');
   // weekend plan: first thing on Saturday/Sunday (that's when the day slips); Friday-night planning goes lower down
   const plan = planCard();
   const week = weekCard();   // this week's to-dos (weekend leftovers move in on Monday)
@@ -121,13 +126,15 @@ export function renderToday() {
   return `
   <div class="today-hero"><div class="th-plate">
     <div class="th-hello">${hello}</div>
-    <div class="th-date">${esc(longDate(new Date()))}${st ? ` <button class="th-streak" data-act="streak-info">${icon('flame', 14)} ${st}-day streak${fzChip}</button>` : ''}</div>
+    <div class="th-date">${esc(longDate(new Date()))}${st ? ` <button class="th-streak" data-act="streak-info">${icon('flame', 14)} ${st}-day streak${fzChip}</button>` : ''}${ssChip('th-streak')}</div>
   </div></div>
+  ${tonight ? win('Tonight', tonight, { ico: 'moon', cls: 'tonight-win' }) : ''}
+  ${sleepTop ? win('Sleep', sleep, { ico: 'moon' }) : ''}
   ${planTop ? plan : ''}
   ${win(S.settings.theme === 'dusk' ? 'Today' : hello, `
     <div class="today-top">
       <span>${esc(longDate(new Date()))}</span>
-      ${st ? `<button class="streak" data-act="streak-info">${icon('flame', 16)} ${st}-day streak${fzChip}</button>` : '<span class="muted small">Log food to start a streak</span>'}
+      <span class="tt-streaks">${st ? `<button class="streak" data-act="streak-info">${icon('flame', 16)} ${st}-day streak${fzChip}</button>` : '<span class="muted small">Log food to start a streak</span>'}${ssChip('streak')}</span>
     </div>
     ${fzNote}
     ${rule ? `<div class="day-rule"><span class="tag kind-${rule.kind}">${DATE_KINDS[rule.kind]}</span> ${esc(rule.label)}${rule.kind === 'early' && rule.end ? ` - out at ${fmtTime(rule.end)}` : ''}</div>` : ''}
@@ -149,6 +156,7 @@ export function renderToday() {
       <span class="muted small">${tg.dayType === 'train' && liftLine(k) ? `${liftLine(k).replace('Lift', 'lift')} · ` : ''}${tg.atFloor ? 'at the minimum' : `${tg.dayDelta > 0 ? '+' : ''}${fmt(tg.dayDelta)} kcal${tg.dayType === 'train' ? ' for lifting' : ''}`}</span>` : ''}
       ${due.length ? `<span class="due-now">${icon('bell', 14)} ${due.map((r) => esc(r.label)).join(' · ')}</span>` : ''}
     </div>` : ''}
+    ${caffeineLine()}
   `, { ico: 'calendar', cls: 'today-main' })}
   ${nudges}
 
@@ -167,7 +175,7 @@ export function renderToday() {
   ${plan && !planTop ? plan : ''}
   ${week}
 
-  ${sleep ? win('Sleep', sleep, { ico: 'moon' }) : ''}
+  ${sleep && !sleepTop ? win('Sleep', sleep, { ico: 'moon' }) : ''}
   ${lowNudge}
 
   <div class="btn-row center bottom-links">${btn('Weekly report', 'weekly', { ico: 'trophy' })}${btn('Reminders', 'nav', { ico: 'bell', data: 'data-to="#/reminders"' })}${btn('Gridlock', 'nav', { ico: 'blocks', data: 'data-to="#/play"' })}</div>

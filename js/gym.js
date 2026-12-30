@@ -21,6 +21,7 @@ import { openShare } from './share.js';
 import { exAnimHtml, startExAnim } from './exanim.js';
 import { thumbHtml } from './exthumb.js';
 import { cheerWorkout } from './cheer.js';
+import { tonightPlan, shortNight, hm } from './sleep.js';
 
 // After a set is checked off, a one-tap "how hard was that?" row opens under it
 let rpeAsk = null;   // { i, j }
@@ -302,6 +303,7 @@ export function renderWorkout() {
       <span>Sets <b class="vt"><i data-tk="sets">${doneSets}</i>/${allSets}</b></span>
       <span>Vol <b class="vt" data-tk="vol">${fmt(volume(w))}</b></span>
     </div>
+    ${w.past || w.edit ? '' : shortNight() ? `<p class="rec-line low">${icon('moon', 14)} <span>Short night (${hm(shortNight())}): today's targets are eased a little. Smooth reps.</span></p>` : ''}
     ${w.past || w.edit ? '' : w.short ? `<p class="wo-short-line muted small">${icon('hourglass', 14)} Short version - the main lifts, ${SHORT_SETS} sets each.</p>`
       : w.ex.length > SHORT_LIFTS ? `<div class="wo-short-line act-line"><span class="muted">Short on time? Do ${SHORT_LIFTS} main lifts, ${SHORT_SETS} sets each.</span><button class="btn" data-act="wo-short">Short version</button></div>` : ''}
     ${blocks || '<p class="empty">Add an exercise to get started.</p>'}
@@ -472,7 +474,8 @@ on({
       text: `<p><b>${esc(w.name)}</b></p>
         <p>Time ${fmtDuration(w.end - w.start)} · ${doneSets} sets · ${fmt(volume(w))} lb moved</p>
         ${ups.length ? `<p class="pr-line"><b>RANK UP!</b></p><ul class="rank-ups">${ups.map((x) => `<li>${badge(x.rank, 18)} ${exLink(x.exId, { inline: true })}: <b style="color:${x.rank.color}">${esc(x.rank.name)}</b></li>`).join('')}</ul>` : ''}
-        ${prs.length ? `<p class="pr-line"><b>NEW PRs!</b></p><ul class="pr-list">${prs.map((p) => `<li>${exLink(p.id, { inline: true })}: ${p.w} x ${p.r} (est. max ${r0(p.e)} lb)</li>`).join('')}</ul>` : ups.length ? '' : '<p>Logged. Recover: protein + carbs within the next hour.</p>'}`,
+        ${prs.length ? `<p class="pr-line"><b>NEW PRs!</b></p><ul class="pr-list">${prs.map((p) => `<li>${exLink(p.id, { inline: true })}: ${p.w} x ${p.r} (est. max ${r0(p.e)} lb)</li>`).join('')}</ul>` : ups.length ? '' : '<p>Logged. Recover: protein + carbs within the next hour.</p>'}
+        ${w.past ? '' : `<p class="fin-sleep">${icon('moon', 14)} <span>Lights out by <b>${fmtTime(tonightPlan().time)}</b> tonight for your ${Number(S.sleep.goal) || 9}h - sleep is when today's work turns into muscle.</span></p>`}`,
     });
     // the summary is the message; a burst, a chime and a buzz go with it (bigger for a PR or rank-up)
     if (w.past) buzz(HAPTIC.success); else cheerWorkout(!!(prs.length || ups.length));

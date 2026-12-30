@@ -23,6 +23,7 @@ import { renderFocus, tickFocus } from './focus.js';
 import { renderSounds, trayIcon, soundsOn } from './sounds.js';
 import { withBusy, handoff } from './wait.js';
 import { startCheer } from './cheer.js';
+import { startSleepNudges } from './sleep.js';
 
 const SCREENS = {
   today: { render: renderToday, title: 'Today' },
@@ -202,6 +203,7 @@ function render() {
 }
 setRerender(render);
 startCheer();   // cheers once a day when a log takes today's calories past the goal
+startSleepNudges();   // one heads-up a day when caffeine is logged after the cut-off
 
 // Numbers that change on a redraw (Eaten, Left, a meal's total, sets done) count to the new value in a few
 // hard steps with a one-frame amber flash, instead of just jumping. Mark them with data-tk="name".

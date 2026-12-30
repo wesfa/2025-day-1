@@ -66,10 +66,11 @@ const TUNES = {
   workout: [[523, 0.09], [659, 0.09], [784, 0.09], [1047, 0.24]],
   pr: [[523, 0.08], [659, 0.08], [784, 0.08], [1047, 0.08], [1319, 0.28]],
   cal: [[784, 0.08], [988, 0.08], [1175, 0.08], [1568, 0.26]],
+  sleep: [[392, 0.12], [523, 0.12], [659, 0.12], [784, 0.34]],
 };
-const BUZZ = { workout: [14, 70, 22], pr: [14, 60, 14, 60, 14, 60, 40], cal: [12, 50, 12, 90, 30] };
+const BUZZ = { workout: [14, 70, 22], pr: [14, 60, 14, 60, 14, 60, 40], cal: [12, 50, 12, 90, 30], sleep: [10, 90, 24] };
 export function chime(kind) {
-  if (cheerOn() && soundOn()) tune(TUNES[kind] || TUNES.workout);
+  if (cheerOn() && soundOn()) tune(TUNES[kind] || TUNES.workout, kind === 'sleep' ? 0.05 : 0.07);
   buzz(BUZZ[kind] || BUZZ.workout);
 }
 
@@ -123,3 +124,13 @@ export function startCheer() {
   let t = 0;
   window.addEventListener('macros:save', () => { clearTimeout(t); t = setTimeout(checkCalGoal, 250); });
 }
+
+// Morning: slept your goal (sleep.js calls this once a morning)
+export function cheerSleep(slept, streak = 0) {
+  chime('sleep');
+  if (!cheerOn()) return;
+  const b = banner(`Slept ${slept} - goal hit!`, streak > 1 ? `${streak} nights in a row. That's when muscle gets built.` : 'That\'s when muscle gets built. Same time tonight?', 'moon');
+  const r = b.getBoundingClientRect();
+  burst([{ x: r.left + r.width * 0.5, y: r.bottom + 50 }], { sparks: 40 });
+}
+

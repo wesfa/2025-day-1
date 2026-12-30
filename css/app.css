@@ -2978,3 +2978,26 @@ body.resting .modal-wrap.full > .win > .win-body { padding-bottom: 104px; }
 @media (prefers-reduced-motion: reduce) { .cheer-ban, .cheer-ban.out { animation: none; } }
 .check.sub { margin-left: 28px; }
 
+/* ---- sleep up front (sleep.js): evening countdown, wind-down list, sleep streak, recovery lines ---- */
+.tonight .tn-count { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 8px 12px; margin: 0 0 8px; background: #0c131d; border: 1px solid var(--lo); }
+.tonight .tn-lbl { font-size: 14px; font-family: var(--f-small); text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+.tonight .tn-count .vt { font-size: 40px; line-height: 1; color: #7fd8ff; font-weight: 400; }
+.tonight .tn-why { margin: 0 0 8px; }
+.tn-wind { display: grid; gap: 2px; margin: 0 0 6px; }
+.tn-step { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 2px; background: none; border: 0; border-bottom: 1px dotted var(--lo); color: inherit; font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.tn-step:last-child { border-bottom: 0; }
+.tn-box { flex: none; width: 22px; height: 22px; display: grid; place-items: center; border: 2px solid var(--lo); }
+.tn-step.on > span:last-child { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1px; }
+.tn-step.on .tn-box { border-color: var(--good, #7fd17f); }
+.tn-step:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+[data-theme="dusk"] .tonight .tn-count { border-color: var(--line); }
+[data-theme="dusk"] .tn-box { border-color: var(--ctl); }
+[data-theme="dusk"] .tonight-win .win-body { border-left: 3px solid #7fd8ff; }
+.sl-streak { margin-left: 6px; min-width: 44px; justify-content: center; }
+.tt-streaks { display: inline-flex; align-items: center; flex-wrap: wrap; }
+.rec-line, .fin-sleep { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 8px; }
+.rec-line .px-ico, .fin-sleep .px-ico { flex: none; margin-top: 3px; }
+.rec-line.good b { color: var(--good, #7fd17f); }
+.rec-line.low b { color: #ff8a6a; }
+.caf-line { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; }
+
