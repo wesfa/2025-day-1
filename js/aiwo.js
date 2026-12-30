@@ -101,9 +101,9 @@ function renderAIWO() {
       ${p.leftOut ? `<p class="aiwo-left">${icon('hourglass', 16)}<span>${esc(p.leftOut)}</span></p>` : ''}
       <div class="aiwo-list">${p.items.map((x, i) => { const n = getEx(x.ex).name; return `
         <div class="row static aiwo-row">
-          <span class="row-main"><span class="row-name">${esc(n)}</span>
+          <button class="row-main link-row" data-act="ex-info" data-id="${esc(x.ex)}"><span class="row-name">${esc(n)}</span>
             <span class="row-sub">${x.sets} x ${esc(x.reps)} · RPE ${x.rpe} · rest ${restTxt(x.rest)}</span>
-            ${x.why ? `<span class="row-sub aiwo-why">${esc(x.why)}</span>` : ''}</span>
+            ${x.why ? `<span class="row-sub aiwo-why">${esc(x.why)}</span>` : ''}</button>
           <button class="btn row-x" data-act="aiwo-del" data-i="${i}" aria-label="Remove ${esc(n)}"${p.items.length < 2 ? ' disabled' : ''}></button>
         </div>`; }).join('')}</div>
       <p class="muted small">About ${mins} min · ${p.items.length} exercises · ${sets} sets.${p.dropped ? ` Left out ${p.dropped} that ${p.dropped > 1 ? 'aren\'t' : 'isn\'t'} in your library.` : ''} This one cost about ${wo.cost < 0.01 ? 'less than 1 cent' : `${(wo.cost * 100).toFixed(1)} cents`}.</p>

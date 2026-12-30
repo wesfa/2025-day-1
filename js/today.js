@@ -3,7 +3,7 @@ import { S, save, day, peekDay, totals, targets, activeWorkout, nextTemplate, pl
 import { FOODS } from './foods.js';
 import { suggestFoods, POST_WINDOW, PRE_WINDOW } from './suggest.js';
 import { dayKey, addDays, prettyDay, esc, r0, r1, fmt, longDate, buzz, isStandalone, fmtTime } from './util.js';
-import { win, group, bar, btn, on, rerender, toast, msgBox } from './ui.js';
+import { win, group, bar, btn, on, exLinks, rerender, toast, msgBox } from './ui.js';
 import { icon } from './icons.js';
 import { foodIco } from './foodicons.js';
 import { openAddFood, openFoodDetail, mealForNow, microStrip, macroGrid } from './food.js';
@@ -65,7 +65,7 @@ export function renderToday() {
   const canShort = !!(!planned && next && next.items.length > SHORT_LIFTS && tg.dayType !== 'rest');   // plan B: the short version
   if (act) train = `<p><b>${esc(act.name)}</b> ${act.edit ? 'is being edited.' : act.past ? 'is being logged for an earlier day.' : 'is in progress.'}</p>${btn(act.edit ? 'Keep editing' : act.past ? 'Keep logging' : 'Resume workout', 'go-workout', { cls: 'primary wide', ico: 'dumbbell' })}`;
   else if (doneToday.length) train = `<p class="ok-line">${icon('check', 16)} Done: ${esc(doneToday.map((w) => w.name).join(', '))}</p><p class="muted small">Recovery = protein + carbs + sleep. Get 8+ hours.</p>`;
-  else if (planned || next) train = `<p class="next-name">${esc((planned || next).name)}</p><p class="muted small">${(planned ? planned.ex.map((e) => e.ex) : next.items.map((i) => i.ex)).slice(0, 4).map((x) => esc(getEx(x).name)).join(' · ')}${(planned ? planned.ex : next.items).length > 4 ? ' ...' : ''}</p>
+  else if (planned || next) train = `<p class="next-name">${esc((planned || next).name)}</p><p class="muted small ex-line">${exLinks((planned ? planned.ex.map((e) => e.ex) : next.items.map((i) => i.ex)).slice(0, 4))}${(planned ? planned.ex : next.items).length > 4 ? ' ...' : ''}</p>
       ${liftLine(k) || canShort ? `<p class="tc-meta">${liftLine(k) ? `${liftLine(k)}<button class="link-btn tc-l" data-act="lp-day" data-k="${k}" aria-label="Change lift time">change</button>` : ''}${liftLine(k) && canShort ? '<br>' : ''}${canShort ? `Plan B: if ${esc(S.settings.backupIf || BACKUP_IFS[0])}<button class="link-btn tc-l" data-act="ifthen-edit" aria-label="Change plan B">edit</button>` : ''}</p>` : ''}
       <div class="btn-row">${planned ? btn('Start', 'start-planned', { cls: 'primary grow', data: `data-k="${k}"`, ico: 'dumbbell' }) : btn('Start', 'start-tpl', { cls: 'primary grow', data: `data-id="${next.id}"`, ico: 'dumbbell' })}</div>
       ${canShort || tg.dayType ? `<div class="btn-row ${canShort && tg.dayType ? 'cols-11' : ''}">${canShort ? `<button class="btn two-line" data-act="start-short" data-id="${next.id}"><span>Short version</span><small>${SHORT_LIFTS} lifts · ${SHORT_SETS} sets</small></button>` : ''}${tg.dayType ? btn(tg.dayType === 'train' ? 'Rest day' : 'Train today', 'day-set', { data: `data-type="${tg.dayType === 'train' ? 'rest' : 'train'}"` }) : ''}</div>` : ''}

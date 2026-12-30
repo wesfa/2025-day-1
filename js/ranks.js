@@ -6,7 +6,7 @@ import { bodySvg, radarSvg, HEAT, heatOf } from './bodymap.js';
 import { pxImg } from './pximg.js';
 import { MUSCLES, EQUIPMENT } from './exlib.js';
 import { esc, r0, fmt, prettyDay, parseDay, nwPairs } from './util.js';
-import { win, group, btn, on, openModal, drawModals, rerender } from './ui.js';
+import { win, group, btn, on, exLink, openModal, drawModals, rerender } from './ui.js';
 import { openShare } from './share.js';
 
 const TAB_KEY = 'macros:ranks-tab';
@@ -96,7 +96,7 @@ function muscleRankGroup(list) {
   const top = byScore[0];
   const low = byScore[byScore.length - 1];
   const missing = Object.keys(MUSCLES).filter((m) => !mr[m] && MUSCLES[m].region !== 'Cardio');
-  const line = (m) => `<b style="color:${mr[m].rank.color}">${esc(MUSCLES[m].name)}</b> ${esc(mr[m].rank.name)} <span class="muted">(${esc(getEx(mr[m].exId).name)})</span>`;
+  const line = (m) => `<b style="color:${mr[m].rank.color}">${esc(MUSCLES[m].name)}</b> ${esc(mr[m].rank.name)} <span class="muted">(${exLink(mr[m].exId, { inline: true })})</span>`;
   return group('Rank by muscle', `
     <div class="mu-bodies">
       <figure>${bodySvg('front', {}, 3, paint, 'Front muscles colored by rank')}<figcaption>Front</figcaption></figure>
@@ -140,7 +140,7 @@ function unrankedGroup(list) {
     const b = boundaries(id, bw);
     const body = getEx(id).type === 'body';
     const gold = body ? `${Math.ceil(b[3])} reps` : `${fmtW(b[3] / (1 + 5 / 30))} x 5`;
-    return `<div class="row static"><span class="row-main"><span class="row-name">${esc(getEx(id).name)}</span><span class="row-sub">Gold for you: ${esc(gold)}${!body && metaFor(id).db ? ' (each dumbbell)' : ''}</span></span></div>`;
+    return `<div class="row static"><button class="row-main link-row" data-act="ex-info" data-id="${esc(id)}"><span class="row-name">${esc(getEx(id).name)}</span><span class="row-sub">Gold for you: ${esc(gold)}${!body && metaFor(id).db ? ' (each dumbbell)' : ''}</span></button></div>`;
   }).join(''));
 }
 
@@ -184,7 +184,8 @@ function renderDetail() {
     const rk = rankOf(h.score);
     return `<div class="hist-line"><span>${esc(prettyDay(h.key, { short: true }))}</span><span>${esc(setTxt(id, h))} <b style="color:${rk.color}">${esc(rk.name)}</b></span></div>`;
   }).join('')) : '';
-  return win(esc(ex.name), `${head}${chart}${standards}${hist}<div class="btn-row">${x ? btn('Share my best', 'rk-share', { cls: 'grow', ico: 'phone' }) : ''}${btn('Close', 'modal-close', { cls: 'grow' })}</div>`, { cls: 'dialog', close: 'modal-close', ico: 'trophy' });
+  const how = `<div class="btn-row">${btn('How to do it', 'ex-info', { cls: 'grow', ico: 'book', data: `data-id="${esc(id)}"` })}</div>`;
+  return win(esc(ex.name), `${head}${how}${chart}${standards}${hist}<div class="btn-row">${x ? btn('Share my best', 'rk-share', { cls: 'grow', ico: 'phone' }) : ''}${btn('Close', 'modal-close', { cls: 'grow' })}</div>`, { cls: 'dialog', close: 'modal-close', ico: 'trophy' });
 }
 
 // Pixel line chart: rank (with tier bands) or estimated max over time

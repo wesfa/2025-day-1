@@ -2,7 +2,16 @@
 import { icon } from './icons.js';
 import { busyButton } from './wait.js';
 import { esc, clamp, r0 } from './util.js';
-import { S, save } from './store.js';
+import { S, save, getEx } from './store.js';
+
+// ---------- Exercise names ----------
+// Any exercise name on screen is a link to its info window (demo, muscles, how-to): the 'ex-info' action in gym.js.
+// inline: a name inside a line of text ("Squat · Bench · Row"), with a tall tap area that doesn't move the text.
+export function exLink(id, { label, inline = false, cls = '' } = {}) {
+  const name = label != null ? label : getEx(id).name;
+  return `<button type="button" class="ex-link${inline ? ' inl' : ''}${cls ? ' ' + cls : ''}" data-act="ex-info" data-id="${esc(id)}" aria-label="${esc(name)}, exercise info">${esc(name)}</button>`;
+}
+export const exLinks = (ids, sep = ' · ') => ids.map((id) => exLink(id, { inline: true })).join(sep);
 
 // ---------- Action registry (event delegation) ----------
 // Any element with data-act="name" calls actions[name](el, event) on click.

@@ -7,7 +7,7 @@ import { barArt } from './barart.js';
 import { skLine } from './wait.js';
 import { rank } from './search.js';
 import { dayKey, addDays, parseDay, prettyDay, esc, r0, num, fmt, uid, fmtDuration, fmtLength, nwPairs, buzz, HAPTIC, toMin, fmtTime, inSentence } from './util.js';
-import { win, group, hint, btn, field, select, on, actions, openModal, closeModal, closeAllModals, rerender, drawModals, toast, confirmBox, msgBox, beep, unlockAudio, formData, go } from './ui.js';
+import { win, group, hint, btn, field, select, on, actions, exLink, exLinks, openModal, closeModal, closeAllModals, rerender, drawModals, toast, confirmBox, msgBox, beep, unlockAudio, formData, go } from './ui.js';
 import { icon } from './icons.js';
 import { MUSCLES, EQUIPMENT, EX_META, ALIASES, isAssist, exSearchDoc } from './exlib.js';
 import { exerciseRanks, isRanked, workoutMuscles, mainMuscles, helperMuscles } from './strength.js';
@@ -15,7 +15,7 @@ import { bodySvg, radarSvg, HEAT } from './bodymap.js';
 import { badge, openRankDetail } from './ranks.js';
 import { coach, RPE_LEFT, rangeText, fmtSet } from './coach.js';
 import { liftPlanGroup } from './lift.js';
-import { calendarGroup, snapLine } from './wocal.js';
+import { calendarGroup, snapLinks } from './wocal.js';
 import './swipe.js';
 import { openShare } from './share.js';
 import { exAnimHtml, startExAnim } from './exanim.js';
@@ -57,9 +57,9 @@ export function renderGym() {
     : group('Workout in progress', `<p><b>${esc(act.name)}</b> - ${act.past ? `logging it for ${esc(prettyDay(act.date))}` : `started ${fmtLength(Date.now() - act.start)} ago`}</p>${btn(act.past ? 'Keep logging' : 'Resume workout', 'go-workout', { cls: 'primary wide' })}`)
     : group('Next up', `
         ${todayDone.length ? `<p class="ok-line">${icon('check', 16)} Already trained today: ${esc(todayDone.map((w) => w.name).join(', '))}</p>` : ''}
-        ${planned ? `<p class="next-name">${esc(planned.name)}</p><p class="muted small">${icon('copy', 12)} Pasted for today · ${esc(snapLine(planned))}</p>
+        ${planned ? `<p class="next-name">${esc(planned.name)}</p><p class="muted small ex-line">${icon('copy', 12)} Pasted for today · ${snapLinks(planned)}</p>
         ${btn('Start workout', 'start-planned', { cls: 'primary wide', data: `data-k="${dayKey()}"`, ico: 'dumbbell' })}`
-        : next ? `<p class="next-name">${esc(next.name)}</p><p class="muted small">${next.items.map((i) => esc(getEx(i.ex).name)).join(' · ')}</p>
+        : next ? `<p class="next-name">${esc(next.name)}</p><p class="muted small ex-line">${exLinks(next.items.map((i) => i.ex))}</p>
         ${btn('Start workout', 'start-tpl', { cls: 'primary wide', data: `data-id="${next.id}"`, ico: 'dumbbell' })}` : '<p>No program days yet.</p>'}
         <div class="btn-row cols-11">${btn('AI workout', 'aiwo-open', { ico: 'star' })}${btn('Past workout', 'past-open', { ico: 'calendar' })}</div>`);
 
@@ -216,7 +216,7 @@ on({
     const t = S.templates.find((x) => x.id === el.dataset.id); if (!t) return;
     const busy = !!activeWorkout();
     const v = await msgBox({ title: t.name, ico: 'dumbbell', stack: true,
-      text: `<p class="muted">${t.items.map((i) => esc(getEx(i.ex).name)).join(' · ')}</p>${busy ? '<p>Finish the workout in progress first to start another.</p>' : ''}`,
+      text: `<div class="tpl-ex">${t.items.map((i, n) => `<button class="row" data-act="ex-info" data-id="${esc(i.ex)}" aria-label="${esc(getEx(i.ex).name)}, exercise info"><span class="row-main"><span class="row-name">${n + 1}. ${esc(getEx(i.ex).name)}</span><span class="row-sub">${i.sets} x ${esc(String(i.reps))}</span></span><span class="row-go" aria-hidden="true">${icon('book', 14)}</span></button>`).join('')}</div>${busy ? '<p>Finish the workout in progress first to start another.</p>' : ''}`,
       buttons: [...(busy ? [] : [['Start this day', 'start', 'primary']]), ['Edit this day', 'edit'], ['Cancel', false]] });
     if (v === 'start') startWorkout(t);
     else if (v === 'edit') openTplEditor(t.id);
@@ -471,8 +471,8 @@ on({
       ico: prs.length ? 'trophy' : 'check',
       text: `<p><b>${esc(w.name)}</b></p>
         <p>Time ${fmtDuration(w.end - w.start)} · ${doneSets} sets · ${fmt(volume(w))} lb moved</p>
-        ${ups.length ? `<p class="pr-line"><b>RANK UP!</b></p><ul class="rank-ups">${ups.map((x) => `<li>${badge(x.rank, 18)} ${esc(getEx(x.exId).name)}: <b style="color:${x.rank.color}">${esc(x.rank.name)}</b></li>`).join('')}</ul>` : ''}
-        ${prs.length ? `<p class="pr-line"><b>NEW PRs!</b></p><ul class="pr-list">${prs.map((p) => `<li>${esc(p.name)}: ${p.w} x ${p.r} (est. max ${r0(p.e)} lb)</li>`).join('')}</ul>` : ups.length ? '' : '<p>Logged. Recover: protein + carbs within the next hour.</p>'}`,
+        ${ups.length ? `<p class="pr-line"><b>RANK UP!</b></p><ul class="rank-ups">${ups.map((x) => `<li>${badge(x.rank, 18)} ${exLink(x.exId, { inline: true })}: <b style="color:${x.rank.color}">${esc(x.rank.name)}</b></li>`).join('')}</ul>` : ''}
+        ${prs.length ? `<p class="pr-line"><b>NEW PRs!</b></p><ul class="pr-list">${prs.map((p) => `<li>${exLink(p.id, { inline: true })}: ${p.w} x ${p.r} (est. max ${r0(p.e)} lb)</li>`).join('')}</ul>` : ups.length ? '' : '<p>Logged. Recover: protein + carbs within the next hour.</p>'}`,
     });
     if (fin === 'share') shareWorkout(w.id);
   },
@@ -539,7 +539,7 @@ function findPRs(w) {
     for (const s of e.sets) if (s.done) { const v = setE1(e.ex, s); if (v && (!top || v > top.e)) top = { e: v, w: wTxt(e.ex, s), r: num(s.r) }; }
     if (!top) continue;
     const prev = bestBefore(e.ex, w);
-    if (prev && top.e > prev + 0.5) out.push({ name: getEx(e.ex).name, ...top });
+    if (prev && top.e > prev + 0.5) out.push({ id: e.ex, name: getEx(e.ex).name, ...top });
   }
   return out;
 }
@@ -793,7 +793,7 @@ function openPRs() {
     }
   }
   const rows = Object.entries(best).sort((a, b) => b[1].e - a[1].e).map(([id, b]) => `
-    <div class="row static"><span class="row-main"><span class="row-name">${esc(getEx(id).name)}</span><span class="row-sub">${b.w} x ${b.r} · ${esc(prettyDay(b.date, { short: true }))}</span></span><span class="row-num">${r0(b.e)}<small> max</small></span></div>`).join('');
+    <div class="row static"><button class="row-main link-row" data-act="ex-info" data-id="${esc(id)}"><span class="row-name">${esc(getEx(id).name)}</span><span class="row-sub">${b.w} x ${b.r} · ${esc(prettyDay(b.date, { short: true }))}</span></button><span class="row-num">${r0(b.e)}<small> max</small></span></div>`).join('');
   openModal(() => win('Personal Records', `
     <p class="muted small">Estimated 1-rep max from your best set (Epley formula). Big 3 for linemen: squat, bench, clean.</p>
     <div class="list">${rows || '<p class="empty">Finish some workouts to see PRs.</p>'}</div>
@@ -1002,7 +1002,7 @@ function renderTplEditor() {
     <div class="te-list">
       ${te.items.map((it, i) => `
         <div class="te-row">
-          <div class="te-head"><span class="te-name">${i + 1}. ${esc(getEx(it.ex).name)}</span><button class="btn te-swap" data-act="te-swap" data-i="${i}" aria-label="Replace ${esc(getEx(it.ex).name)}">⇄ Replace</button></div>
+          <div class="te-head"><span class="te-num">${i + 1}.</span>${exLink(it.ex, { cls: 'te-name' })}<button class="btn te-swap" data-act="te-swap" data-i="${i}" aria-label="Replace ${esc(getEx(it.ex).name)}">⇄ Replace</button></div>
           <div class="te-ctl">
             <input class="inp te-sets" type="number" inputmode="numeric" value="${it.sets}" data-change="te-val" data-i="${i}" data-k="sets" aria-label="Sets">
             <span>x</span>

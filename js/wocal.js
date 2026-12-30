@@ -4,7 +4,7 @@
 import { S, save, getEx, activeWorkout, doneWorkouts, plannedLift, plannedWo, nextTemplate } from './store.js';
 import { dayKey, parseDay, prettyDay, esc, fmt, uid, fmtTime, fmtLength, buzz, HAPTIC, abbr, keepDay } from './util.js';
 export { abbr };
-import { win, group, hint, btn, field, select, on, openModal, closeAllModals, drawModals, rerender, toast, go } from './ui.js';
+import { win, group, hint, btn, field, select, on, exLinks, openModal, closeAllModals, drawModals, rerender, toast, go } from './ui.js';
 import { icon } from './icons.js';
 import { setLiftDay, usualLift } from './lift.js';
 import { workoutMuscles } from './strength.js';
@@ -25,10 +25,10 @@ const keyOf = (y, m, d) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).p
 const setCount = (w) => w.ex.reduce((a, e) => a + e.sets.filter((s) => s.done).length, 0);
 const anyLiftTime = () => Object.values((S.lift || {}).week || {}).find(Boolean) || '15:45';
 
-// "Back Squat · Bench Press · RDL +3 more"
-export function snapLine(snap) {
-  const names = snap.ex.map((e) => getEx(e.ex).name);
-  return `${names.slice(0, 4).join(' · ')}${names.length > 4 ? ` +${names.length - 4} more` : ''}`;
+// "Back Squat · Bench Press · RDL +3 more", each name a link to its exercise info
+export function snapLinks(snap) {
+  const ids = snap.ex.map((e) => e.ex);
+  return `${exLinks(ids.slice(0, 4))}${ids.length > 4 ? ` +${ids.length - 4} more` : ''}`;
 }
 
 // ---- copy / paste ----
@@ -114,7 +114,7 @@ function renderDay() {
         <span class="row-num">${volCell(w)}</span>
       </button>`).join('')}</div><p class="muted small">Tap one to see every set, edit it or copy it.</p>`) : '';
   const planned = plan ? group('Planned', `<p><b>${esc(plan.name)}</b> <span class="muted small">(copy of ${esc(prettyDay(plan.from, { short: true }))})</span></p>
-      <p class="muted small">${esc(snapLine(plan))}</p>
+      <p class="muted small ex-line">${snapLinks(plan)}</p>
       <div class="btn-row">${k === today && !act ? btn('Start it', 'start-planned', { cls: 'primary grow', ico: 'dumbbell', data: `data-k="${k}"` }) : ''}${btn('Remove', 'plan-del', { cls: 'danger', data: `data-k="${k}"` })}</div>`) : '';
   const lifted = S.workouts.some((w) => w.date === k);
   const status = lifted ? `<p class="muted small">${icon('dumbbell', 12)} Training day - you logged a workout.</p>`
@@ -129,7 +129,7 @@ function renderDay() {
 function pasteBox(k, c, act) {
   const today = dayKey();
   const what = `<p class="cp-what">${icon('copy', 14)}<span><b>${esc(c.name)}</b> <span class="muted">from ${esc(prettyDay(c.from, { short: true }))}</span></span></p>
-    <p class="muted small">${esc(snapLine(c))}</p>`;
+    <p class="muted small ex-line">${snapLinks(c)}</p>`;
   const timeForm = (time) => `<form id="cp-f" onsubmit="return false"><div class="grid2">
       ${field('Started at', `<input class="inp" type="time" name="time" value="${time}">`)}
       ${field('Took about', select('len', lens(c.len), c.len))}</div></form>`;

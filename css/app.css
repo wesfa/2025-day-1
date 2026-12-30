@@ -1199,9 +1199,10 @@ html[data-theme="dusk"][data-sky="night"] { background: #07080f; }
 [data-theme="dusk"] .tb-ico .px-ico { width: 14px; height: 14px; }
 [data-theme="dusk"] .tb-btn.deco { display: none; }
 [data-theme="dusk"] .tb-btn { width: 30px; height: 26px; background: none; border: 1px solid transparent; }
-/* the close x stays a 30 x 26 box; an invisible layer around it makes the tap area 44 x 40 */
+/* the close x stays a 30 x 26 box; an invisible layer around it makes the tap area 44 x 44 (the bottom 4px reach into
+   the window's empty top padding, never onto a control) */
 [data-theme="dusk"] .tb-btn:not(.deco) { position: relative; }
-[data-theme="dusk"] .tb-btn:not(.deco)::before { content: ''; position: absolute; top: -7px; bottom: -7px; left: -8px; right: -6px; }
+[data-theme="dusk"] .tb-btn:not(.deco)::before { content: ''; position: absolute; top: -7px; bottom: -11px; left: -8px; right: -6px; }
 [data-theme="dusk"] .tb-btn:active { border-color: var(--line); }
 [data-theme="dusk"] .win-body { padding: 12px 12px 12px; }
 [data-theme="dusk"] .modal-back { background: rgba(10, 6, 4, 0.92); }
@@ -2292,6 +2293,19 @@ input.pc-filled { outline: 2px solid var(--accent); outline-offset: -2px; backgr
 .ex-anim-btn { position: absolute; right: 4px; bottom: 4px; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; }
 .ex-anim-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 [data-theme="dusk"] .ex-anim { border: 2px solid rgba(255, 165, 60, 0.28); padding: 2px; }
+/* any exercise name is a link to its info window (exLink in ui.js). Inline ones (names inside a line of text) get a
+   little padding that doesn't move the text; it stays small so a name never takes taps meant for the line below it. */
+.ex-link { padding: 0; margin: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 3px; -webkit-tap-highlight-color: transparent; }
+.ex-link.inl { display: inline-block; padding: 4px; margin: -4px; }
+.ex-link:active { color: var(--accent); }
+.ex-link:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+[data-theme="dusk"] .ex-link { text-decoration-color: rgba(255, 165, 60, 0.65); }
+.te-head .te-num { font-size: 16px; font-family: var(--f-main); font-weight: 600; }
+.te-head .ex-link.te-name { min-height: 44px; }
+.te-head .te-swap { min-height: 44px; }
+.te-row .te-head { margin-bottom: 7px; }
+.te-ctl .inp { height: 44px; }
+.tpl-ex { margin: 6px 0 8px; max-height: 46vh; overflow-y: auto; }
 .ex-angle { width: 328px; max-width: 100%; margin: -4px auto 10px; padding: 1px 0 1px 8px; border-left: 3px solid #3f86ad; font-size: 14px; font-family: var(--f-small); line-height: 1.35; }
 .ex-angle p { margin: 0; }
 .ex-angle p + p { margin-top: 4px; }
@@ -2927,3 +2941,17 @@ body.resting .modal-wrap.full > .win > .win-body { padding-bottom: 104px; }
 .th-hello, .rk-name { font-size: 32px; line-height: 1.1; }
 .quick-plus, .sug b { font-size: 32px; line-height: 1; }
 .ex-more { font-size: 32px; line-height: 1; letter-spacing: -6px; padding-right: 6px; }
+
+/* a line of exercise names: looser lines, so each name's tap area is its own line (beats the theme's 1.4 line spacing) */
+#app .ex-line, #modals .ex-line { line-height: 1.9; }
+
+/* sideways on a phone: cover the app (iOS ignores the manifest's portrait lock); computers and big tablets are left alone */
+#rotate { display: none; }
+@media (orientation: landscape) and (max-height: 520px) and (hover: none) and (pointer: coarse) {
+  #rotate { display: grid; place-items: center; position: fixed; inset: 0; z-index: 2147483647; background: #0c131d; color: #f2e6d0; text-align: center; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); touch-action: none; }
+  html, body { overflow: hidden; }
+}
+.rot-ico { display: block; margin: 0 auto 14px; image-rendering: pixelated; }
+.rot-title { margin: 0 0 6px; font-family: var(--f-main); font-size: 22px; color: #ffa53c; }
+.rot-sub { margin: 0; font-family: var(--f-small); font-size: 14px; color: #b9c3cc; }
+
