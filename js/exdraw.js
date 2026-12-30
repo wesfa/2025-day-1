@@ -17,6 +17,7 @@ export const C = {
   cable: hex('#c6ced8'), band: hex('#e2566c'), ball: hex('#8e5a2c'), ballHi: hex('#c8904e'),
   mat: hex('#202b42'), wall: hex('#151c27'), wallEdge: hex('#2b3648'), water: hex('#13304a'), waterHi: hex('#2a5a80'),
   bag: hex('#5f6b3a'), bagHi: hex('#86924f'), tire: hex('#1d1d22'), tireHi: hex('#45454f'), hold: hex('#ffa53c'), holdBg: hex('#2a2118'),
+  guide: hex('#7fd8ff'), guideDim: hex('#3f86ad'),
 };
 
 const rad = (d) => d * Math.PI / 180;
@@ -551,7 +552,7 @@ function drawObjects(buf, J, p) {
 }
 
 // ---------------------------------------------------------------- one frame
-export function drawFrame(buf, spec, ms) {
+export function drawFrame(buf, spec, ms, bare = false) {
   prep(spec);
   const { p, j } = poseAt(spec, ms);
   buf.d.fill(C.bg);
@@ -572,6 +573,126 @@ export function drawFrame(buf, spec, ms) {
     const u = (((ms % spec.total) + spec.total) % spec.total) / spec.total;
     buf.rect(AW - 15, 2, 13, 3, C.line); buf.rect(AW - 14, 3, 11, 1, C.holdBg); buf.rect(AW - 14, 3, Math.max(1, Math.round(11 * u)), 1, C.hold);
   }
+  const labels = drawAngles(buf, j, spec, !bare);
+  if (bare) return j;   // no numbers, no mirror: what the label placement looks at
   if (spec.flip) for (let y = 0; y < AH; y++) buf.d.subarray(y * AW, y * AW + AW).reverse();
+  for (const l of labels) drawText(buf, spec.flip ? AW - l.x - textW(l.txt) : l.x, l.y, l.txt);   // after the mirror, so digits read the right way
   return j;
+}
+
+// ---------------------------------------------------------------- angle callouts
+// spec.angles: [{ deg, v, p, ref } or { deg, prop, ref }]. The angle is measured at joint v, from the reference to the
+// line toward joint p: ref 'floor' (a dashed level line), 'up' or 'down' (a dashed plumb line), or another joint (the
+// angle between two body parts, e.g. thigh and shin at the knee). { prop: i } measures a bench pad (a board prop) from
+// its lower end. A callout only shows while the drawn angle is within `tol` degrees of `deg`, so "90°" appears exactly
+// when the knee gets there.
+const DIG = {
+  0: ['111', '101', '101', '101', '111'], 1: ['010', '110', '010', '010', '111'], 2: ['111', '001', '111', '100', '111'],
+  3: ['111', '001', '011', '001', '111'], 4: ['101', '101', '111', '001', '001'], 5: ['111', '100', '111', '001', '111'],
+  6: ['111', '100', '111', '101', '111'], 7: ['111', '001', '001', '010', '010'], 8: ['111', '101', '111', '101', '111'],
+  9: ['111', '101', '111', '001', '111'], '°': ['010', '101', '010'],
+};
+export const textW = (txt) => [...txt].reduce((w, ch) => w + (DIG[ch] ? DIG[ch][0].length + 1 : 0), -1);
+function drawText(buf, x, y, txt) {
+  const on = [];
+  let cx = x;
+  for (const ch of txt) {
+    const g = DIG[ch]; if (!g) continue;
+    g.forEach((row, j) => [...row].forEach((c, i) => { if (c === '1') on.push([cx + i, y + j]); }));
+    cx += g[0].length + 1;
+  }
+  for (const [px, py] of on) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) buf.px(px + dx, py + dy, C.line);
+  for (const [px, py] of on) buf.px(px, py, C.guide);
+}
+function jointAt(J, n) {
+  const m = /^(hip|sh|kn|an|el|hd|head)(\d?)$/.exec(n);
+  if (!m) throw new Error(`no joint "${n}" for an angle`);
+  const i = m[2] === '' ? -1 : +m[2];
+  switch (m[1]) {
+    case 'hip': return i < 0 ? J.hip : J.hips[i];
+    case 'sh': return i < 0 ? J.sh : J.shs[i];
+    case 'head': return J.head;
+    default: return { kn: J.kn, an: J.an, el: J.el, hd: J.hd2 }[m[1]][Math.max(0, i)];
+  }
+}
+const unit = (v) => { const l = Math.hypot(v[0], v[1]) || 1; return [v[0] / l, v[1] / l]; };
+export function angleGeom(J, spec, a) {
+  let V, P;
+  if (a.prop != null) { const q = spec.props[a.prop]; [V, P] = q.a[1] >= q.b[1] ? [q.a, q.b] : [q.b, q.a]; }
+  else { V = jointAt(J, a.v); P = jointAt(J, a.p); }
+  const u2 = unit([P[0] - V[0], P[1] - V[1]]);
+  let u1, dashed = true;
+  if (!a.ref || a.ref === 'floor') u1 = [u2[0] >= 0 ? 1 : -1, 0];
+  else if (a.ref === 'up') u1 = [0, -1];
+  else if (a.ref === 'down') u1 = [0, 1];
+  else { const R = jointAt(J, a.ref); u1 = unit([R[0] - V[0], R[1] - V[1]]); dashed = false; }
+  const deg = Math.acos(Math.max(-1, Math.min(1, u1[0] * u2[0] + u1[1] * u2[1]))) * 180 / Math.PI;
+  return { V, u1, u2, deg, dashed };
+}
+const PLAIN = new Set([C.bg, C.floor, C.floorTop, C.tick, C.wall, C.wallEdge]);   // what a number may sit on
+// Where the number goes, as an offset from the angle's corner: the spot nearest the middle of the arc that stays clear
+// of the body and gear on every frame the callout shows, worked out once per callout and kept.
+function shownGeom(J, spec, a) {
+  const g = angleGeom(J, spec, a);
+  if (Math.abs(g.deg - a.deg) > (a.tol ?? 6)) return null;
+  if (a.front && J.an[a.leg][0] < J.an[1 - a.leg][0]) return null;   // only the leg that's stepped forward
+  return g;
+}
+function labelOffset(spec, i) {
+  const off = spec.labOff || (spec.labOff = []);
+  if (off[i]) return off[i];
+  const a = spec.angles[i], r = a.r || 5, w = textW(`${a.deg}°`);
+  const shown = [];
+  for (let t = 0; t < spec.total; t += 80) {
+    const g = shownGeom(poseAt(spec, t).j, spec, a);
+    if (g) shown.push({ t, g, d: Math.abs(g.deg - a.deg) });
+  }
+  if (!shown.length) shown.push({ t: 0, g: angleGeom(poseAt(spec, 0).j, spec, a), d: 0 });
+  const { V, u1, u2 } = shown.reduce((m, f) => (f.d < m.d ? f : m)).g;
+  const mid = Math.atan2(u1[1] + u2[1], u1[0] + u2[0]);
+  const want = [V[0] + Math.cos(mid) * (r + 5), V[1] + Math.sin(mid) * (r + 5)];
+  const vx = Math.round(V[0]), vy = Math.round(V[1]);
+  const cands = new Map();
+  for (let ang = 0; ang < 360; ang += 10) for (let rad = r + 3; rad <= r + 16; rad++) {
+    const cx = V[0] + Math.cos(ang * Math.PI / 180) * rad, cy = V[1] + Math.sin(ang * Math.PI / 180) * rad;
+    const dx = Math.round(cx - w / 2) - vx, dy = Math.round(cy - 2.5) - vy, key = `${dx},${dy}`;
+    const dist = Math.hypot(cx - want[0], cy - want[1]);
+    if (!cands.has(key) || cands.get(key).dist > dist) cands.set(key, { dx, dy, dist, ink: 0, out: false });
+  }
+  const scratch = new Buf();
+  for (const f of shown) {
+    drawFrame(scratch, spec, f.t, true);
+    const ox = Math.round(f.g.V[0]), oy = Math.round(f.g.V[1]);
+    for (const c of cands.values()) {
+      const x = ox + c.dx, y = oy + c.dy;
+      if (x < 1 || y < 1 || x + w > AW - 1 || y + 5 > AH - 2) { c.out = true; continue; }
+      for (let yy = y - 1; yy <= y + 5; yy++) for (let xx = x - 1; xx <= x + w; xx++) if (!PLAIN.has(scratch.get(xx, yy))) c.ink++;
+    }
+  }
+  let pick = null;
+  for (const c of cands.values()) {
+    if (c.out) continue;
+    c.score = (c.ink / shown.length) * 8 + c.dist;
+    if (!pick || c.score < pick.score) pick = c;
+  }
+  return (off[i] = pick ? [pick.dx, pick.dy] : [Math.round(want[0] - w / 2) - vx, Math.round(want[1] - 2.5) - vy]);
+}
+function drawAngles(buf, J, spec, labelsToo = false) {
+  const labels = [];
+  for (const [i, a] of (spec.angles || []).entries()) {
+    const g = shownGeom(J, spec, a);
+    if (!g) continue;
+    const { V, u1, u2 } = g, r = a.r || 5;
+    if (g.dashed) for (let s = 1; s <= (a.len || 13); s++) if (s % 3) buf.px(V[0] + u1[0] * s, V[1] + u1[1] * s, C.guideDim);
+    const a1 = Math.atan2(u1[1], u1[0]);
+    let d = Math.atan2(u2[1], u2[0]) - a1;
+    d = ((d + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
+    const n = Math.ceil(Math.abs(d) * r * 1.6) + 1;
+    for (let k = 0; k <= n; k++) { const t = a1 + (d * k) / n; buf.px(V[0] + Math.cos(t) * r, V[1] + Math.sin(t) * r, C.guide); }
+    if (!labelsToo) continue;
+    const txt = `${a.deg}°`, w = textW(txt);
+    const o = labelOffset(spec, i), x = a.lab ? a.lab[0] : Math.round(V[0]) + o[0], y = a.lab ? a.lab[1] : Math.round(V[1]) + o[1];
+    labels.push({ txt, x: Math.max(1, Math.min(AW - 1 - w, x)), y: Math.max(1, Math.min(AH - 6, y)) });
+  }
+  return labels;
 }

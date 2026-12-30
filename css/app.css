@@ -2292,6 +2292,10 @@ input.pc-filled { outline: 2px solid var(--accent); outline-offset: -2px; backgr
 .ex-anim-btn { position: absolute; right: 4px; bottom: 4px; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; }
 .ex-anim-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 [data-theme="dusk"] .ex-anim { border: 2px solid rgba(255, 165, 60, 0.28); padding: 2px; }
+.ex-angle { width: 328px; max-width: 100%; margin: -4px auto 10px; padding: 1px 0 1px 8px; border-left: 3px solid #3f86ad; font-size: 14px; font-family: var(--f-small); line-height: 1.35; }
+.ex-angle p { margin: 0; }
+.ex-angle p + p { margin-top: 4px; }
+[data-theme="dusk"] .ex-angle { border-left-color: #7fd8ff; }
 .ex-guide { margin: 6px 0 10px; }
 .ex-guide .sk-line { display: block; height: 14px; margin: 8px 0; }
 .eq-line { display: flex; gap: 8px; align-items: flex-start; margin: 4px 0 8px; padding: 8px 10px; background: var(--field); border: 1px solid var(--line-soft); }

@@ -7,7 +7,7 @@
 import { getEx } from './store.js';
 import { EX_META } from './exlib.js';
 import { AW, AH, Buf, drawFrame } from './exdraw.js';
-import { buildMove } from './exmoves.js';
+import { buildMove, angleLines } from './exmoves.js';
 import { on } from './ui.js';
 import { icon } from './icons.js';
 import { esc } from './util.js';
@@ -48,6 +48,16 @@ export function exAnimHtml(id, code) {
   const k = backing();
   const fresh = id !== curId;
   const on_ = fresh ? !reduce() : playing;
+  return `${box(id, code, ex, k, on_)}${angleNote(specFor(id, code))}`;
+}
+
+// the line under the demo that says what each angle is measured from
+function angleNote(spec) {
+  const lines = angleLines(spec);
+  return lines.length ? `<div class="ex-angle">${lines.map((l) => `<p>${esc(l)}</p>`).join('')}</div>` : '';
+}
+
+function box(id, code, ex, k, on_) {
   return `<div class="ex-anim sunken" data-act="exanim-toggle">
     <canvas class="ex-anim-cv" width="${AW * k}" height="${AH * k}" data-id="${esc(id)}" data-code="${esc(code || '')}" role="img" aria-label="Demo: ${esc(ex.name)}"></canvas>
     <button type="button" class="ex-anim-btn" data-act="exanim-toggle" aria-label="${on_ ? 'Pause demo' : 'Play demo'}">${icon(on_ ? 'pause' : 'play', 16)}</button>

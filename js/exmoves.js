@@ -61,6 +61,12 @@ function backPad(k, len = 13, gap = 3.2, post = true) {
   const b = [k.h[0] + back[0] * gap + up[0] * len, k.h[1] + back[1] * gap + up[1] * len];
   return { k: 'board', a, b, w: 3, post: post ? [Math.round(a[0] - 1), Math.round(a[1] + 1)] : null };
 }
+// Angle callouts (drawn by exdraw.js), each with the line under the demo that says what it's measured from
+const PAD_UP = (deg, more = '') => ({ prop: 0, deg, say: `Bench at ${deg}° up from flat${more}. The dashed line is the floor (0°).` });
+const PAD_DOWN = (deg, more = '') => ({ prop: 0, deg, say: `Bench tilted ${deg}° down from flat${more}. The dashed line is level (0°).` });
+const KNEE = (i, deg, say, front = false) => ({ v: `kn${i}`, p: 'hip', ref: `an${i}`, deg, leg: i, front, say });
+const LUNGE_SAY = 'Front knee at 90° at the bottom, between thigh and shin.';
+const FRONT_KNEE = [0, 1].map((i) => KNEE(i, 90, LUNGE_SAY, true));   // walking: the legs take turns in front
 const cableTo = (g, x, y, more = {}) => (g === 'cable' ? { gear: { k: 'cable', anchor: [x + 0.5, y + 0.5], ...more }, props: [tower(x, y)] } : g === 'band' ? { gear: { k: 'band', anchor: [x + 0.5, y + 0.5], ...more }, props: [{ k: 'post', x: x - 1, y: Math.min(y, 36) - 1 }] } : { gear: null, props: [] });
 
 const STAND = { h: [30, 26], t: 2, A: S(0.6, 13.4) };
@@ -121,7 +127,7 @@ export const MOVES = {
   },
   wallsit() {
     const k = { h: [24.5, 34.8], t: 0, F: [33, FL], A: HP(6, 0), EB: 'down' };
-    return mv('side', [{ ...k, d: 800, w: 1500 }, { ...k, h: [24.5, 34.3], d: 800, w: 200 }], { props: [{ k: 'wall', x: 20 }], hold: true });
+    return mv('side', [{ ...k, d: 800, w: 1500 }, { ...k, h: [24.5, 34.3], d: 800, w: 200 }], { props: [{ k: 'wall', x: 20 }], hold: true, angles: [KNEE(0, 90, 'Knees at 90°, between thigh and shin: thighs level, shins straight up.')] });
   },
   pistol(o) {
     const top = { h: [30, 26], t: 4, A: S(13, 1), lg: [null, [55, 55]], F: [30, FL], w: 250 };
@@ -164,10 +170,10 @@ export const MOVES = {
     return mv('side', [{ ...top, d: 900 }, bot], { gear: gearFor(o.g === 'none' ? 'bb' : o.g) });
   },
   backext(o) {
-    const legs = { h: [31, 25.5], F: [20.5, 38], FT: 140, KB: 'up' };
-    const props = [{ k: 'board', a: [30.5, 30.5], b: [37, 24], w: 3, post: [33, 29] }, { k: 'board', a: [17, 41.5], b: [23, 38], w: 2, post: [19, 40] }];
+    const legs = { h: [31, 25.5], F: [19.5, 37], FT: 140, KB: 'up' };
+    const props = [{ k: 'board', a: [30.5, 30.5], b: [37, 24], w: 3, post: [33, 29] }, { k: 'board', a: [16, 40.5], b: [22, 37], w: 2, post: [18, 39] }];
     const hands = o.g === 'plate' || o.g === 'db1' ? CH(0.5, 0) : CH(0, 0);
-    return mv('side', [{ ...legs, t: 140, A: hands, EB: 'up', d: 1000, w: 200 }, { ...legs, t: 48, A: hands, EB: 'down', d: 900, w: 250 }], { props, gear: o.g === 'plate' ? { k: 'plate', at: 'chest', r: 3 } : o.g === 'db1' ? { k: 'db', one: true } : null });
+    return mv('side', [{ ...legs, t: 140, A: hands, EB: 'up', d: 1000, w: 200 }, { ...legs, t: 48, A: hands, EB: 'down', d: 900, w: 250 }], { props, gear: o.g === 'plate' ? { k: 'plate', at: 'chest', r: 3 } : o.g === 'db1' ? { k: 'db', one: true } : null, angles: [{ v: 'an0', p: 'hip', deg: 45, say: 'A 45° bench: your legs sit 45° up from the floor. The dashed line is the floor (0°).' }] });
   },
   revhyper() {
     const body = { h: [26, 24], t: 90, A: [42, 27], EB: 'down' };
@@ -195,30 +201,30 @@ export const MOVES = {
     const EB = hold === 'hips' ? 'back' : 'down';
     const kb = ['fwd', 'down'];
     const top = { h: [27, 29.5], t: 3, A: H[hold], EB, f: [[37, FL], [18, 41.8]], ft: [null, 55], kb, w: 200 };
-    const bot = { h: [27.5, 34.6], t: 4, A: H[hold], EB, f: [[37, FL], [18, 41.8]], ft: [null, 55], kb, d: 900, w: 150 };
+    const bot = { h: [28.4, 34.6], t: 4, A: H[hold], EB, f: [[37, FL], [18, 41.8]], ft: [null, 55], kb, d: 900, w: 150 };
     const gear = gearFor(g, { db1: { vert: true }, kb1: { two: true } });
     const props = [];
     let keys;
     if (o.kind === 'fwd') keys = [{ h: [30, 26], t: 2, A: H[hold], EB, F: [30, FL], d: 800, w: 250 }, { h: [37.5, 34.3], t: 4, A: H[hold], EB, f: [[46, FL], [30, 41.8]], ft: [null, 60], kb, d: 650, w: 150 }];
-    else if (o.kind === 'rev') keys = [{ h: [30, 26], t: 2, A: H[hold], EB, F: [30, FL], d: 800, w: 250 }, { h: [23.5, 34.3], t: 4, A: H[hold], EB, f: [[30, FL], [13, 41.8]], ft: [null, 60], kb, d: 750, w: 150 }];
+    else if (o.kind === 'rev') keys = [{ h: [30, 26], t: 2, A: H[hold], EB, F: [30, FL], d: 800, w: 250 }, { h: [21.7, 34.3], t: 4, A: H[hold], EB, f: [[30, FL], [13, 41.8]], ft: [null, 60], kb, d: 750, w: 150 }];
     else if (o.kind === 'walk') {
       keys = [{ ...bot, d: 600 }, { ...top, h: [29, 27], f: [[33, FL], [27, 40.5]], ft: [null, 40], d: 500, w: 0 }, swap({ ...key(bot), d: 600 }), swap({ ...key({ ...top, h: [29, 27], f: [[33, FL], [27, 40.5]], ft: [null, 40] }), d: 500, w: 0 })];
-      return mv('side', keys, { gear, scroll: 9 });
+      return mv('side', keys, { gear, scroll: 9, angles: FRONT_KNEE });
     } else if (o.kind === 'bulg') {
       props.push({ k: 'bench', x0: 4, x1: 17, y: 35 });
-      keys = [{ h: [27, 28.5], t: 6, A: H[hold], EB, f: [[36, FL], [15, 33.8]], ft: [null, 160], kb, d: 800, w: 200 }, { h: [26, 34.5], t: 14, A: H[hold], EB, f: [[36, FL], [15, 33.8]], ft: [null, 160], kb, d: 900, w: 150 }];
+      keys = [{ h: [27, 28.5], t: 6, A: H[hold], EB, f: [[36, FL], [15, 33.8]], ft: [null, 160], kb, d: 800, w: 200 }, { h: [27.5, 34.5], t: 14, A: H[hold], EB, f: [[36, FL], [15, 33.8]], ft: [null, 160], kb, d: 900, w: 150 }];
     } else if (o.kind === 'jump') {
       keys = [{ ...bot, d: 260, w: 120 }, { ...top, h: [28, 22], f: [[33, 37], [24, 36]], ft: [40, 50], d: 220, e: 'out', w: 60 }, swap({ ...key(bot), d: 220, w: 120 }), swap({ ...key({ ...top, h: [28, 22], f: [[33, 37], [24, 36]], ft: [40, 50] }), d: 220, e: 'out', w: 60 })];
       return mv('side', keys, {});
     } else if (o.kind === 'deficit') {
       props.push({ k: 'pad', x: 32, y: 41, w: 10, h: 2 });
-      keys = [{ h: [30, 24], t: 2, A: H[hold], EB, F: [37, 40], d: 800, w: 250 }, { h: [26, 33.5], t: 6, A: H[hold], EB, f: [[37, 40], [17, 41.8]], ft: [null, 60], kb, d: 800, w: 150 }];
+      keys = [{ h: [30, 24], t: 2, A: H[hold], EB, F: [37, 40], d: 800, w: 250 }, { h: [26.9, 33.5], t: 6, A: H[hold], EB, f: [[37, 40], [17, 41.8]], ft: [null, 60], kb, d: 800, w: 150 }];
       keys[0].f = [[37, 40], [36, 40]];
     } else if (o.kind === 'twist') {
       keys = [{ ...bot, ang: [[175, 175], [-5, -5]], d: 600 }, { ...top, d: 500, w: 0 }, swap({ ...key({ ...bot, ang: [[175, 175], [-5, -5]] }), d: 600 }), swap({ ...key(top), d: 500, w: 0 })];
       return mv('side', keys, { scroll: 9 });
     } else keys = [{ ...top, d: 800 }, bot];
-    return mv('side', keys, { gear, props, rails: g === 'smith' });
+    return mv('side', keys, { gear, props, rails: g === 'smith', angles: [KNEE(0, 90, LUNGE_SAY)] });
   },
   stepup(o) {
     const g = o.g;
@@ -294,13 +300,13 @@ export const MOVES = {
   },
   thrust(o) {
     const g = o.g;
-    const props = [{ k: 'bench', x0: 2, x1: 15, y: 34 }];
+    const props = [{ k: 'bench', x0: 2, x1: 15, y: 37 }];
     const down = { h: [24, 40.5], t: -70, F: [35, 42.5], KB: 'up', A: HP(1, -2.5), w: 200 };
-    const up = { h: [26.5, 31], t: -92, F: [35, 42.5], KB: 'up', A: HP(1, -2.5), d: 700, w: 400 };
-    if (o.single) { down.lg = [null, [-35, -35]]; up.lg = [null, [-8, -8]]; down.f = [[35, 42.5], null]; up.f = [[35, 42.5], null]; down.A = [9, 33]; up.A = [9, 33]; }
-    const gear = g === 'bb' || g === 'machine' ? { k: 'bb', at: 'hip', go: [0, -3] } : g === 'db' || g === 'db1' ? { k: 'db', one: true, at: 'hip', go: [0, -2] } : null;
-    if (!gear && !o.single) { down.A = [12, 33]; up.A = [12, 32]; }
-    return mv('side', [{ ...down, d: 700 }, up], { props, gear });
+    const up = { h: [26, 34.3], t: -92, F: [35, 42.5], KB: 'up', A: HP(1, -2.5), d: 700, w: 400 };
+    if (o.single) { down.lg = [null, [-35, -35]]; up.lg = [null, [-8, -8]]; down.f = [[35, 42.5], null]; up.f = [[35, 42.5], null]; down.A = [9, 36]; up.A = [9, 36]; }
+    const gear = g === 'bb' || g === 'machine' ? { k: 'bb', at: 'hip', go: [0, -4.5], r: 3.5 } : g === 'db' || g === 'db1' ? { k: 'db', one: true, at: 'hip', go: [0, -3] } : null;
+    if (!gear && !o.single) { down.A = [12, 36]; up.A = [12, 36]; }
+    return mv('side', [{ ...down, d: 700 }, up], { props, gear, angles: [KNEE(0, 90, 'Knees at 90° at the top, between thigh and shin: shins straight up.')] });
   },
   // ------------------------------------------------------------- leg machines
   legext(o) {
@@ -396,7 +402,7 @@ export const MOVES = {
   bench(o) {
     const g = o.g;
     let body = { ...LIE }, props = [BENCH], top = [19.5, 20.3], bot = [21.5, 29];
-    if (o.kind === 'incline') { body = { h: [29, 32.5], t: -45, F: [37, FL], KB: 'up' }; props = [backPad(body, 14), { k: 'bench', x0: 24, x1: 33, y: 35 }]; top = [21.5, 11]; bot = [24.5, 20.5]; }
+    if (o.kind === 'incline') { body = { h: [29, 32.5], t: -60, F: [37, FL], KB: 'up' }; props = [backPad(body, 14), { k: 'bench', x0: 24, x1: 33, y: 35 }]; top = [20, 13]; bot = [22.5, 22.5]; }
     if (o.kind === 'decline') { body = { h: [28, 30.5], t: -110, F: [37, 35], KB: 'up' }; props = [backPad(body, 16, 3.2, false), { k: 'post', x: 22, y: 34 }, { k: 'pad', x: 36, y: 37, w: 3, h: 2 }]; top = [17.5, 21]; bot = [20, 30]; }
     if (o.kind === 'floor') { body = { h: [30, 41.3], t: -90, F: [37, 42.5], KB: 'up' }; props = []; top = [19, 28]; bot = [20.5, 35.5]; }
     if (o.kind === 'larsen') { body = { ...LIE, F: [46, 33], FT: -60 }; }
@@ -408,7 +414,8 @@ export const MOVES = {
     if (one) { k0.a = [top, [21, 35]]; k1.a = [bot, [21, 35]]; }
     if (o.squeeze || o.neutral) { k0.go = [0, 0]; }
     const gear = gearFor(g, { db: { vert: !!o.neutral }, db1: {}, machine: null });
-    return mv('side', [{ ...k0, d: 700 }, k1], { props, gear, rails: g === 'smith' || g === 'machine' && o.smith });
+    const angles = o.kind === 'incline' ? [PAD_UP(30)] : o.kind === 'decline' ? [PAD_DOWN(20, ', head end low')] : undefined;
+    return mv('side', [{ ...k0, d: 700 }, k1], { props, gear, rails: g === 'smith' || g === 'machine' && o.smith, angles });
   },
   chestpress(o) {
     if (o.standing) {
@@ -434,7 +441,7 @@ export const MOVES = {
       const body = { h: [31, 31], t: 0, f: [[34, 45], M(31, [34, 45])] };
       const k0 = { ...body, a: pair(31, [32.5, 19]), AL: 0.6, w: 200 };
       const k1 = { ...body, ANG: [2, -4], d: 1000, w: 150 };
-      return mv('front', [{ ...k0, d: 900 }, k1], { props: [{ k: 'pad', x: 25, y: 4, w: 12, h: 34 }], gear: { k: 'db', vert: true }, nofloor: true });
+      return mv('front', [{ ...k0, d: 900 }, k1], { props: [{ k: 'pad', x: 25, y: 4, w: 12, h: 34 }], gear: { k: 'db', vert: true }, nofloor: true, notes: o.notes });
     }
     if (o.deck || o.reverse) {
       const s = { h: [31, 32], t: 0, F: [34, FL], LL: 0.62 };
@@ -535,7 +542,7 @@ export const MOVES = {
     if (k === 'front') {
       const two = g === 'plate' || g === 'bb' || g === 'ez';
       const gear = g === 'cable' ? { k: 'cable', anchor: [6.5, 41.5] } : gearFor(g, { db: {}, db1: {} });
-      return mv('side', [{ ...STAND, ANG: [92, 92], d: 900, w: 200 }, { ...STAND, ANG: [-3, -3], d: 700, w: 300 }], { gear, props: g === 'cable' ? [tower(6, 41)] : [], twoHands: two });
+      return mv('side', [{ ...STAND, ANG: [92, 92], d: 900, w: 200 }, { ...STAND, ANG: [0, 0], d: 700, w: 300 }], { gear, props: g === 'cable' ? [tower(6, 41)] : [], twoHands: two, angles: [{ v: 'sh', p: 'hd0', ref: 'down', deg: 90, say: 'Raise to 90°: arms level with your shoulders. The dashed line is your side (0°).' }] });
     }
     if (k === 'upright') {
       const c = g === 'cable' ? cableTo('cable', 52, 41) : { gear: gearFor(g, { db: {} }), props: [] };
@@ -579,7 +586,7 @@ export const MOVES = {
     }
     // lateral raises, seen from the front
     const s = { h: [31, 26], t: 0, f: [[34, FL], M(31, [28, FL])] };
-    let props = [], gear = gearFor(g, { db: { vert: true }, db1: { vert: true } }), lo = [95, 92], hi = [-2, -6];
+    let props = [], gear = gearFor(g, { db: { vert: true }, db1: { vert: true } }), lo = [95, 92], hi = [0, -4];
     if (k === 'y') hi = [-40, -42];
     if (k === 'scap') hi = [-30, -32];
     if (k === 'machine') { lo = [95, 40]; hi = [0, -45]; gear = null; props = [{ k: 'pad', x: 26, y: 18, w: 10, h: 16 }]; }
@@ -593,9 +600,10 @@ export const MOVES = {
     const k0 = { ...body, ANG: lo, d: 800, w: 200 };
     const k1 = { ...body, ANG: hi, d: 650, w: 300 };
     if (one) { k0.ang = [lo, null]; k1.ang = [hi, null]; k0.a = k1.a = [[0, 0], M(31, k === 'lean' ? [19, 16] : [24, 28])]; delete k0.ANG; delete k1.ANG; if (gear && gear.k === 'db') gear.one = true; }
+    const angles = k === 'y' || k === 'scap' || k === 'machine' || k === 'lean' ? undefined : [{ v: 'sh0', p: 'hd0', ref: 'down', deg: 90, say: 'Raise to 90°: arms level with your shoulders, no higher. The dashed line is your side (0°).' }];
     if (k === 'lu') return mv('front', [{ ...k0, d: 700 }, { ...k1, d: 500, w: 0 }, { ...body, ANG: [-85, -88], d: 500, w: 250 }], { props, gear });
     if (k === 'lean') props.push({ k: 'post', x: 17, y: 12 });
-    return mv('front', [k0, k1], { props, gear });
+    return mv('front', [k0, k1], { props, gear, angles });
   },
   // ------------------------------------------------------------- pulling
   pullup(o) {
@@ -654,14 +662,15 @@ export const MOVES = {
     if (o.pullover) {
       return mv('side', [{ ...LIE, ANG: [172, 172], d: 1000, w: 200 }, { ...LIE, ANG: [-88, -88], d: 900, w: 250 }], { props: [BENCH], gear: { k: 'db', one: true, vert: true } });
     }
-    const body = o.kneel ? { ...KNEEL, h: [28, 33.5], t: -10 } : { h: [26, 32.5], t: -14, F: [36, FL] };
+    const body = o.kneel ? { ...KNEEL, h: [28, 33.5], t: -10 } : { h: [26, 32.5], t: -15, F: [36, FL] };
     const props = o.kneel ? [] : [{ k: 'bench', x0: 18, x1: 34, y: 35 }, { k: 'pad', x: 31, y: 27, w: 6, h: 2 }];
     const one = o.one;
     const k0 = { ...body, A: [24.5, 7.5], EB: 'down', w: 200 };
     const k1 = { ...body, A: o.kneel ? [29, 19] : [27.5, 18], EB: 'down', d: 800, w: 300 };
     if (one) { k0.a = [[24.5, 7.5], HP(3, -2)]; k1.a = [[28, 18.5], HP(3, -2)]; }
     const gear = g === 'machine' ? { k: 'handle' } : g === 'band' ? { k: 'band', anchor: [24.5, 0], one: true } : [{ k: 'cable', anchor: [24.5, 0], one: true }, { k: 'handle' }];
-    return mv('side', [{ ...k0, d: 800 }, k1], { props, gear });
+    const notes = o.kneel ? undefined : ['Lean back slightly, about 15° from sitting straight up.'];
+    return mv('side', [{ ...k0, d: 800 }, k1], { props, gear, notes });
   },
   row(o) {
     const g = o.g;
@@ -674,7 +683,7 @@ export const MOVES = {
     if (k === 'chest' || k === 'seal' || k === 'iso') {
       const body = k === 'seal' ? { h: [22, 23.5], t: 90, F: [5, 24], FT: 180 } : { h: [24, 30], t: 45, F: [14, FL] };
       const props = k === 'seal' ? [{ k: 'bench', x0: 12, x1: 44, y: 26 }] : [backPad(body, 13, -3.4)];
-      return mv('side', [{ ...body, A: S(0.5, 13.3), EB: 'up', d: 800, w: 200 }, { ...body, A: k === 'seal' ? S(-3, 4) : S(-3, 7.5), EB: 'up', d: 650, w: 300 }], { props, gear: g === 'machine' ? { k: 'handle' } : gearFor(g, { db: {} }) });
+      return mv('side', [{ ...body, A: S(0.5, 13.3), EB: 'up', d: 800, w: 200 }, { ...body, A: k === 'seal' ? S(-3, 4) : S(-3, 7.5), EB: 'up', d: 650, w: 300 }], { props, gear: g === 'machine' ? { k: 'handle' } : gearFor(g, { db: {} }), angles: k === 'chest' ? [PAD_UP(45, ', chest on the pad')] : undefined });
     }
     if (k === 'cable' || k === 'machine') {
       const c = k === 'cable' ? cableTo('cable', 54, 37) : { gear: { k: 'handle' }, props: [{ k: 'pad', x: 34, y: 18, w: 2, h: 10 }] };
@@ -703,7 +712,7 @@ export const MOVES = {
       return mv('side', [{ ...s, a: [[40, 40.5], [40, 40.5]], d: 600, w: 150 }, { ...s, a: [HP(3, -1), [40, 40.5]], eb: ['up', 'back'], d: 500, w: 150 }, { ...s, a: [[40, 40.5], [40, 40.5]], d: 500, w: 150 }, { ...s, a: [[40, 40.5], HP(3, -1)], eb: ['back', 'up'], d: 500, w: 150 }], { gear: { k: 'db' } });
     }
     // bent over (barbell, dumbbells, T-bar, Meadows, Pendlay, Yates)
-    const t = k === 'yates' ? 40 : 70;
+    const t = k === 'yates' ? 40 : 60;
     const body = { h: [24, 28], t, F: [30, FL] };
     const k0 = { ...body, A: k === 'pendlay' ? [33.5, 39] : S(0.5, 13.3), EB: 'up', w: 200 };
     if (k === 'pendlay') { k0.h = [24, 27.5]; k0.t = 84; }
@@ -712,7 +721,8 @@ export const MOVES = {
     if (one) { k0.a = [k0.A, [36, 30]]; k1.a = [k1.A, [36, 30]]; delete k0.A; delete k1.A; }
     const gear = g === 'lm' ? { k: 'lm', anchor: [4, FL] } : gearFor(g, { db: {}, db1: {}, kb1: {}, machine: { k: 'handle' } });
     if (k === 'meadows') body.f = [[33, FL], [22, 42]];
-    return mv('side', [{ ...k0, d: k === 'pendlay' ? 500 : 800 }, k1], { gear, rails: g === 'smith' });
+    const angles = k === 'bent' ? [{ v: 'hip', p: 'sh', deg: 30, say: 'Torso about 30° up from the floor. The dashed line is the floor (0°).' }] : undefined;
+    return mv('side', [{ ...k0, d: k === 'pendlay' ? 500 : 800 }, k1], { gear, rails: g === 'smith', angles });
   },
   shrug(o) {
     const g = o.g;
@@ -727,7 +737,7 @@ export const MOVES = {
     if (k === 'conc') { body = { h: [23, 31.5], t: 40, F: [33, FL] }; props = [SEATP]; lo = [92, 90]; hi = [92, -75]; }
     if (k === 'preacher') { body = { h: [23, 31.5], t: 10, F: [33, FL] }; props = [SEATP, { k: 'board', a: [29, 23], b: [37, 30], w: 2, post: [33, 31] }]; lo = [38, 40]; hi = [38, -100]; }
     if (k === 'spider') { body = { h: [24, 30], t: 45, F: [14, FL] }; props = [backPad(body, 13, -3.4)]; lo = [90, 90]; hi = [90, -70]; }
-    if (k === 'incline') { body = { h: [25, 32], t: -40, F: [35, FL] }; props = [backPad(body, 14), { k: 'bench', x0: 20, x1: 30, y: 34.5 }]; lo = [92, 92]; hi = [92, -50]; }
+    if (k === 'incline') { body = { h: [25, 32], t: -45, F: [35, FL] }; props = [backPad(body, 14), { k: 'bench', x0: 20, x1: 30, y: 34.5 }]; lo = [92, 92]; hi = [92, -50]; }
     if (k === 'seated') { body = { h: [23, 31.5], t: 0, F: [33, FL] }; props = [SEATP]; }
     if (k === 'bayes') { body = { ...STAND, f: [[34, FL], [25, 42]], ft: [null, 40] }; lo = [118, 118]; hi = [118, -15]; }
     if (g === 'cable' && k !== 'bayes') { props = [...props, tower(54, 41)]; gear = { k: 'cable', anchor: [54.5, 41.5] }; }
@@ -754,7 +764,8 @@ export const MOVES = {
     const k1 = { ...body, ANG: hi, d: 650, w: 300 };
     if (o.alt) return mv('side', [k0, { ...k1, ang: [hi, lo] }, { ...k0 }, { ...k1, ang: [lo, hi] }], { props, gear });
     if (o.one || g === 'db1' || g === 'kb1' || k === 'conc') { k0.ang = [lo, k === 'conc' ? [80, 60] : [95, 94]]; k1.ang = [hi, k === 'conc' ? [80, 60] : [95, 94]]; delete k0.ANG; delete k1.ANG; if (gear) gear = { ...gear, one: true }; }
-    return mv('side', [k0, k1], { props, gear });
+    const angles = k === 'incline' ? [PAD_UP(45)] : k === 'spider' ? [PAD_UP(45, ', chest on the pad')] : undefined;
+    return mv('side', [k0, k1], { props, gear, angles });
   },
   grip(o) {
     if (o.kind === 'gripper') return mv('side', [{ ...STAND, ang: [[80, 20], [95, 94]], go: [1.5, 0], d: 400, w: 150 }, { ...STAND, ang: [[80, 20], [95, 94]], go: [-0.6, 0], d: 300, w: 300 }], { gear: { k: 'gripper' } });
@@ -799,7 +810,8 @@ export const MOVES = {
       const gear = g === 'cable' ? { k: 'cable', anchor: [3.5, 40.5] } : gearFor(g, { db: {} });
       if (g === 'cable') props = [...props, tower(3, 40)];
       if (o.tate) return mv('side', [{ ...body, A: S(1, -13.3), EB: 'up', d: 800, w: 200 }, { ...body, A: CH(1, -2.5), EB: 'up', d: 650, w: 200 }], { props, gear });
-      return mv('side', [{ ...body, ANG: [ua - 5, ua], d: 900, w: 200 }, { ...body, ANG: [ua - 5, ua + 265], d: 700, w: 150 }], { props, gear });
+      const angles = o.incline ? [PAD_UP(45)] : o.decline ? [PAD_DOWN(20, ', head end low')] : undefined;
+      return mv('side', [{ ...body, ANG: [ua - 5, ua], d: 900, w: 200 }, { ...body, ANG: [ua - 5, ua + 265], d: 700, w: 150 }], { props, gear, angles });
     }
     if (k === 'kickback') {
       if (g === 'cable') {
@@ -831,7 +843,7 @@ export const MOVES = {
     }
     if (k === 'decline') {
       const s = { h: [30, 30.5], F: [38, 35], KB: 'up', A: hands, EB: 'up' };
-      return mv('side', [{ ...s, t: -110, d: 800, w: 200 }, { ...s, t: o.situp ? -15 : -55, c: -1.8, d: 700, w: 250 }], { props: [{ k: 'board', a: [35, 32.5], b: [10, 38], w: 2, post: [22, 36] }, { k: 'pad', x: 37, y: 37, w: 3, h: 2 }] });
+      return mv('side', [{ ...s, t: -110, d: 800, w: 200 }, { ...s, t: o.situp ? -15 : -55, c: -1.8, d: 700, w: 250 }], { props: [{ k: 'board', a: [35, 32.5], b: [13, 40.5], w: 2, post: [22, 37.5] }, { k: 'pad', x: 37, y: 37, w: 3, h: 2 }], angles: [PAD_DOWN(20, ', head end low')] });
     }
     if (k === 'heel') {
       const s = { ...SUP, t: -72, c: -1, F: [35, 42.5] };
@@ -1719,7 +1731,9 @@ const RULES = [
   R(/low-to-high/, 'fly', { dir: 'up' }),
   R(/rear delt fly|reverse pec deck/, 'X_rear'),
   R(/pec deck/, 'fly', { deck: true }),
-  R(/(dumbbell|incline dumbbell|decline dumbbell) fly/, 'fly', { lying: true }),
+  R(/incline dumbbell fly/, 'fly', { lying: true, notes: ['Bench at 30° up from flat (a flat bench is 0°).'] }),
+  R(/decline dumbbell fly/, 'fly', { lying: true, notes: ['Bench tilted 20° down from flat, head end low.'] }),
+  R(/dumbbell fly/, 'fly', { lying: true }),
   R(/fly/, 'fly'),
   R(/svend/, 'chestpress', { svend: true }),
   R(/standing cable chest press/, 'chestpress', { standing: true }),
@@ -1804,6 +1818,11 @@ export function moveFor(ex, meta, code) {
 }
 
 // The full demo for an exercise: key poses + props + gear + which muscles light up
+// The lines under a demo that say what each angle is measured from ("Bench at 30° up from flat…"), then any notes.
+export function angleLines(spec) {
+  return [...new Set([...(spec.angles || []).map((a) => a.say).filter(Boolean), ...(spec.notes || [])])];
+}
+
 export function buildMove(ex, meta, code) {
   const mf = moveFor(ex, meta, code);
   if (!mf || !MOVES[mf.m]) return null;
