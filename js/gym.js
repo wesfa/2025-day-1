@@ -19,6 +19,7 @@ import { calendarGroup, snapLinks } from './wocal.js';
 import './swipe.js';
 import { openShare } from './share.js';
 import { exAnimHtml, startExAnim } from './exanim.js';
+import { thumbHtml } from './exthumb.js';
 
 // After a set is checked off, a one-tap "how hard was that?" row opens under it
 let rpeAsk = null;   // { i, j }
@@ -594,12 +595,14 @@ on({
 });
 
 // ================= Exercise picker / library =================
-// onPick(ids) gets every exercise ticked, in the order they were ticked (tap rows to tick several, then Add)
-const xp = { q: '', cat: '', mus: '', onPick: null, sel: [], single: false, replaceOf: null, title: '' };
+// One search box, Equipment and Muscle filters, a sort button, your recent exercises up top, then the rest.
+// Each row: a still from the exercise's demo, its name, its main muscle, your rank badge, and an info button.
+// onPick(ids) gets every exercise picked, in the order they were picked (tap rows to pick several, then Add)
+const xp = { q: '', eq: [], mus: [], onPick: null, sel: [], single: false, replaceOf: null, title: '' };
 // opts.single: one tap picks (used by Replace); opts.replaceOf: the exercise being swapped out (similar ones
 // are shown first); opts.title: window title
 export function openExPicker(onPick, opts = {}) {
-  Object.assign(xp, { q: '', cat: '', mus: '', onPick, sel: [], single: !!opts.single, replaceOf: opts.replaceOf || null, title: opts.title || '' });
+  Object.assign(xp, { q: '', eq: [], mus: [], onPick, sel: [], single: !!opts.single, replaceOf: opts.replaceOf || null, title: opts.title || '' });
   openModal(renderExPicker, { full: true });
 }
 const shortName = (id) => getEx(id).name.replace(/\s*\([^)]*\)/g, '');   // "Assisted Dip (machine)" -> "Assisted Dip"
@@ -613,6 +616,12 @@ function xpBar() {
 // ("pushups"), short forms (db, bb, kb, ez, ohp, rdl ...) and each exercise's other names (exmore.js ALIASES),
 // with its muscles, equipment and category as weaker keywords.
 const musclesOf = (e) => (EX_META[e.id] ? EX_META[e.id].m : e.muscle ? [e.muscle] : []);
+const eqOf = (e) => (EX_META[e.id] && EX_META[e.id].eq) || 'other';
+const MUSCLE_ORDER = ['Chest', 'Shoulders', 'Back', 'Arms', 'Core', 'Legs'];
+const XP_SORTS = [['az', 'A to Z'], ['used', 'Most used'], ['rank', 'Best rank first'], ['type', 'By type']];
+const xpSort = () => (XP_SORTS.some((s) => s[0] === S.settings.xpSort) ? S.settings.xpSort : 'az');
+const passEq = (e) => !xp.eq.length || xp.eq.includes(eqOf(e));
+const passMus = (e) => !xp.mus.length || musclesOf(e).some((m) => xp.mus.includes(m));
 // Exercises that work the same muscles the same way - shown first when replacing one
 function similarTo(id, pool) {
   const a = EX_META[id]; const ex = getEx(id);
@@ -632,55 +641,92 @@ function similarTo(id, pool) {
   };
   return pool.map((e) => [e, score(e)]).filter((x) => x[1] >= 5).sort((x, y) => y[1] - x[1]).slice(0, 8).map((x) => x[0]);
 }
+// how often each exercise was done, and the ones done most recently (newest first)
+function xpUsage() {
+  const n = {}; const recent = [];
+  for (const w of doneWorkouts()) {
+    for (const x of w.ex) {
+      if (!x.sets.some((s) => s.done)) continue;
+      n[x.ex] = (n[x.ex] || 0) + 1;
+      if (!recent.includes(x.ex)) recent.push(x.ex);
+    }
+  }
+  return { n, recent };
+}
 const titleCase = (t) => t.replace(/\b[a-z]/g, (c) => c.toUpperCase());
 function xpRow(e, ranks, via = null) {
   const k = xp.sel.indexOf(e.id);
-  const m = musclesOf(e).map((x) => MUSCLES[x] && MUSCLES[x].name).filter(Boolean).slice(0, 2).join(', ');
-  const eq = EX_META[e.id] && EQUIPMENT[EX_META[e.id].eq];
-  const sub = via ? `aka: ${titleCase(via)}` : [m, eq].filter(Boolean).join(' · ') || e.cat;
-  const act = xp.onPick ? 'xp-toggle' : 'ex-info';
-  const tick = !xp.onPick ? ''
-    : xp.single ? `<button class="btn sq xp-tick" data-act="xp-toggle" data-id="${e.id}" aria-label="Swap in ${esc(e.name)}">⇄</button>`
-      : `<button class="btn sq xp-tick ${k >= 0 ? 'on' : ''}" data-act="xp-toggle" data-id="${e.id}" aria-label="${k >= 0 ? 'Picked' : 'Pick'} ${esc(e.name)}">${k >= 0 ? k + 1 : '+'}</button>`;
+  const m0 = musclesOf(e)[0];
+  const sub = via ? `aka: ${titleCase(via)}` : (MUSCLES[m0] && MUSCLES[m0].name) || EQUIPMENT[eqOf(e)] || e.cat || '';
+  const pick = !!xp.onPick;
+  const r = ranks[e.id];
+  const label = pick ? (xp.single ? `Swap in ${e.name}` : `${k >= 0 ? 'Picked' : 'Pick'} ${e.name}`) : `${e.name}, exercise info`;
   return `
-      <div class="row static ${k >= 0 ? 'xp-on' : ''}">
-        <button class="row-main link-row" data-act="${act}" data-id="${e.id}" ${xp.onPick && !xp.single ? `aria-pressed="${k >= 0}"` : ''}><span class="row-name">${esc(e.name)}</span><span class="row-sub${via ? ' xp-aka' : ''}">${esc(sub)}</span></button>
-        ${ranks[e.id] ? `<span class="xp-rank" title="${esc(ranks[e.id].rank.name)}">${badge(ranks[e.id].rank, 22)}</span>` : ''}
-        <span class="row-btns">${tick}${btn('?', 'ex-info', { data: `data-id="${e.id}"`, cls: 'sq' })}</span>
+      <div class="row static xp-row ${k >= 0 ? 'xp-on' : ''}">
+        <button class="row-main link-row xp-main" data-act="${pick ? 'xp-toggle' : 'ex-info'}" data-id="${e.id}" aria-label="${esc(label)}" ${pick && !xp.single ? `aria-pressed="${k >= 0}"` : ''}>
+          ${thumbHtml(e.id, k >= 0 ? `<span class="xp-n">${k + 1}</span>` : '')}
+          <span class="xp-txt"><span class="row-name">${esc(e.name)}</span><span class="row-sub${via ? ' xp-aka' : ''}">${esc(sub)}</span></span>
+        </button>
+        ${r ? `<span class="xp-rank" title="${esc(r.rank.name)}">${badge(r.rank, 26)}</span>` : ''}
+        ${pick ? `<button type="button" class="xp-info" data-act="ex-info" data-id="${e.id}" aria-label="${esc(e.name)}, exercise info"><span>${icon('info', 14)}</span></button>` : ''}
       </div>`;
 }
+const xpHead = (t, n) => `<div class="sub-head xp-head">${esc(t)}${n != null ? ` <span class="xp-hn">${n}</span>` : ''}</div>`;
 function xpList() {
-  const base = allExercises().filter((e) => (!xp.cat || e.cat === xp.cat) && (!xp.mus || musclesOf(e).includes(xp.mus)));
+  const base = allExercises().filter((e) => passEq(e) && passMus(e));
   const ranks = Object.fromEntries(exerciseRanks().map((x) => [x.exId, x]));
+  const rows = (list) => list.map((e) => xpRow(e, ranks)).join('');
   if (xp.q.trim()) {
-    const used = new Set(S.workouts.flatMap((w) => w.ex.map((x) => x.ex)));
-    const r = rank(base, exSearchDoc, xp.q, { bonus: (e) => (used.has(e.id) ? 0.12 : 0), limit: 120 });
-    if (!r.list.length) return `<p class="empty">No exercises match "${esc(xp.q.trim())}".<br><span class="small">Try fewer words, or create it below.</span></p>`;
-    const head = r.close ? `<div class="sub-head">Closest matches for "${esc(xp.q.trim())}"</div>` : `<div class="sub-head">${r.list.length === 120 ? 'Top 120' : r.list.length} match${r.list.length === 1 ? '' : 'es'}</div>`;
+    const u = xpUsage();
+    const r = rank(base, exSearchDoc, xp.q, { bonus: (e) => (u.n[e.id] ? 0.12 : 0), limit: 120 });
+    if (!r.list.length) {
+      return `<div class="empty">No exercises match "${esc(xp.q.trim())}"${xp.eq.length || xp.mus.length ? ' with these filters' : ''}.<br><span class="small">Try fewer words${xp.eq.length || xp.mus.length ? ' or clear a filter' : ''}.</span>
+        <div class="btn-row center">${btn(`Create "${xp.q.trim().slice(0, 30)}"`, 'xp-create')}</div></div>`;
+    }
+    const head = r.close ? xpHead(`Closest matches for "${xp.q.trim()}"`) : xpHead(r.list.length === 120 ? 'Top 120 matches' : `${r.list.length} match${r.list.length === 1 ? '' : 'es'}`);
     return head + r.list.map((x) => xpRow(x.item, ranks, x.via)).join('');
   }
+  if (!base.length) return '<p class="empty">No exercises match these filters.</p>';
+  const u = xpUsage();
+  const byId = new Map(base.map((e) => [e.id, e]));
+  let html = '';
   const sim = xp.replaceOf ? similarTo(xp.replaceOf, base) : [];
-  const simHtml = sim.length ? `<div class="sub-head">Similar to ${esc(shortName(xp.replaceOf))}</div>${sim.map((e) => xpRow(e, ranks)).join('')}` : '';
-  const cats = [...EX_CATS, 'Custom'];
-  const byCat = cats.map((c) => {
-    const items = base.filter((e) => (e.cat || 'Custom') === c);
-    return items.length ? `<div class="sub-head">${esc(c)}</div>` + items.map((e) => xpRow(e, ranks)).join('') : '';
-  }).join('');
-  return simHtml + byCat || '<p class="empty">No exercises match.</p>';
+  if (sim.length) html += xpHead(`Similar to ${shortName(xp.replaceOf)}`) + rows(sim);
+  const recent = u.recent.filter((id) => byId.has(id) && id !== xp.replaceOf).slice(0, 5).map((id) => byId.get(id));
+  if (recent.length) html += xpHead('Recent exercises') + rows(recent);
+  const az = (a, b) => a.name.localeCompare(b.name);
+  const sort = xpSort();
+  if (sort === 'type') {
+    const cats = [...EX_CATS, 'Other'];
+    const catOf = (e) => (EX_CATS.includes(e.cat) ? e.cat : 'Other');
+    for (const c of cats) {
+      const items = base.filter((e) => catOf(e) === c).sort(az);
+      if (items.length) html += xpHead(c, items.length) + rows(items);
+    }
+    return html;
+  }
+  const sorted = base.slice().sort(sort === 'used' ? (a, b) => (u.n[b.id] || 0) - (u.n[a.id] || 0) || az(a, b)
+    : sort === 'rank' ? (a, b) => ((ranks[b.id] ? ranks[b.id].score : -1e9) - (ranks[a.id] ? ranks[a.id].score : -1e9)) || az(a, b)
+      : az);
+  return html + xpHead(xp.eq.length || xp.mus.length ? 'Matching exercises' : 'All exercises', sorted.length) + rows(sorted);
+}
+// the label on a filter button: "Equipment", one pick's name, or "Equipment · 2"
+function xpChip(kind) {
+  const cur = xp[kind];
+  const word = kind === 'eq' ? 'Equipment' : 'Muscle';
+  const name = cur.length === 1 ? (kind === 'eq' ? EQUIPMENT[cur[0]] : MUSCLES[cur[0]].name) : cur.length ? `${word} · ${cur.length}` : word;
+  return `<button type="button" class="btn xp-chip ${cur.length ? 'on' : ''}" data-act="xpf-open" data-k="${kind}" aria-haspopup="dialog" aria-label="${word} filter${cur.length ? `: ${esc(name)}` : ''}">${esc(name)}</button>`;
 }
 function renderExPicker() {
-  const cats = [...EX_CATS, 'Custom'];
   const title = xp.title || (xp.onPick ? 'Add Exercise' : 'Exercise Library');
+  const sortName = XP_SORTS.find((s) => s[0] === xpSort())[1];
   return win(esc(title), `<div class="xp-wrap">
     ${xp.single && xp.replaceOf ? hint('replace', 'Tap the exercise to swap in. It takes the same spot, sets and reps.') : ''}
-    <div class="search-row"><input id="xp-q" class="inp grow" type="search" placeholder="Search ${allExercises().length} exercises..." value="${esc(xp.q)}" data-input="xp-q" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></div>
-    <div class="grid2">
-      ${select('cat', [['', 'All types'], ...cats.map((c) => [c, c])], xp.cat, { data: 'data-change="xp-cat"' })}
-      ${select('mus', [['', 'All muscles'], ...Object.entries(MUSCLES).map(([k, m]) => [k, m.name])], xp.mus || '', { data: 'data-change="xp-mus"' })}
-    </div>
-    <div class="list" id="xp-list">${xpList()}</div>
-    ${xp.onPick && !xp.single ? `<div class="btn-row">${btn('+ Create exercise', 'xp-create')}</div><div class="xp-bar" id="xp-bar">${xpBar()}</div>`
-    : `<div class="btn-row sheet-foot">${btn('+ Create exercise', 'xp-create')}${btn('Done', 'modal-close', { cls: 'sheet-done' })}</div>`}</div>
+    <label class="xp-search">${icon('search', 18)}<input id="xp-q" type="search" placeholder="Search exercises" aria-label="Search ${allExercises().length} exercises" value="${esc(xp.q)}" data-input="xp-q" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></label>
+    <div class="xp-filters">${xpChip('eq')}${xpChip('mus')}<button type="button" class="btn xp-sort" data-act="xps-open" aria-haspopup="dialog" aria-label="Sort: ${esc(sortName)}">${icon('sort', 18)}</button></div>
+    <div class="list xp-list" id="xp-list">${xpList()}</div>
+    ${xp.onPick && !xp.single ? `<div class="xp-bar" id="xp-bar">${xpBar()}</div>`
+    : `<div class="btn-row sheet-foot">${btn('Done', 'modal-close', { cls: 'sheet-done' })}</div>`}</div>
   `, { cls: 'full-win', close: 'modal-close', ico: 'book' });
 }
 // Typing only refreshes the list - the search box is never redrawn, so fast typing can't drop letters
@@ -689,13 +735,45 @@ function refreshXp() {
   const l = document.getElementById('xp-list');
   if (l) l.innerHTML = xpList(); else drawModals();
 }
+// Equipment / Muscle pick lists: tap to tick as many as you like; the counts say how many exercises each leaves
+function filterSheet(kind) {
+  const word = kind === 'eq' ? 'Equipment' : 'Muscle';
+  const pool = allExercises().filter(kind === 'eq' ? passMus : passEq);
+  const has = (k) => (kind === 'eq' ? (e) => eqOf(e) === k : (e) => musclesOf(e).includes(k));
+  const opt = ([k, name]) => {
+    const on_ = xp[kind].includes(k);
+    const n = pool.filter(has(k)).length;
+    return `<button type="button" class="row xp-opt ${on_ ? 'on' : ''}${n || on_ ? '' : ' none'}" data-act="xpf-toggle" data-k="${kind}" data-v="${k}" aria-pressed="${on_}">
+      <span class="xp-chk">${on_ ? icon('check', 16) : ''}</span><span class="row-name">${esc(name)}</span><span class="xp-cnt">${n}</span></button>`;
+  };
+  const body = kind === 'eq'
+    ? Object.entries(EQUIPMENT).map(opt).join('')
+    : MUSCLE_ORDER.flatMap((g) => Object.entries(MUSCLES).filter(([, m]) => m.region === g).map(([k, m]) => opt([k, m.name]))).join('');
+  const shown = allExercises().filter((e) => passEq(e) && passMus(e)).length;
+  return win(word, `<div class="xp-opts">${body}</div>
+    <div class="btn-row">${btn(`Show ${shown} exercise${shown === 1 ? '' : 's'}`, 'modal-close', { cls: 'primary grow' })}${xp[kind].length ? btn('Clear', 'xpf-clear', { data: `data-k="${kind}"` }) : ''}</div>`,
+  { cls: 'dialog xp-sheet', close: 'modal-close' });
+}
+function sortSheet() {
+  const cur = xpSort();
+  return win('Sort exercises', `<div class="xp-opts">${XP_SORTS.map(([k, name]) => `<button type="button" class="row xp-opt ${k === cur ? 'on' : ''}" data-act="xps-pick" data-v="${k}" role="radio" aria-checked="${k === cur}">
+      <span class="xp-chk">${k === cur ? icon('check', 16) : ''}</span><span class="row-name">${esc(name)}</span></button>`).join('')}</div>
+    <p class="muted small">Recent exercises stay on top either way.</p>`, { cls: 'dialog xp-sheet', close: 'modal-close' });
+}
 on({
   'xp-q': (el) => {
     xp.q = el.value; clearTimeout(xpTimer);
     xpTimer = setTimeout(refreshXp, 60);
   },
-  'xp-cat': (el) => { xp.cat = el.value; refreshXp(); },
-  'xp-mus': (el) => { xp.mus = el.value; refreshXp(); },
+  'xpf-open': (el) => { const k = el.dataset.k; openModal(() => filterSheet(k)); },
+  'xpf-toggle': (el) => {
+    const list = xp[el.dataset.k]; const v = el.dataset.v; const i = list.indexOf(v);
+    if (i >= 0) list.splice(i, 1); else list.push(v);
+    buzz(HAPTIC.press); drawModals();
+  },
+  'xpf-clear': (el) => { xp[el.dataset.k] = []; drawModals(); },
+  'xps-open': () => openModal(sortSheet),
+  'xps-pick': (el) => { S.settings.xpSort = el.dataset.v; save(); buzz(HAPTIC.press); closeModal(); },
   'xp-toggle': (el) => {
     const id = el.dataset.id;
     if (xp.single) { if (xp.onPick) { buzz(HAPTIC.press); xp.onPick([id]); } return; }
@@ -709,7 +787,7 @@ on({
   'xp-add': () => { if (xp.onPick && xp.sel.length) { const ids = xp.sel.slice(); xp.sel = []; xp.onPick(ids); } },
   'xp-create': () => openModal(() => win('Create Exercise', `
     <form id="xc" onsubmit="return false">
-      ${field('Name', '<input class="inp" name="name" placeholder="e.g. Sumo Deadlift">')}
+      ${field('Name', `<input class="inp" name="name" placeholder="e.g. Sumo Deadlift" value="${esc(xp.q.trim())}">`)}
       ${field('Category', select('cat', [...EX_CATS, 'Custom'].map((c) => [c, c]), 'Custom'))}
       ${field('What you log', select('type', [['weight', 'Weight x reps'], ['body', 'Bodyweight reps (+ optional weight)'], ['time', 'Time (seconds)'], ['dist', 'Distance (yards)']], 'weight'))}
       ${field('Main muscle (for the muscle map)', select('muscle', [['', 'None'], ...Object.entries(MUSCLES).map(([k, m]) => [k, m.name])], ''))}

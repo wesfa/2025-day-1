@@ -1626,9 +1626,7 @@ b.acc { color: var(--accent); }
 
 /* exercise picker: tick several, add them all at once */
 .row.xp-on, [data-theme="dusk"] .row.xp-on { background: rgba(255, 165, 60, 0.14); box-shadow: inset 3px 0 0 var(--accent); }
-.xp-tick { min-width: 44px; font-weight: 400; }
-.xp-tick.on, [data-theme="dusk"] .btn.xp-tick.on { background: var(--accent); color: #1a1208; border-color: var(--accent); font-weight: 700; }
-.xp-bar { position: sticky; bottom: 0; margin: 8px -10px -10px; padding: 8px 10px 10px; background: var(--face); border-top: 1px solid var(--lo); z-index: 2; }
+.xp-bar { position: sticky; bottom: -8px; margin: 8px -8px -8px; padding: 8px 8px 8px; background: var(--face); border-top: 1px solid var(--lo); z-index: 2; }
 .xp-sel { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 4px; }
 
 /* weekend plan: any number of tasks */
@@ -2954,4 +2952,43 @@ body.resting .modal-wrap.full > .win > .win-body { padding-bottom: 104px; }
 .rot-ico { display: block; margin: 0 auto 14px; image-rendering: pixelated; }
 .rot-title { margin: 0 0 6px; font-family: var(--f-main); font-size: 22px; color: #ffa53c; }
 .rot-sub { margin: 0; font-family: var(--f-small); font-size: 14px; color: #b9c3cc; }
+
+/* ---- exercise picker (gym.js renderExPicker): big search, Equipment / Muscle / sort, rows with a demo still ---- */
+.xp-search { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 12px 0 14px; margin: 0 0 8px; background: var(--field, #fff); border: 1px solid var(--lo); box-shadow: inset 1px 1px 0 var(--dk); cursor: text; }
+.xp-search .px-ico { flex: none; }
+.xp-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; font-size: 18px; outline: none; -webkit-appearance: none; appearance: none; }
+.xp-search input::placeholder { color: var(--muted); opacity: 1; }
+.xp-search:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
+.xp-filters { display: grid; grid-template-columns: 1fr 1fr 52px; gap: 8px; margin: 0 0 4px; }
+.btn.xp-chip, .btn.xp-sort { min-height: 48px; font-size: 17px; padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.btn.xp-sort { display: grid; place-items: center; padding: 0; }
+.btn.xp-chip.on, [data-theme="dusk"] .btn.xp-chip.on { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.xp-head { display: flex; align-items: baseline; gap: 8px; margin-top: 14px; }
+.xp-hn { font-size: 14px; font-family: var(--f-small); font-weight: 400; color: var(--muted); }
+.row.xp-row { gap: 4px; padding: 2px 0; min-height: 72px; }
+.link-row.xp-main { flex-direction: row; align-items: center; gap: 12px; padding: 6px 4px; min-height: 66px; }
+.xt { position: relative; flex: none; width: 66px; height: 50px; display: grid; place-items: center; background: #0c131d; border: 1px solid var(--lo); overflow: hidden; }
+.xt-cv { display: block; width: 64px; height: 48px; image-rendering: pixelated; }
+.xp-n { position: absolute; top: 2px; right: 2px; min-width: 20px; height: 20px; padding: 0 4px; display: grid; place-items: center; background: var(--accent); color: var(--accent-text); font-size: 14px; font-weight: 700; line-height: 1; }
+.xp-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.xp-txt .row-name { font-size: 18px; line-height: 1.2; }
+.xp-rank .rk-badge { display: block; }
+.xp-info { flex: none; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; background: none; border: 0; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.xp-info span { width: 26px; height: 26px; display: grid; place-items: center; border: 2px solid currentColor; }
+.xp-info:active span { border-color: var(--text); }
+.xp-info:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.xp-sheet .xp-opts { max-height: 62vh; overflow-y: auto; margin: 0 0 10px; }
+.row.xp-opt { gap: 10px; min-height: 48px; }
+.xp-opt .row-name { flex: 1; font-weight: 400; }
+.xp-opt.on .row-name { font-weight: 700; }
+.xp-chk { flex: none; width: 18px; display: grid; place-items: center; }
+.xp-opt.none .row-name, .xp-opt.none .xp-cnt { color: var(--muted); }
+.xp-cnt { font-size: 14px; font-family: var(--f-small); color: var(--muted); }
+.xp-list .empty .btn-row { margin-top: 10px; }
+[data-theme="dusk"] .xp-search { background: var(--field); border-color: var(--line); box-shadow: none; }
+[data-theme="dusk"] .xt { border-color: var(--line); }
+/* sticky sits inside the window's padding, so it's pulled down by that much to meet the bottom edge */
+[data-theme="dusk"] .xp-bar { bottom: -12px; margin: 8px -12px -12px; padding: 8px 12px 12px; }
+[data-theme="dusk"] .xp-info span { color: var(--accent); }
+[data-theme="dusk"] .xp-opt.on .row-name { color: var(--accent); }
 
