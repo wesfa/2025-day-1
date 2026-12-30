@@ -2341,7 +2341,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, [tabindex]:focus-v
 .burn-h .vt { font-size: 24px; font-weight: 400; color: var(--accent); }
 p.burn { display: flex; gap: 6px; align-items: center; }
 
-/* ---------- City pieces built with weekly quests (js/quests.js) ---------- */
+/* ---------- City pieces (built earlier with the old weekly quests; they stay in the city) ---------- */
 #city .cx-pc { display: none; }
 #city[data-pieces~="wheel"] .cx-pc-wheel, #city[data-pieces~="crane"] .cx-pc-crane, #city[data-pieces~="blimp"] .cx-pc-blimp,
 #city[data-pieces~="lighthouse"] .cx-pc-lighthouse, #city[data-pieces~="ferry"] .cx-pc-ferry, #city[data-pieces~="fireworks"] .cx-pc-fireworks { display: block; }
@@ -2364,25 +2364,6 @@ p.burn { display: flex; gap: 6px; align-items: center; }
   #city .cx-pc-ferry, #city .cx-pc-blimp { animation: none; } #city .cx-pc-ferry { left: 40%; } #city .cx-pc-blimp { left: 55%; }
   #city .cx-pc-fireworks .fw { animation: none; background-position: -128px 0; } #city .cx-pc-lighthouse .beam { animation: none; visibility: visible; }
 }
-/* the quest card on Today */
-.quests { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 8px; }
-.quests li { display: grid; grid-template-columns: 20px 1fr auto; align-items: center; gap: 4px 8px; }
-.quests .q-n { font-size: 20px; color: var(--accent); }
-.quests li.done .q-txt { color: var(--muted); }
-.quests li.done .q-n { color: var(--good, #7fd17f); }
-.quests li.done .q-bar { background: var(--good, #7fd17f); }
-.q-piece { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 8px; background: none; border: 1px dashed var(--line); color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.qp-img { width: auto; height: calc(var(--s, 1) * 24px); image-rendering: pixelated; flex: none; }
-.qp-fw { display: inline-block; flex: none; width: calc(var(--s, 1) * 32px); height: calc(var(--s, 1) * 32px); background: url('../art/city/fw-a.png') calc(var(--s, 1) * -64px) 0 / calc(var(--s, 1) * 160px) calc(var(--s, 1) * 32px) no-repeat; image-rendering: pixelated; }
-.qp-show { display: flex; justify-content: center; padding: 8px; background: #120a14; margin-bottom: 8px; }
-.qp-show .qp-img { height: calc(var(--s) * 30px); }
-.qp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
-.qp-cell { display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 72px; padding: 6px; border: 1px solid var(--line); background: #120a14; font-size: 14px; font-family: var(--f-small); text-align: center; }
-.qp-cell:not(.on) { color: var(--muted); }
-.qp-lock { font-family: 'VT323', monospace; font-size: 30px; color: var(--muted); }
-.qp-sil { filter: brightness(0) invert(0.32); }
-.qp-cell .qp-img { height: calc(var(--s, 1) * 24px); max-width: 100%; object-fit: contain; }
-
 /* ---------- v1.49 judge round 5: theme-level fixes ---------- */
 /* windows are solid now: the city shows in the margins and gaps, never behind text */
 [data-theme="dusk"] { --face: #160e0a; --ctl: #8f5e28; }
@@ -2419,17 +2400,6 @@ details.wg-day > summary, .wg-h, .wg-item, .wg-busy { font-size: 14px; font-fami
 .sl-key i { background: #c9a06a; opacity: 1; } .sl-key i.ok { background: var(--good); opacity: 1; } .sl-key i.low { background: #ff6b4a; opacity: 1; }
 /* share preview: smooth downscale so 1px strokes survive (the card itself stays pixel-sharp) */
 .share-win .share-img { image-rendering: auto; }
-/* quests: the shared segmented bar; a new piece is a row on the card */
-.quests .progress.q-bar { grid-column: 2 / 4; background: var(--field); }
-.quests li.done .progress.q-bar .fill { background: repeating-linear-gradient(90deg, var(--good) 0 6px, transparent 6px 8px); }
-.q-new { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; margin: 0 0 8px; padding: 6px 8px; background: rgba(255, 165, 60, 0.12);
-  border: 1px solid var(--accent); color: inherit; font: inherit; text-align: left; cursor: pointer; animation: exBlink 0.4s steps(1) 2; }
-.q-new > span:nth-child(2) { flex: 1; min-width: 0; }
-/* city tiles: art on one bottom line, names on one top line */
-.qp-cell { align-content: start; grid-template-rows: 40px auto; }
-.qp-art { height: 40px; display: flex; align-items: flex-end; justify-content: center; }
-.qp-name { min-height: 2.6em; line-height: 1.3; display: flex; align-items: flex-start; justify-content: center; }
-@media (prefers-reduced-motion: reduce) { .q-new { animation: none; } }
 .rk-bar i { -webkit-mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px); mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px); }
 /* streak box: the number leads */
 .sk-hero { display: flex; align-items: baseline; gap: 8px; margin: 0 0 4px; }
@@ -2578,7 +2548,7 @@ p > b.vt, li > b.vt, p > span.vt { font-size: 1.375em; line-height: 1; }
 /* reduced motion: no zoom frames at all on dialogs */
 @media (prefers-reduced-motion: reduce) {
   .modal-wrap > .win::before, #modal-ghosts .modal-ghost > .win::before { animation: none !important; visibility: hidden !important; }
-  .modal-wrap.m-in > .win, .modal-wrap.m-in > .modal-back, .rpe-pick.pop, .q-new { animation: none !important; }
+  .modal-wrap.m-in > .win, .modal-wrap.m-in > .modal-back, .rpe-pick.pop { animation: none !important; }
   .toast { transition: none; }
 }
 /* hit areas are measured from inside the 1px border, so they reach a little further; the "?" grows mostly upward so it doesn't eat the row below */
@@ -2991,4 +2961,20 @@ body.resting .modal-wrap.full > .win > .win-body { padding-bottom: 104px; }
 [data-theme="dusk"] .xp-bar { bottom: -12px; margin: 8px -12px -12px; padding: 8px 12px 12px; }
 [data-theme="dusk"] .xp-info span { color: var(--accent); }
 [data-theme="dusk"] .xp-opt.on .row-name { color: var(--accent); }
+
+/* ---- celebrations (js/cheer.js): pixel firework canvas + a banner up top ---- */
+.cheer-cv { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 2147483000; image-rendering: pixelated; }
+.cheer-ban { position: fixed; z-index: 2147483001; top: calc(env(safe-area-inset-top) + 10px); left: 50%; width: min(360px, calc(100vw - 24px)); transform: translateX(-50%);
+  display: flex; align-items: center; gap: 12px; padding: 12px 14px; text-align: left; cursor: pointer;
+  background: #1d130d; color: #f6e3c4; border: 2px solid #ffa53c; box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.55); font: inherit;
+  animation: cbIn 0.3s steps(3) both; }
+.cheer-ban .cb-ico { flex: none; display: grid; place-items: center; }
+.cheer-ban .cb-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cheer-ban b { font-size: 20px; color: #ffa53c; }
+.cheer-ban .cb-txt > span { font-size: 14px; font-family: var(--f-small); color: #d6b890; }
+.cheer-ban.out { animation: cbOut 0.26s steps(3) both; }
+@keyframes cbIn { 0% { transform: translateX(-50%) translateY(-24px) scale(0.9); } 60% { transform: translateX(-50%) translateY(2px) scale(1.03); } 100% { transform: translateX(-50%) translateY(0) scale(1); } }
+@keyframes cbOut { to { transform: translateX(-50%) translateY(calc(-100% - 30px)); } }
+@media (prefers-reduced-motion: reduce) { .cheer-ban, .cheer-ban.out { animation: none; } }
+.check.sub { margin-left: 28px; }
 

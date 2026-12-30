@@ -20,6 +20,7 @@ import './swipe.js';
 import { openShare } from './share.js';
 import { exAnimHtml, startExAnim } from './exanim.js';
 import { thumbHtml } from './exthumb.js';
+import { cheerWorkout } from './cheer.js';
 
 // After a set is checked off, a one-tap "how hard was that?" row opens under it
 let rpeAsk = null;   // { i, j }
@@ -463,10 +464,8 @@ on({
     // rank-ups: a lift that moved up a division (or more) because of this workout
     const step = (sc) => (sc >= 6 ? 18 : Math.floor(sc * 3));
     const ups = exerciseRanks().filter((x) => w.ex.some((e) => e.ex === x.exId) && step(x.score) > step(before[x.exId] ?? -1));
-    buzz(prs.length || ups.length ? [14, 70, 14, 70, 30] : HAPTIC.success);  // a little celebration for a new PR or rank
     go('#/gym');
-    if (prs.length) beep([523, 659, 784, 1047], 0.13);
-    const fin = await msgBox({
+    const fp = msgBox({
       buttons: [['Share card', 'share'], ['OK', true, 'primary']],
       title: w.past ? `Logged for ${prettyDay(w.date)}` : 'Workout complete',
       ico: prs.length ? 'trophy' : 'check',
@@ -475,6 +474,9 @@ on({
         ${ups.length ? `<p class="pr-line"><b>RANK UP!</b></p><ul class="rank-ups">${ups.map((x) => `<li>${badge(x.rank, 18)} ${exLink(x.exId, { inline: true })}: <b style="color:${x.rank.color}">${esc(x.rank.name)}</b></li>`).join('')}</ul>` : ''}
         ${prs.length ? `<p class="pr-line"><b>NEW PRs!</b></p><ul class="pr-list">${prs.map((p) => `<li>${exLink(p.id, { inline: true })}: ${p.w} x ${p.r} (est. max ${r0(p.e)} lb)</li>`).join('')}</ul>` : ups.length ? '' : '<p>Logged. Recover: protein + carbs within the next hour.</p>'}`,
     });
+    // the summary is the message; a burst, a chime and a buzz go with it (bigger for a PR or rank-up)
+    if (w.past) buzz(HAPTIC.success); else cheerWorkout(!!(prs.length || ups.length));
+    const fin = await fp;
     if (fin === 'share') shareWorkout(w.id);
   },
 });

@@ -23,7 +23,7 @@ function dbSummary() {
 
 const fmtN = (n) => Math.round(n || 0).toLocaleString('en-US');
 
-export const APP_VERSION = '1.61.0';
+export const APP_VERSION = '1.62.0';
 
 export const THEMES = {
   dusk: 'City (live sky)',
@@ -167,6 +167,8 @@ export function renderSettings() {
       <label class="check"><input type="checkbox" data-change="set-glance" ${S.settings.glance !== false ? 'checked' : ''}><span>Open to the city view (just today's calories - tap to go in)</span></label>
       <label class="check"><input type="checkbox" data-change="set-haptics" ${S.settings.haptics !== false ? 'checked' : ''}><span>Little vibrations on important taps</span></label>
       <p class="muted small check-note">On iPhone this needs iOS 18 or newer.</p>
+      <label class="check"><input type="checkbox" data-change="set-cheer" ${S.settings.cheer !== false ? 'checked' : ''}><span>Celebrate wins: finishing a workout, hitting your calories</span></label>
+      <label class="check sub"><input type="checkbox" data-change="set-cheersound" ${S.settings.cheerSound !== false ? 'checked' : ''} ${S.settings.cheer === false ? 'disabled' : ''}><span>With a little sound</span></label>
       <label class="check"><input type="checkbox" data-change="set-sound" ${S.settings.sound ? 'checked' : ''}><span>Beep when rest timer ends</span></label>
       <label class="check"><input type="checkbox" data-change="set-restauto" ${S.settings.restAuto ? 'checked' : ''}><span>Start rest timer when I check off a set</span></label>`))}
 
@@ -222,6 +224,8 @@ on({
     rerender(); window.scrollTo(0, 0);
   },
   'set-sound': (el) => { S.settings.sound = el.checked; save(); },
+  'set-cheer': (el) => { S.settings.cheer = el.checked; save(); rerender(); },
+  'set-cheersound': (el) => { S.settings.cheerSound = el.checked; save(); },
   'set-glance': (el) => { S.settings.glance = el.checked; save(); },
   'set-haptics': (el) => { S.settings.haptics = el.checked; save(); setHaptics(el.checked); if (el.checked) buzz(HAPTIC.success); },
   'set-daytargets': (el) => { S.settings.dayTargets = el.checked; save(); rerender(); },

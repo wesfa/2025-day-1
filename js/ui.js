@@ -279,6 +279,20 @@ export function beep(freqs = [880, 660, 880], dur = 0.12) {
     }
   } catch (e) { /* no audio */ }
 }
+// a little tune: [[freq, seconds], ...] played one after another (same unlocked audio as beep)
+export function tune(notes, vol = 0.07) {
+  try {
+    ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+    let t = ctx.currentTime + 0.01;
+    for (const [f, d] of notes) {
+      const o = ctx.createOscillator(); const g = ctx.createGain();
+      o.type = 'square'; o.frequency.value = f;
+      g.gain.setValueAtTime(vol, t); g.gain.setValueAtTime(vol, t + d * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + d + 0.02);
+      t += d + 0.02;
+    }
+  } catch (e) { /* no audio */ }
+}
 // iOS needs audio unlocked from a user gesture
 export function unlockAudio() {
   if (ctx && ctx.state === 'running') return;   // every tap calls this: keep it free once audio is on

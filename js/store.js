@@ -219,7 +219,6 @@ function migrate(s) {
   if (wkplan && wkplan.msg === 'Pick 1-3 must-dos for tomorrow and when your break starts. Takes a minute.') wkplan.msg = 'List your must-dos for tomorrow and when your break starts. Takes a minute.';
   // v1.47: streak freezes count from the day they shipped
   if (!s.freezeFrom) s.freezeFrom = dayKey();
-  if (!s.questFrom) s.questFrom = dayKey();
   if (!s.city) s.city = { pieces: [], weeks: {}, seen: {} };
   return s;
 }
@@ -242,6 +241,8 @@ export function save(now = false) {
     if (mirrorOn) mirror(json);
   };
   if (now) doSave(); else saveTimer = setTimeout(doSave, 150);
+  // tell anyone listening that the data changed (cheer.js checks the calorie goal)
+  if (typeof window !== 'undefined' && window.dispatchEvent) window.dispatchEvent(new Event('macros:save'));
 }
 window.addEventListener('pagehide', () => save(true));
 document.addEventListener('visibilitychange', () => { if (document.hidden) save(true); });

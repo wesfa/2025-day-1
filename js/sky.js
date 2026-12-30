@@ -24,7 +24,7 @@ const LAYERS = [['sky', 'sky'], ['pyramid', 'pyramid'], ['far', 'far'], ['haze2'
   ['near-gd', 'near-gd'], ['mid-gd', 'mid-gd'],
   ['far-sn', 'far-sn'], ['mid-sn', 'mid-sn'], ['near-sn', 'near-sn'], ['side-sn', 'side-sn']];
 const BY_LOOK = new Set(['near-gd', 'mid-gd']);
-// pieces you build with weekly quests (js/quests.js, art: tools/city_pieces.py); only built ones load their art
+// city pieces built earlier (they stay; art: tools/city_pieces.py); only built ones load their art
 const PIECE_ART = ['wheel', 'crane', 'blimp', 'lighthouse', 'ferry'];
 const WX_KEY = 'macros:weather';
 const PREVIEW_KEY = 'macros:sky-preview';
