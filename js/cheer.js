@@ -68,9 +68,19 @@ const TUNES = {
   cal: [[784, 0.08], [988, 0.08], [1175, 0.08], [1568, 0.26]],
   sleep: [[392, 0.12], [523, 0.12], [659, 0.12], [784, 0.34]],
 };
+// PR songs: pick one in Control Panel > Appearance (all original little square-wave tunes)
+export const PR_SONGS = [
+  ['fanfare', 'Fanfare', [[523, 0.08], [659, 0.08], [784, 0.08], [1047, 0.08], [1319, 0.28]]],
+  ['kickoff', 'Kickoff', [[392, 0.09], [523, 0.09], [659, 0.09], [784, 0.18], [659, 0.09], [784, 0.32]]],
+  ['endzone', 'End zone run', [[523, 0.05], [587, 0.05], [659, 0.05], [698, 0.05], [784, 0.05], [880, 0.05], [988, 0.05], [1047, 0.3]]],
+  ['arcade', 'Arcade win', [[784, 0.07], [988, 0.07], [1175, 0.07], [1568, 0.07], [1175, 0.07], [1568, 0.3]]],
+  ['levelup', 'Level up', [[523, 0.07], [784, 0.07], [659, 0.07], [1047, 0.07], [784, 0.07], [1319, 0.3]]],
+  ['bighit', 'Big hit', [[196, 0.1], [262, 0.1], [196, 0.07], [392, 0.12], [523, 0.32]]],
+];
+export const prSong = () => (PR_SONGS.find((x) => x[0] === S.settings.prSong) || PR_SONGS[0])[2];
 const BUZZ = { workout: [14, 70, 22], pr: [14, 60, 14, 60, 14, 60, 40], cal: [12, 50, 12, 90, 30], sleep: [10, 90, 24] };
 export function chime(kind) {
-  if (cheerOn() && soundOn()) tune(TUNES[kind] || TUNES.workout, kind === 'sleep' ? 0.05 : 0.07);
+  if (cheerOn() && soundOn()) tune(kind === 'pr' ? prSong() : TUNES[kind] || TUNES.workout, kind === 'sleep' ? 0.05 : 0.07);
   buzz(BUZZ[kind] || BUZZ.workout);
 }
 

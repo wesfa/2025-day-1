@@ -5,7 +5,8 @@ import { listSnapshots } from './vault.js';
 import { calcTargets, microTargets, PHASES } from './calc.js';
 import { busyOn, planFor, dateRule, blockKind, importSchedule, DATE_KINDS, buildICS, newTopic, syncPush, sendTest, untilText, remTime } from './reminders.js';
 import { dayKey, addDays, parseDay, prettyDay, shortDate, esc, r0, r1, num, uid, fmtTime, DOW, saveFile, isIOS, isAndroid, isStandalone, toMin, buzz, HAPTIC, setHaptics } from './util.js';
-import { win, group, btn, field, numInput, select, dayPicker, on, openModal, closeModal, closeAllModals, rerender, drawModals, toast, confirmBox, msgBox, promptBox, formData } from './ui.js';
+import { win, group, btn, field, numInput, select, dayPicker, on, openModal, closeModal, closeAllModals, rerender, drawModals, toast, confirmBox, msgBox, promptBox, formData, tune } from './ui.js';
+import { PR_SONGS, prSong } from './cheer.js';
 import { icon } from './icons.js';
 import { withBusy, skRows, skLabel, handoff } from './wait.js';
 import { resetProgram } from './gym.js';
@@ -23,7 +24,7 @@ function dbSummary() {
 
 const fmtN = (n) => Math.round(n || 0).toLocaleString('en-US');
 
-export const APP_VERSION = '1.64.0';
+export const APP_VERSION = '1.65.0';
 
 export const THEMES = {
   dusk: 'City (live sky)',
@@ -169,6 +170,7 @@ export function renderSettings() {
       <p class="muted small check-note">On iPhone this needs iOS 18 or newer.</p>
       <label class="check"><input type="checkbox" data-change="set-cheer" ${S.settings.cheer !== false ? 'checked' : ''}><span>Celebrate wins: finishing a workout, hitting your calories</span></label>
       <label class="check sub"><input type="checkbox" data-change="set-cheersound" ${S.settings.cheerSound !== false ? 'checked' : ''} ${S.settings.cheer === false ? 'disabled' : ''}><span>With a little sound</span></label>
+      <div class="pr-song">${field('PR song', select('prSong', PR_SONGS.map(([k, l]) => [k, l]), S.settings.prSong || 'fanfare', { data: 'data-change="set-prsong"' }))}${btn('Play', 'prsong-play', { ico: 'play', data: 'aria-label="Play the PR song"' })}</div>
       <label class="check"><input type="checkbox" data-change="set-sound" ${S.settings.sound ? 'checked' : ''}><span>Beep when rest timer ends</span></label>
       <label class="check"><input type="checkbox" data-change="set-restauto" ${S.settings.restAuto ? 'checked' : ''}><span>Start rest timer when I check off a set</span></label>`))}
 
@@ -226,6 +228,8 @@ on({
   'set-sound': (el) => { S.settings.sound = el.checked; save(); },
   'set-cheer': (el) => { S.settings.cheer = el.checked; save(); rerender(); },
   'set-cheersound': (el) => { S.settings.cheerSound = el.checked; save(); },
+  'set-prsong': (el) => { S.settings.prSong = el.value; save(); tune(prSong()); },
+  'prsong-play': () => tune(prSong()),
   'set-glance': (el) => { S.settings.glance = el.checked; save(); },
   'set-haptics': (el) => { S.settings.haptics = el.checked; save(); setHaptics(el.checked); if (el.checked) buzz(HAPTIC.success); },
   'set-daytargets': (el) => { S.settings.dayTargets = el.checked; save(); rerender(); },
@@ -329,9 +333,11 @@ on({
     resetProgram(); toast('Program reset'); rerender();
   },
   'reset-all': async () => {
-    if (!(await confirmBox('Erase ALL food logs, weigh-ins and workouts on this phone? This cannot be undone. Export a backup first!', 'Erase all data', 'Erase'))) return;
+    if (!(await confirmBox('Erase ALL food logs, weigh-ins, workouts and progress photos on this phone? This cannot be undone. Export a backup first!', 'Erase all data', 'Erase'))) return;
     if (!(await confirmBox('Last chance. Really erase everything?', 'Erase all data', 'Erase'))) return;
-    resetState(); location.hash = '#/today'; location.reload();
+    resetState();
+    try { indexedDB.deleteDatabase('macros-photos'); } catch (e) { /* no photos */ }   // progress photos go too
+    location.hash = '#/today'; location.reload();
   },
   'install-help': () => openInstallHelp(),
   'snap-list': () => openSnapshots(),

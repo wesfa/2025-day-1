@@ -5,6 +5,7 @@ import { dayKey, addDays, prettyDay, shortDate, esc, r1, num, daysBetween, parse
 import { win, group, bar, btn, field, on, rerender, toast, confirmBox, openModal, closeModal } from './ui.js';
 import { icon } from './icons.js';
 import { bulkGroup, measureGroup } from './bulk.js';
+import { photosGroup } from './photos.js';
 
 const wv = { range: 30, date: dayKey() };
 
@@ -222,6 +223,8 @@ export function renderWeight() {
       <div class="legend"><span><i class="lg-dot"></i>weigh-in</span><span><i class="lg-line"></i>7-day avg</span><span class="lg-goal-item"><i class="lg-goal"></i>goal</span></div>`)}
 
     ${measureGroup()}
+
+    ${photosGroup()}
 
     ${group('Recent - tap one to fix it', recent.length ? recent.map(([kk, v], i) => {
       const prev = recent[i + 1];

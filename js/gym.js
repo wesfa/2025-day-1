@@ -539,7 +539,7 @@ function bestBefore(exId, w) {
   }
   return best;
 }
-function findPRs(w) {
+export function findPRs(w) {
   const out = [];
   for (const e of w.ex) {
     if (getEx(e.ex).type !== 'weight') continue;

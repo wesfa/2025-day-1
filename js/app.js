@@ -26,6 +26,7 @@ import { startCheer } from './cheer.js';
 import { startSleepNudges } from './sleep.js';
 import { renderWater } from './water.js';
 import { renderFootball } from './football.js';
+import { openRecap } from './recap.js';
 
 const SCREENS = {
   today: { render: renderToday, title: 'Today' },
@@ -265,6 +266,7 @@ function renderStart() {
       ${item('#/football', 'Football', 'football')}
       ${item('#/focus', 'Focus & Weekend', 'hourglass')}
       ${item('', 'Weekly Report', 'trophy', 'sm-weekly')}
+      ${item('', 'Monthly Recap', 'star', 'sm-recap')}
       ${item('#/sleep', 'Sleep', 'moon')}
       ${item('#/water', 'Water', 'drop')}
       ${item('#/sounds', 'Sleep Sounds', 'speaker')}
@@ -307,6 +309,7 @@ on({
   'sm-plates': (el) => { toggleStart(false); actions['plate-calc'](el); },
   'sm-howto': () => { toggleStart(false); openInstallHelp(); },
   'sm-weekly': () => { toggleStart(false); actions.weekly(); },
+  'sm-recap': () => { toggleStart(false); openRecap(); },
   // tapping the clock while a focus block runs opens the timer
   // ...or the sleep sounds while they play
   tray: () => { if (S.focus && S.focus.active) go('#/focus'); else if (soundsOn()) go('#/sounds'); },

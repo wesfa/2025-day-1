@@ -16,6 +16,7 @@ import './ai.js';
 import { waterRow } from './water.js';
 import { checkinCard, readinessLine } from './checkin.js';
 import { gameDayCard, gameLine } from './football.js';
+import { recapNudge } from './recap.js';
 import { sleepCard, tonightCard, caffeineLine, recoveryLine, sleepStreak, nightOf } from './sleep.js';
 
 // "Coach says": foods for the rest of the day that fill what you're under without adding to what you're over.
@@ -169,6 +170,7 @@ export function renderToday() {
     ${caffeineLine()}
   `, { ico: 'calendar', cls: 'today-main' })}
   ${nudges}
+  ${recapNudge()}
 
   ${win('Log Food', `
     ${btn('Snap a photo - AI logs it', 'ai-open', { cls: 'primary wide ai-cta', ico: 'camera', data: `data-meal="${mealForNow()}"` })}
