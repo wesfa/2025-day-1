@@ -190,6 +190,8 @@ function windDone() {
   const k = dayKey(new Date(Date.now() - 4 * HOUR));   // after midnight still counts as this evening
   return S.sleep.wind && S.sleep.wind.k === k ? S.sleep.wind.done : [];
 }
+// other features add a line to the evening card (a game coming up)
+export const tonightNotes = [];
 // Today's evening card: a countdown to lights out, from 3 hours before it until 2 hours after (unless you're in bed)
 export function tonightCard(now = new Date()) {
   const bedAt = S.sleep.bedAt && Date.now() - S.sleep.bedAt < 16 * HOUR ? S.sleep.bedAt : 0;
@@ -206,6 +208,7 @@ export function tonightCard(now = new Date()) {
       ? `<span class="tn-lbl">Past lights out</span><b class="vt">${fmtTime(p.time)}</b>`
       : `<span class="tn-lbl">Lights out in</span><b class="vt" data-sl-cd="${p.at}">${hm(p.until)}</b>`}</div>
     <p class="tn-why">${late ? `Bed now still gets you <b>${hm(left)}</b>. Every bit counts.` : why}</p>
+    ${tonightNotes.map((f) => f(now)).filter(Boolean).map((t) => `<p class="tn-note">${icon('football', 14)} <b>${esc(t)}</b></p>`).join('')}
     <div class="tn-wind" role="group" aria-label="Wind-down">${WIND.map(([id, t]) => `<button type="button" class="tn-step ${done.includes(id) ? 'on' : ''}" data-act="sl-wind" data-id="${id}" aria-pressed="${done.includes(id)}"><span class="tn-box">${done.includes(id) ? icon('check', 14) : ''}</span><span>${t}</span></button>`).join('')}</div>
     <div class="btn-row">${btn('Going to bed', 'sl-bed', { cls: 'primary grow', ico: 'moon' })}${btn('Sleep sounds', 'nav', { ico: 'speaker', data: 'data-to="#/sounds"' })}</div>
   </div>`;

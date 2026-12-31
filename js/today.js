@@ -13,6 +13,9 @@ import { dueNow, dateRule, DATE_KINDS } from './reminders.js';
 import { liftToday, liftLine } from './lift.js';
 import { SHORT_LIFTS, SHORT_SETS, BACKUP_IFS } from './gym.js';
 import './ai.js';
+import { waterRow } from './water.js';
+import { checkinCard, readinessLine } from './checkin.js';
+import { gameDayCard, gameLine } from './football.js';
 import { sleepCard, tonightCard, caffeineLine, recoveryLine, sleepStreak, nightOf } from './sleep.js';
 
 // "Coach says": foods for the rest of the day that fill what you're under without adding to what you're over.
@@ -70,7 +73,11 @@ export function renderToday() {
       ${canShort || tg.dayType ? `<div class="btn-row ${canShort && tg.dayType ? 'cols-11' : ''}">${canShort ? `<button class="btn two-line" data-act="start-short" data-id="${next.id}"><span>Short version</span><small>${SHORT_LIFTS} lifts · ${SHORT_SETS} sets</small></button>` : ''}${tg.dayType ? btn(tg.dayType === 'train' ? 'Rest day' : 'Train today', 'day-set', { data: `data-type="${tg.dayType === 'train' ? 'rest' : 'train'}"` }) : ''}</div>` : ''}
       ${tg.dayType === 'rest' ? '<p class="muted small">Rest day - recover, stretch, and still hit your protein.</p>' : ''}`;
   else train = btn('Open gym', 'nav', { data: 'data-to="#/gym"' });
-  if (!act && !doneToday.length) train = recoveryLine({ rest: tg.dayType === 'rest' }) + train;   // last night's sleep, before you lift
+  // before you lift: the morning check-in's verdict, or else what last night's sleep means
+  if (!act && !doneToday.length) {
+    train = gameLine(k) + (readinessLine(k) || recoveryLine({ rest: tg.dayType === 'rest' })) + train;
+    if (tg.dayType !== 'rest') train += `<div class="btn-row">${btn('Warm up first (4 min)', 'wu-start', { cls: 'wide', ico: 'play', data: 'data-id="lift"' })}</div>`;
+  }
 
   const gsug = goalSuggestion();
   // while a "goal too high" suggestion is pending, plan food against the new goal (same rule as fast food mode),
@@ -130,6 +137,8 @@ export function renderToday() {
   </div></div>
   ${tonight ? win('Tonight', tonight, { ico: 'moon', cls: 'tonight-win' }) : ''}
   ${sleepTop ? win('Sleep', sleep, { ico: 'moon' }) : ''}
+  ${(() => { const gd = gameDayCard(); return gd ? win('Game Day', gd, { ico: 'football', cls: 'gd-win' }) : ''; })()}
+  ${(() => { const ci = checkinCard(); return ci ? win('Morning check-in', ci, { ico: 'check', cls: 'ci-win' }) : ''; })()}
   ${planTop ? plan : ''}
   ${win(S.settings.theme === 'dusk' ? 'Today' : hello, `
     <div class="today-top">
@@ -150,10 +159,11 @@ export function renderToday() {
     ${macroGrid(t, tg)}
     ${gsug ? goalSuggestionBox(gsug, 'food', t.cal) : ''}
     ${microStrip(t, tg)}
+    ${waterRow()}
     ${weigh}
-    ${tg.dayType || due.length ? `<div class="day-type">
+    ${tg.dayType || due.length || tg.extras.length ? `<div class="day-type">
       ${tg.dayType ? `<span class="tag dt-${tg.dayType}">${tg.dayType === 'train' ? 'Training day' : 'Rest day'}</span>
-      <span class="muted small">${tg.dayType === 'train' && liftLine(k) ? `${liftLine(k).replace('Lift', 'lift')} · ` : ''}${tg.atFloor ? 'at the minimum' : `${tg.dayDelta > 0 ? '+' : ''}${fmt(tg.dayDelta)} kcal${tg.dayType === 'train' ? ' for lifting' : ''}`}</span>` : ''}
+      <span class="muted small">${tg.dayType === 'train' && liftLine(k) ? `${liftLine(k).replace('Lift', 'lift')} · ` : ''}${tg.atFloor ? 'at the minimum' : `${tg.dayDelta > 0 ? '+' : ''}${fmt(tg.dayDelta)} kcal${tg.dayType === 'train' ? ' for lifting' : ''}`}${tg.extras.map((e) => ` · +${fmt(e.cal)} kcal ${esc(e.label)}`).join('')}</span>` : tg.extras.length ? `<span class="muted small">${tg.extras.map((e) => `+${fmt(e.cal)} kcal ${esc(e.label)}`).join(' · ')}</span>` : ''}
       ${due.length ? `<span class="due-now">${icon('bell', 14)} ${due.map((r) => esc(r.label)).join(' · ')}</span>` : ''}
     </div>` : ''}
     ${caffeineLine()}

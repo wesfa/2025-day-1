@@ -10,6 +10,7 @@ import { S, getEx, lastSetsFor, currentWeight } from './store.js';
 import { EX_META, isAssist } from './exlib.js';
 import { num } from './util.js';
 import { shortNight } from './sleep.js';
+import { readiness } from './checkin.js';
 import { dbSet, dbWeights } from './plates.js';
 
 export const RPE_LEFT = { 6: '4+ reps left', 7: '3 reps left', 8: '2 reps left', 9: '1 rep left', 10: 'nothing left' };
@@ -235,7 +236,8 @@ export function coach(w, i) {
   const hardest = rpes.length ? Math.max(...rpes) : 0;
   let gain = hardest ? (hardest <= 8.5 ? 1.02 : hardest < 10 ? 1.01 : 1.0) : 1.01;
   const short = shortNight();
-  if (short) gain *= 0.97;
+  const red = readiness() === 'red';   // morning check-in said take it easy
+  if (red) gain *= 0.95; else if (short) gain *= 0.97;
   const nx = pick(ex, best.m * gain, best.s.w, lo, hi, rir, isBody, bw, isEasy(hardest));
   const dw = num(nx.w) - num(best.s.w);
   const lastTxt = `${fmtSet(tag(best.s), isBody)}${num(best.s.rpe) ? ` @${best.s.rpe}` : ''}`;
@@ -246,7 +248,7 @@ export function coach(w, i) {
   else if (dw) why = nx.r > num(best.s.r) ? `Last time ${lastTxt}: ${assist ? `more assist (${change(dw)})` : 'lighter'}, ${lo}-${hi} reps` : `Last time ${lastTxt}: ${assist ? change(dw) : 'a bit lighter today'}`;
   else if (nx.r > num(best.s.r)) why = `Last time ${lastTxt}: +${nx.r - num(best.s.r)} rep${nx.r - num(best.s.r) > 1 ? 's' : ''}${nx.held != null ? ` (${nx.held}${assist ? ' lb assist' : ''} is too big a jump yet)` : ''}`;
   else why = `Last time ${lastTxt} - same again`;
-  if (short) why += ' · short sleep, 3% easier';
+  if (red) why += ' · red day, 5% easier'; else if (short) why += ' · short sleep, 3% easier';
   if (ex.cat === 'Power' && isBody) why = 'Every rep explosive - stop if they slow down';
   out.next = tag({ w: nx.w, r: nx.r, why });
   if (assist && num(nx.w) === 0) out.advice = 'You\'re at 0 assist - time for real bodyweight reps.';

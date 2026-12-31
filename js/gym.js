@@ -22,6 +22,7 @@ import { exAnimHtml, startExAnim } from './exanim.js';
 import { thumbHtml } from './exthumb.js';
 import { cheerWorkout } from './cheer.js';
 import { tonightPlan, shortNight, hm } from './sleep.js';
+import { readiness } from './checkin.js';
 
 // After a set is checked off, a one-tap "how hard was that?" row opens under it
 let rpeAsk = null;   // { i, j }
@@ -303,7 +304,8 @@ export function renderWorkout() {
       <span>Sets <b class="vt"><i data-tk="sets">${doneSets}</i>/${allSets}</b></span>
       <span>Vol <b class="vt" data-tk="vol">${fmt(volume(w))}</b></span>
     </div>
-    ${w.past || w.edit ? '' : shortNight() ? `<p class="rec-line low">${icon('moon', 14)} <span>Short night (${hm(shortNight())}): today's targets are eased a little. Smooth reps.</span></p>` : ''}
+    ${w.past || w.edit ? '' : readiness() === 'red' ? `<p class="rec-line low">${icon('warn', 14)} <span>Red day from your check-in: weights eased 5%. The short version counts as a full win today.</span></p>`
+      : shortNight() ? `<p class="rec-line low">${icon('moon', 14)} <span>Short night (${hm(shortNight())}): today's targets are eased a little. Smooth reps.</span></p>` : ''}
     ${w.past || w.edit ? '' : w.short ? `<p class="wo-short-line muted small">${icon('hourglass', 14)} Short version - the main lifts, ${SHORT_SETS} sets each.</p>`
       : w.ex.length > SHORT_LIFTS ? `<div class="wo-short-line act-line"><span class="muted">Short on time? Do ${SHORT_LIFTS} main lifts, ${SHORT_SETS} sets each.</span><button class="btn" data-act="wo-short">Short version</button></div>` : ''}
     ${blocks || '<p class="empty">Add an exercise to get started.</p>'}

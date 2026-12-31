@@ -1,6 +1,7 @@
 // AI workout builder: tell it your gear and how long you have, and Claude builds one workout from the app's
 // exercise library around what's recovered and what's lacking (lowest ranks, fewest sets this week). You see the
 // plan first, then start it (the normal logger and coach take over) or keep it as a program day.
+import { soreMuscles } from './checkin.js';
 import { S, save, getEx, allExercises, activeWorkout, doneWorkouts, currentWeight } from './store.js';
 import { esc, num, uid, buzz } from './util.js';
 import { win, group, btn, field, on, openModal, closeModal, drawModals, rerender, toast } from './ui.js';
@@ -33,6 +34,7 @@ function context() {
   const now = Date.now();
   const list = candidates(c.gear, allExercises(), metaFor);
   const status = muscleStatus(doneWorkouts(), now, metaFor);
+  for (const m of soreMuscles()) if (status[m]) status[m].sore = true;   // marked sore in this morning's check-in
   const ranks = muscleRanks(exerciseRanks());
   return { c, now, list, status, ranks };
 }
@@ -78,6 +80,7 @@ function renderAIWO() {
 
   const based = `
     <dl class="aiwo-basis">
+      ${b.sore.length ? `<dt>Sore today</dt><dd>${esc(listTxt(b.sore))} <span class="muted">- from your morning check-in, so they get skipped</span></dd>` : ''}
       <dt>Recovering</dt><dd>${b.recovering.length ? `${esc(listTxt(b.recovering))} <span class="muted">- trained hard in the last 48 h, so they sit this one out</span>` : 'Nothing - everything has had 48 h to recover'}</dd>
       <dt>Behind this week</dt><dd>${b.behind.length ? `${esc(listTxt(b.behind))} <span class="muted">sets of the week's aim</span>` : 'Nothing - every muscle is on pace'}</dd>
       <dt>Weakest ranks</dt><dd>${b.weakest.length ? esc(b.weakest.join(', ')) : 'No ranked lifts yet'}</dd>

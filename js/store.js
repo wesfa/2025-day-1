@@ -84,6 +84,10 @@ function defaults() {
     },
     reminders: DEFAULT_REMINDERS(),
     sleep: { goal: 9, log: {}, bedAt: 0 },   // log is keyed by the morning you woke up: { bed, wake, q }
+    water: { log: {}, sweat: {}, bottle: 16.9 },
+    checkin: {},
+    football: { tests: [], cond: [], game: { on: false, dow: 5, time: '19:00', skip: [], extra: [] }, benchW: 185 },   // combine tests, conditioning, game week
+    warmups: {},                              // routines finished by day                              // morning check-ins by day: { energy 1-3, sore: [areas], pain, day }   // drinks by day [{ t, oz }], sweat checks by day { pre, post }
     measure: {},                             // body measurements by day: { waist, chest, arm, thigh, neck } in inches
     grocery: [],                             // your own extras: { id, name, qty, aisle, done }
     grocerySmart: null,                      // this week's smart list: { built, items: [{ id, qty, why }], focus, got }
@@ -220,6 +224,10 @@ function migrate(s) {
   // v1.47: streak freezes count from the day they shipped
   if (!s.freezeFrom) s.freezeFrom = dayKey();
   if (!s.city) s.city = { pieces: [], weeks: {}, seen: {} };
+  if (!s.water) s.water = { log: {}, sweat: {}, bottle: 16.9 };
+  if (!s.checkin) s.checkin = {};
+  if (!s.football) s.football = { tests: [], cond: [], game: { on: s.profile && s.profile.phase === 'in', dow: 5, time: '19:00', skip: [], extra: [] }, benchW: 185 };
+  if (!s.warmups) s.warmups = {};
   return s;
 }
 
@@ -426,8 +434,12 @@ export function plannedLift(key = dayKey()) {
 
 // Training day or rest day? A finished (or in-progress) workout always makes it a training day; otherwise a choice
 // saved on a day by an older version wins, otherwise the lift plan decides.
+// other features can make a day a training day (a game) or add calories to it (conditioning, a game)
+export const trainHooks = [];
+export const calExtras = [];
 export function dayType(key = dayKey()) {
   if (S.workouts.some((w) => w.date === key)) return 'train';
+  if (trainHooks.some((f) => f(key))) return 'train';
   const d = S.days[key];
   if (d && (d.dayType === 'train' || d.dayType === 'rest')) return d.dayType;
   return plannedLift(key) ? 'train' : 'rest';
@@ -444,6 +456,18 @@ export function daySplit(avgCal) {
   return { up: r5((swing * (7 - T)) / 7), down: r5((swing * T) / 7), days: T };
 }
 export function targets(key = dayKey()) {
+  const out = baseTargets(key);
+  out.extras = [];
+  for (const f of calExtras) {
+    const e = f(key);
+    if (!e || !(e.cal > 0)) continue;
+    out.cal += e.cal;
+    out.c += Math.round(e.cal / 4 / 5) * 5;   // extra work runs on carbs
+    out.extras.push(e);
+  }
+  return out;
+}
+function baseTargets(key) {
   const base = S.targets.auto
     ? { ...calcTargets(S.profile, currentWeight()), auto: true }
     : { ...calcTargets(S.profile, currentWeight()), ...S.targets, auto: false };

@@ -101,6 +101,7 @@ export function basis(status, ranks, tiers) {
     recovering: [...new Set(recovering.map((m) => status[m].hours))].map((h) => `${recovering.filter((m) => status[m].hours === h).map(name).join(', ')} (${h} h ago)`),
     behind: behind.slice(0, 5).map((m) => `${name(m)} ${status[m].week}/${status[m].aim}`),
     tiers: tiers.map((t) => t.name),
+    sore: Object.keys(MUSCLES).filter((m) => status[m].sore).map(name),
   };
 }
 
@@ -113,7 +114,7 @@ export function requestText({ list, status, ranks, tiers, gear, dbMax, minutes, 
   const gearTxt = gear.map((k) => (k === 'dumbbell' && dbMax ? `Dumbbells (heaviest ${dbMax} lb each)` : GEAR_LABEL[k])).filter(Boolean);
   const rows = Object.keys(MUSCLES).map((m) => {
     const x = status[m]; const r = ranks[m];
-    const state = x.recovering ? `RECOVERING (${x.recent} sets in the last 48 h)` : x.behind ? 'ready, behind on sets' : 'ready';
+    const state = x.sore ? 'SORE TODAY (the lifter said so this morning - do not load it)' : x.recovering ? `RECOVERING (${x.recent} sets in the last 48 h)` : x.behind ? 'ready, behind on sets' : 'ready';
     return `- ${MUSCLES[m].name}: ${r ? r.rank.name : 'no ranked lift yet'} · ${x.week}/${x.aim} sets this week · last worked ${ago(x.hours)} · ${state}`;
   }).join('\n');
   return [

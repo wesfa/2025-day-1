@@ -24,6 +24,8 @@ import { renderSounds, trayIcon, soundsOn } from './sounds.js';
 import { withBusy, handoff } from './wait.js';
 import { startCheer } from './cheer.js';
 import { startSleepNudges } from './sleep.js';
+import { renderWater } from './water.js';
+import { renderFootball } from './football.js';
 
 const SCREENS = {
   today: { render: renderToday, title: 'Today' },
@@ -39,6 +41,8 @@ const SCREENS = {
   grocery: { render: renderGrocery, title: 'Grocery List' },
   focus: { render: renderFocus, title: 'Focus' },
   sounds: { render: renderSounds, title: 'Sleep Sounds' },
+  water: { render: renderWater, title: 'Water' },
+  football: { render: renderFootball, title: 'Football' },
 };
 
 const TASKS = [
@@ -258,9 +262,11 @@ function renderStart() {
   $start.innerHTML = `
     <div class="sm-side"><span>MACROS<b>98</b></span></div>
     <div class="sm-items">
+      ${item('#/football', 'Football', 'football')}
       ${item('#/focus', 'Focus & Weekend', 'hourglass')}
       ${item('', 'Weekly Report', 'trophy', 'sm-weekly')}
       ${item('#/sleep', 'Sleep', 'moon')}
+      ${item('#/water', 'Water', 'drop')}
       ${item('#/sounds', 'Sleep Sounds', 'speaker')}
       ${item('#/grocery', 'Grocery List', 'cart')}
       ${item('', 'Fast Food Mode', 'burger', 'sm-ff')}
