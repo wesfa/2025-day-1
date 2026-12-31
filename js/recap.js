@@ -1,5 +1,5 @@
 // Monthly recap: a month on one page and one share card - pounds gained, workouts, PRs, sleep, food logged,
-// water, conditioning and your top PR. Like every share card it never shows a name.
+// conditioning and your top PR. Like every share card it never shows a name.
 // The first few days of a month, Today offers last month's recap.
 import { S, save, doneWorkouts, weightEntries, peekDay } from './store.js';
 import { dayKey, addDays, esc, r1, fmt } from './util.js';
@@ -8,7 +8,6 @@ import { icon } from './icons.js';
 import { openShare } from './share.js';
 import { findPRs } from './gym.js';
 import { nightMins, hm } from './sleep.js';
-import { drank, waterGoal } from './water.js';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const ymOf = (k) => k.slice(0, 7);
@@ -38,15 +37,14 @@ export function monthStats(ym) {
   }
   const nights = Object.keys(S.sleep.log || {}).filter(inM).map((k) => nightMins(S.sleep.log[k])).filter((m) => m > 0);
   const goal = (Number(S.sleep.goal) || 9) * 60;
-  let days = 0, fed = 0, water = 0;
+  let days = 0, fed = 0;
   for (let k = first; k <= last; k = addDays(k, 1)) {
     days++;
     if (peekDay(k).food.length) fed++;
-    if (drank(k) && drank(k) >= waterGoal(k).oz) water++;
   }
   const cond = ((S.football || {}).cond || []).filter((c) => inM(c.date)).length;
   return {
-    ym, days, fed, water, cond, gained,
+    ym, days, fed, cond, gained,
     workouts: ws.length, sets: ws.reduce((a, w) => a + w.ex.reduce((b, e) => b + e.sets.filter((s) => s.done).length, 0), 0),
     prs: prs.length, top,
     sleep: nights.length ? avg(nights) : null, goalNights: nights.filter((m) => m >= goal - 10).length, nights: nights.length,
@@ -59,7 +57,6 @@ function lines(st) {
   return [
     st.sleep != null ? ['Average sleep', hm(Math.round(st.sleep)), `${st.goalNights} of ${st.nights} nights at your goal`] : null,
     ['Food logged', `${st.fed}/${st.days} days`, ''],
-    st.water ? ['Water goal hit', `${st.water} day${st.water === 1 ? '' : 's'}`, ''] : null,
     st.cond ? ['Conditioning', `${st.cond} session${st.cond === 1 ? '' : 's'}`, ''] : null,
     st.top ? ['Top PR', `${st.top.w} x ${st.top.r}`, st.top.name] : null,
   ].filter(Boolean);

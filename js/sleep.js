@@ -136,8 +136,7 @@ export function sleepStreak() {
   return n;
 }
 const atMin = (m) => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime() + m * 60000; };
-// Tonight: lights-out time (the payback bedtime when you owe sleep), when that is as a timestamp, and the caffeine
-// cut-off 8 hours before it (the Sleep Foundation's rule of thumb).
+// Tonight: lights-out time (the payback bedtime when you owe sleep) and when that is as a timestamp.
 export function tonightPlan(now = new Date()) {
   const rec = recoveryBedtime(dayKey(now));
   const outM = toMin(rec.time);
@@ -147,25 +146,7 @@ export function tonightPlan(now = new Date()) {
   if (now.getHours() >= 4 && outM < 12 * 60) at += 1440 * 60000;
   if (now.getHours() < 4 && outM >= 12 * 60) at -= 1440 * 60000;
   const until = Math.round((at - now.getTime()) / 60000);
-  const cutM = ((outM - 8 * 60) % 1440 + 1440) % 1440;
-  return { ...rec, at, until, nowM, cutoff: fromMin(cutM), cutM };
-}
-// Caffeine: coffee drinks, energy drinks, pre-workout, tea, colas (not decaf)
-const CAFF = /coffee|espresso|latte|cappuccino|americano|cold brew|mocha|macchiato|frappuccino|energy drink|red bull|monster|celsius|\bbang\b|reign|ghost energy|\bc4\b|pre-?workout|5-hour|rockstar|alani|prime energy|yerba|matcha|black tea|green tea|iced tea|sweet tea|chai|\bcola\b|coke|pepsi|dr\.? ?pepper|mountain dew|mtn dew/i;
-export const isCaffeinated = (name) => !!name && CAFF.test(name) && !/decaf|caffeine.?free/i.test(name);
-// had caffeine logged in the last two weeks? (then the cut-off line is worth showing)
-export function drinksCaffeine() {
-  for (let i = 0; i < 14; i++) {
-    const d = S.days[addDays(dayKey(), -i)];
-    if (d && (d.food || []).some((e) => isCaffeinated(e.name))) return true;
-  }
-  return false;
-}
-export function caffeineLine(now = new Date()) {
-  if (!drinksCaffeine()) return '';
-  const p = tonightPlan(now);
-  if (p.nowM < 9 * 60 || p.nowM >= p.cutM) return '';
-  return `<p class="caf-line muted small">${icon('moon', 14)} Caffeine cut-off <b>${fmtTime(p.cutoff)}</b> - 8 hours before tonight's ${fmtTime(p.time)} lights out.</p>`;
+  return { ...rec, at, until, nowM };
 }
 // What last night means for today's training
 export function recoveryLine({ rest = false } = {}) {
@@ -221,24 +202,6 @@ if (typeof window !== 'undefined') {
       el.textContent = hm(Math.max(0, m));
     });
   }, 20000);
-}
-// Caffeine logged after the cut-off: one friendly heads-up a day
-const cafSeen = new Set();
-export function startSleepNudges() {
-  if (typeof window === 'undefined') return;
-  window.addEventListener('macros:save', () => {
-    const k = dayKey();
-    const d = S.days && S.days[k];
-    if (!d || !d.food || !d.food.length || (S.sleep.cafWarn === k)) return;
-    // anything just logged (a saved meal adds several at once) that has caffeine in it
-    const e = d.food.find((x) => x.t && Math.abs(Date.now() - x.t) <= 8000 && !cafSeen.has(x.id) && isCaffeinated(x.name));
-    if (!e) return;
-    cafSeen.add(e.id);
-    const p = tonightPlan();
-    if (p.nowM < p.cutM && p.nowM >= 4 * 60) return;
-    S.sleep.cafWarn = k; save();
-    setTimeout(() => toast(`Heads up: caffeine after ${fmtTime(p.cutoff)} is still in you at ${fmtTime(p.time)} lights out. Water from here.`, 'moon'), 600);
-  });
 }
 // Morning log: hit your goal? celebrate it (once a morning)
 function afterLog() {
@@ -363,7 +326,7 @@ export function renderSleep() {
       <li>Growth hormone peaks in deep sleep: that's when muscle gets built.</li>
       <li>Teens need 8-10 hours. Under 7 slows strength gains and raises injury risk.</li>
       <li>Same wake-up time every day (weekends too) makes falling asleep easier.</li>
-      <li>No caffeine within 8 hours of bed: a ${fmtTime(S.schedule.sleep || '22:30')} bedtime means none after ${fmtTime(fromMin(((toMin(S.schedule.sleep || '22:30') - 480) % 1440 + 1440) % 1440))}. Cool, dark room. Phone away from the bed.</li>
+      <li>Cool, dark room. Phone away from the bed.</li>
     </ul>`)}
   `, { ico: 'moon' });
 }

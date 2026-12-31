@@ -23,8 +23,6 @@ import { renderFocus, tickFocus } from './focus.js';
 import { renderSounds, trayIcon, soundsOn } from './sounds.js';
 import { withBusy, handoff } from './wait.js';
 import { startCheer } from './cheer.js';
-import { startSleepNudges } from './sleep.js';
-import { renderWater } from './water.js';
 import { renderFootball } from './football.js';
 import { openRecap } from './recap.js';
 
@@ -42,7 +40,6 @@ const SCREENS = {
   grocery: { render: renderGrocery, title: 'Grocery List' },
   focus: { render: renderFocus, title: 'Focus' },
   sounds: { render: renderSounds, title: 'Sleep Sounds' },
-  water: { render: renderWater, title: 'Water' },
   football: { render: renderFootball, title: 'Football' },
 };
 
@@ -208,7 +205,6 @@ function render() {
 }
 setRerender(render);
 startCheer();   // cheers once a day when a log takes today's calories past the goal
-startSleepNudges();   // one heads-up a day when caffeine is logged after the cut-off
 
 // Numbers that change on a redraw (Eaten, Left, a meal's total, sets done) count to the new value in a few
 // hard steps with a one-frame amber flash, instead of just jumping. Mark them with data-tk="name".
@@ -268,7 +264,6 @@ function renderStart() {
       ${item('', 'Weekly Report', 'trophy', 'sm-weekly')}
       ${item('', 'Monthly Recap', 'star', 'sm-recap')}
       ${item('#/sleep', 'Sleep', 'moon')}
-      ${item('#/water', 'Water', 'drop')}
       ${item('#/sounds', 'Sleep Sounds', 'speaker')}
       ${item('#/grocery', 'Grocery List', 'cart')}
       ${item('', 'Fast Food Mode', 'burger', 'sm-ff')}

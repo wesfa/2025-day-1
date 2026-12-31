@@ -2999,42 +2999,11 @@ body.resting .modal-wrap.full > .win > .win-body { padding-bottom: 104px; }
 .rec-line .px-ico, .fin-sleep .px-ico { flex: none; margin-top: 3px; }
 .rec-line.good b { color: var(--good, #7fd17f); }
 .rec-line.low b { color: #ff8a6a; }
-.caf-line { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; }
 
 
-/* ---- water (water.js) ---- */
-.wt-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; margin: 8px 0 4px; }
-.wt-lbl { display: flex; align-items: baseline; gap: 6px; min-height: 44px; padding: 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.wt-lbl .px-ico { align-self: center; }
-.wt-lbl .vt { font-size: 26px; line-height: 1; color: #7fd8ff; font-weight: 400; }
-.wt-row.done .wt-lbl .vt { color: var(--good, #7fd17f); }
-.wt-btns { display: flex; gap: 6px; }
-.wt-btns .btn { min-width: 52px; min-height: 44px; padding: 0 10px; }
-.wt-cups { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 3px; }
-.wt-cups i { width: 12px; height: 14px; background: #0c131d; border: 2px solid #2b4a63; box-sizing: border-box; }
-.wt-cups i.on { background: #7fd8ff; border-color: #7fd8ff; }
-.wt-cups i.half { background: linear-gradient(to top, #7fd8ff 50%, #0c131d 50%); border-color: #7fd8ff; }
-.wt-hero { padding: 12px; margin-bottom: 10px; }
-.wt-hero .wt-cups i { width: 16px; height: 20px; }
-.wt-big { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
-.wt-big .vt { font-size: 56px; line-height: 1; color: #7fd8ff; font-weight: 400; }
-.wt-left { margin: 8px 0 0; display: flex; align-items: center; gap: 6px; }
+/* three equal buttons in a row (photo camera) */
 .btn-row.cols-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .btn-row.cols-3 > .btn { width: 100%; min-width: 0; margin: 0; }
-.wt-log { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0 10px; }
-.wt-parts { margin: 0 0 6px; padding-left: 18px; }
-.wt-sweat { margin-top: 8px; padding: 10px; background: #0c131d; border: 1px solid #2b4a63; }
-.wt-sweat .vt { font-size: 32px; color: #7fd8ff; font-weight: 400; }
-.wt-sweat.warn { border-color: #ff8a6a; }
-.wt-sweat p { margin: 6px 0 0; }
-.wt-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin: 4px 0 6px; }
-.wt-day { display: flex; flex-direction: column; align-items: center; gap: 3px; }
-.wt-col { position: relative; width: 100%; max-width: 30px; height: 90px; background: #0c131d; border: 1px solid #2b4a63; }
-.wt-fill { position: absolute; left: 0; right: 0; bottom: 0; background: #2f7fb0; }
-.wt-fill.ok { background: #7fd8ff; }
-.wt-goal { position: absolute; left: -3px; right: -3px; height: 2px; background: #ffd98e; }
-.wt-dl { font-size: 13px; color: var(--muted); }
-.wt-dv { font-size: 13px; }
 
 /* ---- morning check-in (checkin.js) ---- */
 .ci-sleep { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; }

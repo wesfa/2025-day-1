@@ -13,11 +13,10 @@ import { dueNow, dateRule, DATE_KINDS } from './reminders.js';
 import { liftToday, liftLine } from './lift.js';
 import { SHORT_LIFTS, SHORT_SETS, BACKUP_IFS } from './gym.js';
 import './ai.js';
-import { waterRow } from './water.js';
 import { checkinCard, readinessLine } from './checkin.js';
 import { gameDayCard, gameLine } from './football.js';
 import { recapNudge } from './recap.js';
-import { sleepCard, tonightCard, caffeineLine, recoveryLine, sleepStreak, nightOf } from './sleep.js';
+import { sleepCard, tonightCard, recoveryLine, sleepStreak, nightOf } from './sleep.js';
 
 // "Coach says": foods for the rest of the day that fill what you're under without adding to what you're over.
 // Favorites and your own custom foods come first; recents next; then the built-in list.
@@ -160,14 +159,12 @@ export function renderToday() {
     ${macroGrid(t, tg)}
     ${gsug ? goalSuggestionBox(gsug, 'food', t.cal) : ''}
     ${microStrip(t, tg)}
-    ${waterRow()}
     ${weigh}
     ${tg.dayType || due.length || tg.extras.length ? `<div class="day-type">
       ${tg.dayType ? `<span class="tag dt-${tg.dayType}">${tg.dayType === 'train' ? 'Training day' : 'Rest day'}</span>
       <span class="muted small">${tg.dayType === 'train' && liftLine(k) ? `${liftLine(k).replace('Lift', 'lift')} · ` : ''}${tg.atFloor ? 'at the minimum' : `${tg.dayDelta > 0 ? '+' : ''}${fmt(tg.dayDelta)} kcal${tg.dayType === 'train' ? ' for lifting' : ''}`}${tg.extras.map((e) => ` · +${fmt(e.cal)} kcal ${esc(e.label)}`).join('')}</span>` : tg.extras.length ? `<span class="muted small">${tg.extras.map((e) => `+${fmt(e.cal)} kcal ${esc(e.label)}`).join(' · ')}</span>` : ''}
       ${due.length ? `<span class="due-now">${icon('bell', 14)} ${due.map((r) => esc(r.label)).join(' · ')}</span>` : ''}
     </div>` : ''}
-    ${caffeineLine()}
   `, { ico: 'calendar', cls: 'today-main' })}
   ${nudges}
   ${recapNudge()}

@@ -84,10 +84,9 @@ function defaults() {
     },
     reminders: DEFAULT_REMINDERS(),
     sleep: { goal: 9, log: {}, bedAt: 0 },   // log is keyed by the morning you woke up: { bed, wake, q }
-    water: { log: {}, sweat: {}, bottle: 16.9 },
     checkin: {},
     football: { tests: [], cond: [], game: { on: false, dow: 5, time: '19:00', skip: [], extra: [] }, benchW: 185 },   // combine tests, conditioning, game week
-    warmups: {},                              // routines finished by day                              // morning check-ins by day: { energy 1-3, sore: [areas], pain, day }   // drinks by day [{ t, oz }], sweat checks by day { pre, post }
+    warmups: {},                              // routines finished by day; checkin above is morning check-ins by day: { energy 1-3, sore: [areas], pain, day }
     measure: {},                             // body measurements by day: { waist, chest, arm, thigh, neck } in inches
     grocery: [],                             // your own extras: { id, name, qty, aisle, done }
     grocerySmart: null,                      // this week's smart list: { built, items: [{ id, qty, why }], focus, got }
@@ -224,7 +223,6 @@ function migrate(s) {
   // v1.47: streak freezes count from the day they shipped
   if (!s.freezeFrom) s.freezeFrom = dayKey();
   if (!s.city) s.city = { pieces: [], weeks: {}, seen: {} };
-  if (!s.water) s.water = { log: {}, sweat: {}, bottle: 16.9 };
   if (!s.checkin) s.checkin = {};
   if (!s.football) s.football = { tests: [], cond: [], game: { on: s.profile && s.profile.phase === 'in', dow: 5, time: '19:00', skip: [], extra: [] }, benchW: 185 };
   if (!s.warmups) s.warmups = {};

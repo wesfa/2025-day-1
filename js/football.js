@@ -12,7 +12,6 @@ import { win, group, btn, on, rerender, toast, openModal, closeModal, drawModals
 import { icon } from './icons.js';
 import { warmupsView, startRoutine } from './warmup.js';
 import { tonightNotes } from './sleep.js';
-import { addWaterExtra } from './water.js';
 import { banner, burst, chime, cheerOn } from './cheer.js';
 
 const DOW = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -315,7 +314,6 @@ function gameView() {
 trainHooks.push((k) => !!gameOn(k));
 calExtras.push((k) => (gameOn(k) ? { cal: netCal(8, 60), label: 'game day' } : null));
 calExtras.push((k) => { const L = condOn(k); const cal = L.reduce((a, c) => a + condCal(c), 0); return cal ? { cal, label: 'conditioning' } : null; });
-addWaterExtra((k) => !!gameOn(k) || condOn(k).length > 0);
 tonightNotes.push((now) => {
   const n = nextGame(dayKey(now));
   if (!n) return '';
